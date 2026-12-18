@@ -1,0 +1,21 @@
+# The layer-4 plugin as a listener wrapper on the HTTPS listener: a
+# connection asking for TURN_DOMAIN has its TLS ended here, with that name's
+# certificate, and goes to LiveKit's TURN port as plain TCP (LIVEKIT_TURN:
+# on the host network since 0.9.0, port 7883 at the host's bridge address),
+# with a PROXY protocol header so LiveKit knows who it really is. Everything
+# else carries on to the website, unchanged (the tls wrapper after it).
+servers :443 {
+	listener_wrappers {
+		layer4 {
+			@turn tls sni {$TURN_DOMAIN}
+			route @turn {
+				tls
+				proxy {
+					proxy_protocol v2
+					upstream {$LIVEKIT_TURN:172.17.0.1:7883}
+				}
+			}
+		}
+		tls
+	}
+}

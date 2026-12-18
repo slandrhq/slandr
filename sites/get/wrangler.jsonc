@@ -1,0 +1,14 @@
+// get.slandr.dev (1.0.0): a Worker serving the tag's deploy/get.sh, deployed by .github/workflows/release.yml's sites
+// job from Slandr's own repository's newest release tag only (sites/README.md). Never behind Cloudflare Access: curl
+// can't sign in. The account comes from CLOUDFLARE_ACCOUNT_ID in the job's environment, so none is written here.
+{
+  "name": "slandr-get",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // deploy/get.sh goes into the bundle as bytes (an ArrayBuffer), never read as text and re-encoded
+  "rules": [{ "type": "Data", "globs": ["**/*.sh"], "fallthrough": false }],
+  "routes": [{ "pattern": "get.slandr.dev", "custom_domain": true }],
+  // Only at get.slandr.dev: no workers.dev address and no preview addresses
+  "workers_dev": false,
+  "preview_urls": false
+}

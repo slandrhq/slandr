@@ -1,0 +1,48 @@
+name: Docs
+
+# docs.slandr.dev (0.10.2): builds the site from docs/ and checks it, on a PR into main or next, and by
+# hand (Run workflow). VitePress fails the build on a link to a page that isn't
+# there; scripts/check-docs.mjs then checks what it doesn't: every docs.slandr.dev link in the repository's text files
+# (anchors too, through a constant too, and releases/${version} against the root package.json's version, so a release
+# PR needs its docs/releases page), every link between the pages (absolute ones and anchors too), links out of docs/,
+# that every page is in index.md (the sidebar), "{{" in prose, and ids. It runs on every such PR, since it reads nearly
+# every text file (a README in packages/ is a target of the docs' links, too).
+# One job of about a minute: only the docs package is installed, no image, no browser. Its own concurrency group, so a
+# push cancels only this workflow's run, never CI's. The site isn't deployed from here: release.yml builds it on a tag.
+on:
+  pull_request:
+    branches: [main, next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs build and links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      # VitePress and what it brings, nothing of the app's
+      - name: Install the docs package
+        run: pnpm install --frozen-lockfile --filter @slandr/docs
+      - name: The check's tests, and the headings' ids
+        run: node --test scripts/check-docs.test.mjs docs/.vitepress/slug.test.mjs
+      - name: Build the site
+        run: pnpm docs:build
+      - name: Check the links, the anchors and the pages
+        run: pnpm check:docs

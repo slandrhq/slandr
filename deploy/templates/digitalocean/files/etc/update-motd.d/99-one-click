@@ -1,0 +1,42 @@
+#!/bin/sh
+# The login message of a Droplet made from Slandr's 1-Click image (0.9.18, deploy/templates/digitalocean): where Slandr
+# is and the commands for it. Until first-run setup is done, deploy/setup.sh's own login message adds the setup code.
+env=/opt/slandr/deploy/.env
+url=$(sed -n 's/^PUBLIC_URL=//p' "$env" 2>/dev/null | tail -n 1)
+ip=$(curl -fsS -m 2 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address 2>/dev/null || hostname -I | awk '{ print $1 }')
+cat <<EOF
+
+********************************************************************************
+Slandr, a community chat you run yourself. https://slandr.dev
+EOF
+if [ -n "$url" ]; then
+  cat <<EOF
+
+  It's at $url
+EOF
+  case $url in *.sslip.io)
+    cat <<EOF
+  That's a temporary address made from this Droplet's IP ($ip). For your own
+  domain: point its A record (and turn.<domain>'s, for calls on port 443) at
+  $ip, then in Slandr: Control panel -> Health -> Use your own domain.
+  Everyone signs in again at the new address.
+EOF
+  ;; esac
+else
+  cat <<EOF
+
+  Slandr is still being set up (a few minutes after the first boot):
+    tail -f /var/log/slandr-first-boot.log
+EOF
+fi
+cat <<EOF
+
+  In /opt/slandr:  deploy/slandr doctor       check everything
+                   deploy/slandr status       what's running
+                   deploy/slandr setup-code   the first-run setup code
+                   deploy/slandr help         every command
+  The guide: /opt/slandr/docs/self-hosting/index.md
+  The firewall (ufw) allows SSH, 80 and 443 (TCP, and UDP for HTTP/3) and
+  voice: 7881/tcp and 7882/udp. Delete this message: rm $0
+********************************************************************************
+EOF

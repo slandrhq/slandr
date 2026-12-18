@@ -1,0 +1,62 @@
+{
+  "name": "@slandr/plugin",
+  "version": "1.0.0",
+  "description": "Slandr's Plugin API: the types a plugin is written against (the server's PluginContext, the browser's entry) and the Tailwind preset of the Theming Interface. Its version is the Plugin API's own, not Slandr's.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./tailwind": {
+      "types": "./tailwind.d.ts",
+      "import": "./tailwind.js",
+      "require": "./tailwind.js"
+    }
+  },
+  "files": [
+    "dist",
+    "tailwind.js",
+    "tailwind.d.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@slandr/interface": "workspace:*"
+  },
+  "peerDependencies": {
+    "ioredis": "^5.6.1",
+    "pg": "^8.14.1",
+    "react": "^18.3.1"
+  },
+  "peerDependenciesMeta": {
+    "ioredis": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.11.11",
+    "@types/react": "^18.3.21",
+    "ioredis": "^5.6.1",
+    "pg": "^8.14.1",
+    "react": "^18.3.1",
+    "typescript": "^5.7.3"
+  }
+}

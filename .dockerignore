@@ -1,0 +1,23 @@
+# Only what the images build from
+**/node_modules
+**/dist
+.git
+# Every .env and every copy of one, anywhere (deploy/.env.before-move, .env.bak, .env~): they hold secrets, and a copy
+# in the build context would rebuild the server and stay in BuildKit's cache. Only the examples go in.
+**/.env*
+!**/.env.example
+brand
+# Local data, the server's tests and its uploads
+docker/volumes
+apps/server/test
+apps/server/uploads
+# The translating script's work in progress (0.9.20)
+packages/shared/locales/.work
+deploy/backups
+deploy/helper
+deploy/templates/digitalocean/out
+*.log
+# The video meter built by hand (go build in apps/meter)
+apps/meter/meter
+# …and its vendor folder, if sdk.sh was run in it by hand (the image makes its own: apps/meter/patches/sdk.sh)
+apps/meter/vendor

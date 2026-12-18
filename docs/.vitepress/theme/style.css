@@ -1,0 +1,144 @@
+/* docs.slandr.dev's look: VitePress's default theme in the colors, fonts and marks of slandr.dev, which are the app's
+   (apps/client/src/index.css). Light is paper and plum, dark is charcoal and the pale plum, with dark ink on a pale
+   fill (never white on it). */
+
+/* The three families slandr.dev serves, copied with their licenses (docs/public/fonts/*-OFL.txt): Public Sans for text,
+   Newsreader for page titles and sections, IBM Plex Mono for code. Latin and Latin Extended. */
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 500 600; font-display: swap; src: url(/fonts/newsreader-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 500 600; font-display: swap; src: url(/fonts/newsreader-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Public Sans'; font-style: normal; font-weight: 400 600; font-display: swap; src: url(/fonts/public-sans-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Public Sans'; font-style: normal; font-weight: 400 600; font-display: swap; src: url(/fonts/public-sans-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-mono-400-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-mono-400-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/ibm-plex-mono-500-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/ibm-plex-mono-500-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  --vp-font-family-base: 'Public Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --vp-font-family-mono: 'IBM Plex Mono', ui-monospace, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+  --slandr-display: 'Newsreader', Georgia, serif;
+
+  /* Paper */
+  --vp-c-bg: #f6f3ec;
+  --vp-c-bg-alt: #f0ece2;
+  --vp-c-bg-elv: #fffdf8;
+  --vp-c-bg-soft: #fbf9f4;
+  --vp-c-border: #d8d1c2;
+  --vp-c-divider: #e0d9ca;
+  --vp-c-gutter: #e0d9ca;
+  --vp-c-text-1: #23211d;
+  --vp-c-text-2: #4a463d;
+  --vp-c-text-3: #6b6558;
+
+  /* VitePress's grays, warmed to the paper */
+  --vp-c-gray-1: #d8d1c2;
+  --vp-c-gray-2: #e2dccd;
+  --vp-c-gray-3: #ebe6da;
+  --vp-c-gray-soft: rgba(107, 101, 88, 0.12);
+
+  /* Plum: links and the current page in it, hovers a shade darker */
+  --vp-c-brand-1: #7b1b4e;
+  --vp-c-brand-2: #5e1239;
+  --vp-c-brand-3: #7b1b4e;
+  --vp-c-brand-soft: rgba(123, 27, 78, 0.1);
+
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-active-text: #ffffff;
+
+  /* Code shown in a line reads as text on a chip, not as a link (slandr.dev's way) */
+  --vp-code-color: var(--vp-c-text-1);
+  --vp-code-bg: #e2dccd;
+  --vp-code-link-color: var(--vp-c-brand-1);
+  /* Code blocks a card lighter than the paper, as slandr.dev's are: GitHub's grey comments read at 4.8:1 on it, and
+     at only 4.3:1 on the sidebar's shade VitePress would use */
+  --vp-code-block-bg: var(--vp-c-bg-soft);
+
+  --vp-nav-logo-height: 28px;
+  --vp-shadow-3: 0 12px 32px rgba(35, 33, 29, 0.12), 0 2px 6px rgba(35, 33, 29, 0.08);
+  --vp-backdrop-bg-color: rgba(35, 33, 29, 0.55);
+}
+
+.dark {
+  /* Charcoal */
+  --vp-c-bg: #1f1f1f;
+  --vp-c-bg-alt: #181818;
+  --vp-c-bg-elv: #2d2d2d;
+  --vp-c-bg-soft: #252525;
+  --vp-c-border: #424242;
+  --vp-c-divider: #303030;
+  --vp-c-gutter: #111111;
+  --vp-c-text-1: #dcdcdc;
+  --vp-c-text-2: #bebebe;
+  --vp-c-text-3: #969696;
+
+  --vp-c-gray-1: #4a4a4a;
+  --vp-c-gray-2: #424242;
+  --vp-c-gray-3: #373737;
+  --vp-c-gray-soft: rgba(150, 150, 150, 0.14);
+
+  /* The pale plum, and dark ink on anything filled with it */
+  --vp-c-brand-1: #e3a8cb;
+  --vp-c-brand-2: #ebc2db;
+  --vp-c-brand-3: #e3a8cb;
+  --vp-c-brand-soft: rgba(227, 168, 203, 0.14);
+
+  --vp-button-brand-text: #1f1f1f;
+  --vp-button-brand-hover-text: #1f1f1f;
+  --vp-button-brand-active-text: #1f1f1f;
+
+  --vp-code-bg: #373737;
+  --vp-code-block-bg: var(--vp-c-bg-alt);
+  --vp-backdrop-bg-color: rgba(0, 0, 0, 0.6);
+}
+
+/* Page titles and sections in Newsreader, as on slandr.dev; smaller headings stay in Public Sans */
+.vp-doc h1,
+.vp-doc h2 {
+  font-family: var(--slandr-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.vp-doc h1 {
+  font-size: 34px;
+  line-height: 40px;
+}
+.vp-doc h2 {
+  font-size: 27px;
+  line-height: 34px;
+}
+@media (min-width: 768px) {
+  .vp-doc h1 {
+    font-size: 40px;
+    line-height: 46px;
+  }
+}
+
+/* A code block's edge, which the lighter card needs on the paper */
+.vp-doc div[class*='language-'] {
+  box-shadow: inset 0 0 0 1px var(--vp-c-divider);
+}
+
+/* A heading opened by its anchor (a link from the app, a search result) lands below the bars, not under them: the
+   nav, and under 960 px the bar with Menu and "On this page" */
+.vp-doc :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 24px);
+}
+@media (max-width: 959px) {
+  .vp-doc :is(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 48px + 24px);
+  }
+}
+
+/* "Docs" beside the lockup */
+.slandr-docs-tag {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+}

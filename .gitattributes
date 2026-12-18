@@ -1,0 +1,8 @@
+# Windows batch files need Windows line endings whatever the checkout
+*.cmd text eol=crlf
+*.bat text eol=crlf
+# The Go SDK's and LiveKit's patches and the scripts that apply them run in Linux images: Unix line endings everywhere
+apps/meter/patches/*.patch text eol=lf
+apps/meter/patches/*.sh text eol=lf
+docker/livekit/*.patch text eol=lf
+docker/livekit/*.sh text eol=lf

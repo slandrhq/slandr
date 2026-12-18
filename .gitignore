@@ -1,0 +1,67 @@
+node_modules/
+.pnpm-store/
+dist/
+# VitePress's cache (docs.slandr.dev; its output is docs/.vitepress/dist, under dist/ above)
+docs/.vitepress/cache/
+build/
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+docker/volumes/
+*.tsbuildinfo
+
+# Integration tests: the API suites are tracked (CI runs them); the browser
+# suites, the production-stack checks and screenshots stay local.
+apps/server/test/integration/browser*.test.mjs
+# Each suite's last time, kept by run.mjs to start the slowest first
+apps/server/test/integration/.run-times.json
+# What each browser suite loads and calls, the recordings it's folded from, and the rotation's place (run.mjs --batch, 0.9.21)
+apps/server/test/integration/.suite-map.json
+apps/server/test/integration/.suite-record/
+apps/server/test/integration/.suite-rotation.json
+apps/server/test/integration/stack-*.mjs
+apps/server/test/integration/scratch-*.mjs
+apps/server/test/integration/screenshots/
+
+# Screenshots from quick checks
+/*.png
+
+# Uploads in development (the disk driver's folder, and archives waiting for an import since 0.9.18)
+apps/server/uploads/
+/uploads/
+
+# Production settings and backups
+deploy/.env
+deploy/backups/
+# Support reports (deploy/slandr report, 0.10.0): read before they go anywhere
+deploy/support-report-*.txt
+deploy/helper/
+deploy/desktop/
+# The DigitalOcean image's inputs and Packer's own files (deploy/templates/digitalocean, 0.9.18)
+deploy/templates/digitalocean/out/
+deploy/templates/digitalocean/packer_cache/
+deploy/templates/digitalocean/crash.log
+
+# The desktop spike's reports and screenshots
+apps/desktop/spike/out/
+# The share's sound helper as built (scripts/share-sound.mjs) and its check's result (0.10.2)
+apps/desktop/windows/share-sound/bin/
+apps/desktop/windows/share-sound/slandr-share-sound-result.txt
+
+# The ready-made slurs list (0.9.12): fetched from its public source at a pinned commit by
+# apps/server/scripts/fetch-lists.mjs (the Dockerfile runs it), never kept in the repository
+apps/server/lists/slurs-en.json
+apps/server/lists/slurs-en.LICENSE.txt
+# The translating script's work in progress (0.9.20: a Message Batch's id and its answers) and the reviewers' sheets,
+# made again from the catalogs whenever wanted (pnpm i18n:translate --sheet <lang>)
+packages/shared/locales/.work/
+packages/shared/locales/review/*-sheet.md
+packages/shared/locales/review/*-sheet.html
+# wrangler's own state beside a site's config (sites/: a --dry-run or wrangler dev writes it)
+.wrangler/
+# The video meter's vendor folder, made at build with LiveKit's Go SDK patched (1.0.0: apps/meter/patches/sdk.sh)
+apps/meter/vendor/

@@ -1,0 +1,38 @@
+name: Sign-off
+
+# The sign-off check (1.0.0): every commit a pull request adds carries a Signed-off-by line with its author's address,
+# the Developer Certificate of Origin's sign-off (CONTRIBUTING.md, "The sign-off"). A merge commit that only merges
+# is skipped, and a co-author needs no line of their own (scripts/check-signoff.sh, and its tests in CI's check job).
+# Only in the slandrhq organization's repositories (the public one, where pull requests from outside come in, and a
+# rehearsal of it there); anywhere else the job is skipped.
+# It runs the script as the pull request's base has it, so changing the script in a pull request doesn't change the
+# check that pull request gets (a change to this file does: read it before merging one). It reads commits only, with
+# git, and runs nothing the pull request brings.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signoff-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signoff:
+    name: Every commit signed off
+    if: github.repository_owner == 'slandrhq'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Signed-off-by on each commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # bash by name, so the pipe fails when git show does (a base without the script fails, never passes)
+        shell: bash
+        run: git show "$BASE_SHA:scripts/check-signoff.sh" | bash -s -- "$BASE_SHA" "$HEAD_SHA"

@@ -1,0 +1,31 @@
+{
+  "about": "What a source archive holds (scripts/source/archive.mjs): the inputs of what Slandr hands out, the web client and the desktop app. Folders end with /. Each listed path is taken from the commit, never from the working tree; one a tag doesn't have is skipped and named in its SOURCE-INFO.txt (ifPresent's are skipped without a word). memberManifests: the package.json of every other pnpm workspace member, alone, so the lockfile installs frozen. never: nothing under these goes in, a member's package.json aside; a listed path under one stops the run (the server and the deployment were never handed out).",
+  "folders": [
+    "apps/client/",
+    "apps/desktop/",
+    "packages/",
+    "interface/"
+  ],
+  "files": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tsconfig.base.json",
+    "i18next.config.ts",
+    ".nvmrc",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "memberManifests": true,
+  "leaveOutManifests": [
+    "apps/claude-bot/package.json"
+  ],
+  "never": [
+    "apps/server/",
+    "deploy/",
+    "docs/"
+  ],
+  "ifPresent": [
+    ".npmrc"
+  ]
+}

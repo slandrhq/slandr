@@ -1,0 +1,122 @@
+# How the desktop app is packaged (0.9.7): electron-builder, run by
+# scripts/package.mjs from a staging copy outside the pnpm workspace (whose
+# linked node_modules it can't follow). Linux first, where the app is judged:
+# an AppImage (self-updating) and a .deb; then the Windows installer
+# (self-updating). Flathub and the AUR are to get their own recipes under
+# flatpak/ and aur/.
+appId: app.slandr.Slandr
+productName: Slandr
+copyright: Copyright © 2026 Eric Gallegos
+artifactName: ${name}-${version}-${os}-${arch}.${ext}
+directories:
+  output: ..
+  # The installer's pictures and words (installer/, made by scripts/installer-art.mjs)
+  buildResources: installer
+files:
+  - src/**/*
+  - assets/**/*
+  - package.json
+  - '!src/welcome/.DS_Store'
+extraResources:
+  # The app's own copy of the web client (client.js serves it under each instance's origin)
+  - from: client
+    to: client
+  # Chromium's English dictionary, so spelling is never fetched from Google (0.10.0 DA, src/spelling.js;
+  # THIRD-PARTY-NOTICES.md)
+  - from: dictionaries
+    to: dictionaries
+asar: true
+# Electron's fuses (0.10.0 DA, S90), flipped in the packaged binary: no running as plain Node (ELECTRON_RUN_AS_NODE),
+# no NODE_OPTIONS and no --inspect, the cookies encrypted on disk with the system's key (Chromium's own, as Chrome does;
+# on a Linux desktop with no keyring that key is a fixed one), the app's code only from its archive and that archive
+# checked against the hash electron-builder writes into the binary (Windows; Linux has no such check), and no extra
+# powers for file: pages. One way: cookies written encrypted can't be read by a build with the fuse off. release.yml
+# reads them back from each package (scripts/fuses.mjs); with the inspector off nothing drives a packaged app, so the
+# e2e suites run an unpackaged one.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+# The keyboard hook ships prebuilt (N-API); no compiling against Electron.
+# node-gyp isn't installed either (0.10.2: package.json's pnpm.overrides leave it out of @electron/rebuild, for tar 8):
+# turning either of these on needs that override taken out.
+npmRebuild: false
+nodeGypRebuild: false
+asarUnpack:
+  # The keyboard hook's prebuilt binary must be a real file
+  - node_modules/uiohook-napi/**
+# No certificate yet: unsigned builds run after SmartScreen's warning (README).
+forceCodeSigning: false
+# Where the app looks for updates: one fixed address, never the instance it
+# happens to be signed in to (an instance must not be able to replace the
+# app). From 1.0.0 that's slandr.dev/desktop: latest.yml, latest-linux.yml
+# and their signatures (.sig, checked before anything downloads:
+# src/updateProvider.js), signed by scripts/upload.mjs --key, naming the
+# packages by absolute URL on Slandr's GitHub release. No session goes with
+# the checks (src/updateSession.js). package.mjs stops unless a package's
+# resources/app-update.yml names this address and, for a release build,
+# unless FEED_URL in src/updateSession.js is this address too: an app built
+# with your own address needs it in both. Moving it to another address
+# takes a release offered from this one (0.10.x apps take 1.0.0 from
+# slandr.app/desktop, the old address).
+publish:
+  provider: generic
+  url: https://slandr.dev/desktop
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: assets/icon.png
+  category: Network
+  synopsis: Talk with your communities
+  description: Slandr on Linux, with what a browser tab can't do, push-to-talk while a game has focus, calls that keep going with the window closed, links that open in the app, and several instances in one place.
+  maintainer: Eric Gallegos
+  mimeTypes:
+    - x-scheme-handler/slandr
+  desktop:
+    entry:
+      Name: Slandr
+      Comment: Talk with your communities
+      Categories: Network;Chat;InstantMessaging;
+      StartupWMClass: slandr
+appImage:
+  artifactName: ${name}-${version}-${arch}.${ext}
+deb:
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libayatana-appindicator3-1 | libappindicator3-1
+win:
+  target:
+    - nsis
+  icon: assets/icon.png
+  # The share's sound helper for Windows 10 (0.10.2, windows/share-sound, src/shareSound.js), added to the resources
+  # above: package.mjs --win compiles it into the staging copy's share-sound/
+  extraResources:
+    - from: share-sound
+      to: share-sound
+# The first install is the assisted installer, in Slandr's colors: an update
+# runs it silently (src/relaunch.js), so its pages show only the first time.
+# Kept rather than a one-click installer because installs made so far
+# (including ones for everyone, in Program Files) are updated in place only
+# by the same kind of installer; a one-click one would install a second copy
+# beside them, with new shortcuts and a lost pin.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  installerHeader: installerHeader.bmp
+  installerSidebar: installerSidebar.bmp
+  include: installer.nsh
+  artifactName: ${name}-${version}-setup.${ext}

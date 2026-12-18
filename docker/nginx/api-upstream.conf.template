@@ -1,0 +1,4 @@
+# A template (0.9.18): the nginx image fills in ${API_UPSTREAM} as it starts, with where the API is (server:3000, the
+# Compose service, unless a template names it otherwise: one whose web container shares a network with other apps
+# gives the server a name of Slandr's own, so no other app's "server" could answer).
+set $api ${API_UPSTREAM};

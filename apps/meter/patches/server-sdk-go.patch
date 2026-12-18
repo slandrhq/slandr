@@ -1,0 +1,200 @@
+Slandr (1.0.0, 100-meter-cut): LiveKit's Go server SDK as the video meter builds it, with no end-to-end encryption code.
+The data channel's cryptor and its key provider, and the frame encryptor option, are taken out; sdk.sh then removes the
+SDK's e2ee packages and its two encryption files. The meter never set a key provider: nothing it does changes. What this
+is and how to move the SDK: PATCHES.md. Applied by sdk.sh with git apply, which stops if any hunk doesn't apply.
+
+diff --git a/engine.go b/engine.go
+index da73f83..63b89cf 100644
+--- a/engine.go
++++ b/engine.go
+@@ -17,7 +17,6 @@ package lksdk
+ import (
+ 	"context"
+ 	"errors"
+-	"fmt"
+ 	"io"
+ 	"net/http"
+ 	"strings"
+@@ -33,7 +32,6 @@ import (
+ 	protoLogger "github.com/livekit/protocol/logger"
+ 	protosignalling "github.com/livekit/protocol/signalling"
+ 
+-	"github.com/livekit/server-sdk-go/v2/e2ee"
+ 	"github.com/livekit/server-sdk-go/v2/signalling"
+ )
+ 
+@@ -133,8 +131,6 @@ type RTCEngine struct {
+ 	hasPublish        atomic.Bool
+ 	closed            atomic.Bool
+ 
+-	dataCryptor *e2ee.DataCryptor // E2EE data channel encryption (nil = disabled)
+-
+ 	onClose     []func()
+ 	onCloseLock sync.Mutex
+ 
+@@ -760,18 +756,11 @@ func (e *RTCEngine) handleDataPacket(msg webrtc.DataChannelMessage) {
+ 		return
+ 	}
+ 
+-	// Decrypt if data channel E2EE is enabled and this is an encrypted packet.
+-	if ep, ok := packet.Value.(*livekit.DataPacket_EncryptedPacket); ok {
+-		if e.dataCryptor == nil {
+-			e.log.Errorw("received encrypted data packet but no data cryptor is configured, dropping packet", nil)
+-			return
+-		}
+-		payload, err := e.dataCryptor.Decrypt(ep.EncryptedPacket)
+-		if err != nil {
+-			e.log.Warnw("data decryption failed, dropping packet", err)
+-			return
+-		}
+-		decryptedPayloadToDataPacketValue(packet, payload)
++	// Slandr: this build has no data channel encryption (apps/meter/patches), so an encrypted packet is dropped, as
++	// the SDK drops one when no key provider is set.
++	if _, ok := packet.Value.(*livekit.DataPacket_EncryptedPacket); ok {
++		e.log.Errorw("received encrypted data packet but no data cryptor is configured, dropping packet", nil)
++		return
+ 	}
+ 
+ 	identity := packet.ParticipantIdentity
+@@ -1114,14 +1103,7 @@ func (e *RTCEngine) publishDataPacket(pck *livekit.DataPacket, kind livekit.Data
+ 		return errors.New("datachannel not found")
+ 	}
+ 
+-	// Encrypt if data channel E2EE is enabled.
+-	if e.dataCryptor != nil {
+-		pck, err = e.dataCryptor.Encrypt(pck)
+-		if err != nil {
+-			e.log.Warnw("data encryption failed, dropping packet", err)
+-			return fmt.Errorf("data encryption: %w", err)
+-		}
+-	}
++	// Slandr: no data channel encryption in this build (apps/meter/patches)
+ 
+ 	if kind == livekit.DataPacket_RELIABLE {
+ 		e.reliableMsgLock.Lock()
+diff --git a/localtrack.go b/localtrack.go
+index 44bd670..0cb46ec 100644
+--- a/localtrack.go
++++ b/localtrack.go
+@@ -17,7 +17,6 @@ package lksdk
+ import (
+ 	"context"
+ 	"errors"
+-	"fmt"
+ 	"io"
+ 	"math/rand"
+ 	"strings"
+@@ -37,7 +36,6 @@ import (
+ 	"github.com/livekit/protocol/livekit"
+ 	protoLogger "github.com/livekit/protocol/logger"
+ 	"github.com/livekit/protocol/utils/guid"
+-	e2eetypes "github.com/livekit/server-sdk-go/v2/e2ee/types"
+ )
+ 
+ const (
+@@ -88,7 +86,6 @@ type LocalTrack struct {
+ 	cancelWrite    func()
+ 	writeClosed    chan struct{}
+ 	provider       SampleProvider
+-	frameEncryptor e2eetypes.FrameEncryptor // nil = no encryption
+ 	onBind         func()
+ 	onUnbind       func()
+ 	// notify when sample provider responds with EOF
+@@ -108,15 +105,7 @@ func WithSimulcast(simulcastID string, layer *livekit.VideoLayer) LocalTrackOpti
+ 	}
+ }
+ 
+-// WithFrameEncryptor sets a frame-level encryptor for the track.
+-// When set, all samples written via WriteSample are encrypted before
+-// RTP packetization. Use NewAudioFrameEncryptor, NewH264FrameEncryptor,
+-// or NewH265FrameEncryptor to create a suitable encryptor.
+-func WithFrameEncryptor(enc e2eetypes.FrameEncryptor) LocalTrackOptions {
+-	return func(s *LocalTrack) {
+-		s.frameEncryptor = enc
+-	}
+-}
++// Slandr: WithFrameEncryptor taken out (apps/meter/patches): this build has no frame encryption.
+ 
+ // WithRTCPHandler sets a callback to receive RTCP packets for the track.
+ func WithRTCPHandler(cb func(rtcp.Packet)) LocalTrackOptions {
+@@ -525,15 +514,7 @@ func (s *LocalTrack) WriteSample(sample media.Sample, opts *SampleWriteOptions)
+ 		s.packetizer.SkipSamples(skippedSamples)
+ 	}
+ 
+-	data := sample.Data
+-	if s.frameEncryptor != nil {
+-		var err error
+-		data, err = s.frameEncryptor.EncryptFrame(data)
+-		if err != nil {
+-			s.lock.Unlock()
+-			return fmt.Errorf("frame encryption: %w", err)
+-		}
+-	}
++	data := sample.Data // Slandr: no frame encryption in this build (apps/meter/patches)
+ 
+ 	packets := s.packetizer.Packetize(data, samplesPerPacket)
+ 
+diff --git a/room.go b/room.go
+index d3cffdd..d3889c9 100644
+--- a/room.go
++++ b/room.go
+@@ -34,7 +34,6 @@ import (
+ 	protoLogger "github.com/livekit/protocol/logger"
+ 	protosignalling "github.com/livekit/protocol/signalling"
+ 
+-	"github.com/livekit/server-sdk-go/v2/e2ee"
+ 	"github.com/livekit/server-sdk-go/v2/signalling"
+ 
+ 	"github.com/livekit/mediatransportutil/pkg/pacer"
+@@ -250,16 +249,7 @@ func WithLogger(l protoLogger.Logger) ConnectOption {
+ 	}
+ }
+ 
+-// WithDataEncryption enables end-to-end encryption for data channel messages.
+-// When set, outgoing data packets are encrypted and incoming EncryptedPacket
+-// messages are decrypted automatically using the provided KeyProvider.
+-func WithDataEncryption(opts *EncryptionOptions) ConnectOption {
+-	return func(p *connParams) {
+-		if opts != nil {
+-			p.DataEncryptionKeyProvider = opts.KeyProvider
+-		}
+-	}
+-}
++// Slandr: WithDataEncryption taken out (apps/meter/patches): this build has no data channel encryption.
+ 
+ // WithSinglePeerConnection enables single peer connection mode. In this mode
+ // the publisher PC handles both publishing and receiving media.
+@@ -478,11 +468,6 @@ func (r *Room) JoinWithContextAndToken(ctx context.Context, url, token string, o
+ 		r.SetLogger(params.Logger)
+ 	}
+ 
+-	// Enable data channel E2EE if a key provider was supplied.
+-	if params.DataEncryptionKeyProvider != nil {
+-		r.engine.dataCryptor = e2ee.NewDataCryptor(params.DataEncryptionKeyProvider)
+-	}
+-
+ 	if params.UseSinglePeerConnection {
+ 		r.useSinglePeerConnection = params.UseSinglePeerConnection
+ 	}
+diff --git a/signalling/interfaces.go b/signalling/interfaces.go
+index 526f7d0..a89a7b5 100644
+--- a/signalling/interfaces.go
++++ b/signalling/interfaces.go
+@@ -22,7 +22,6 @@ import (
+ 	"github.com/livekit/mediatransportutil/pkg/pacer"
+ 	"github.com/livekit/protocol/livekit"
+ 	"github.com/livekit/protocol/logger"
+-	e2eetypes "github.com/livekit/server-sdk-go/v2/e2ee/types"
+ 	dtlsElliptic "github.com/pion/dtls/v3/pkg/crypto/elliptic"
+ 	"github.com/pion/interceptor"
+ 	"github.com/pion/webrtc/v4"
+@@ -103,8 +102,7 @@ type ConnectParams struct {
+ 
+ 	DTLSEllipticCurves []dtlsElliptic.Curve // FIPS 140: override default DTLS curves
+ 
+-	// DataEncryptionKeyProvider enables data channel E2EE when set.
+-	DataEncryptionKeyProvider e2eetypes.KeyProvider
++	// Slandr: DataEncryptionKeyProvider taken out (apps/meter/patches): this build has no data channel encryption.
+ 
+ 	// UseSinglePeerConnection enables single peer connection mode in which the
+ 	// publisher PC is reused for both publishing and receiving media.

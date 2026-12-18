@@ -1,0 +1,15 @@
+# The new-issue page: the bug form only (bug.yml). Questions start at the docs and the FAQ, then go to Discussions, as
+# SUPPORT.md says; security problems go privately, through SECURITY.md (GitHub links it there by itself).
+blank_issues_enabled: false
+contact_links:
+  # help route: start
+  - name: A question about trying or running Slandr
+    url: https://github.com/slandrhq/slandr/discussions
+    about: The docs and the FAQ (docs.slandr.dev/faq) first, then Discussions, where questions and free help go. Issues are for bugs.
+  - name: A feature idea
+    url: https://github.com/slandrhq/slandr/discussions
+    about: ROADMAP.md says what's coming. Ideas go to Discussions, not to an issue.
+  # help route: end
+  - name: The docs
+    url: https://docs.slandr.dev
+    about: Using Slandr, moderating a server and running an instance.

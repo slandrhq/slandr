@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "call_people_place" text;

@@ -1,0 +1,147 @@
+services:
+  postgres:
+    image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-slandr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-slandr}
+      POSTGRES_DB: ${POSTGRES_DB:-slandr}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-slandr}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - '5432:5432'
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - '6379:6379'
+
+  # Uploads in dev (STORAGE_DRIVER=s3): SeaweedFS's S3 API on :9000, reached
+  # with the MINIO_* settings (the server's S3 client is the minio package).
+  # It replaced MinIO, whose images left Docker Hub in September 2026. Its
+  # credentials are MINIO_ACCESS_KEY / MINIO_SECRET_KEY from .env. The filer's
+  # file browser is on http://localhost:8888. -volume.max=0 sizes its volume
+  # count from the free disk (its default, 8, is one bucket's worth: a second
+  # bucket, the backups' copies off the machine in the tests, got none).
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882
+    restart: unless-stopped
+    entrypoint: ['/bin/sh', '-c']
+    environment:
+      S3_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+    command:
+      - |
+        cat > /tmp/s3.json <<EOF
+        {"identities": [{"name": "slandr",
+          "credentials": [{"accessKey": "$$S3_ACCESS_KEY", "secretKey": "$$S3_SECRET_KEY"}],
+          "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
+        EOF
+        exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=0 \
+          -s3 -s3.port=9000 -s3.config=/tmp/s3.json
+    volumes:
+      - seaweedfs_data:/data
+    ports:
+      - '9000:9000'
+      - '8888:8888'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://localhost:9333/cluster/status']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Voice channels (LiveKit). On the host's network, so the browser reaches
+  # its audio ports (TCP 7881, UDP 7882) directly and its webhooks reach the
+  # dev server on :3000. Signaling (:7880) goes through Vite's /livekit proxy.
+  # The key and secret are LIVEKIT_API_KEY / LIVEKIT_API_SECRET from .env.
+  livekit:
+    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          # Send-side bandwidth estimation (0.9.16): with LiveKit's default, someone whose network had a bad patch
+          # (delay, a capped upload) kept receiving others' video at half its frames for good after it cleared; with
+          # it the picture comes back at full rate (the bad-network suite, apps/server/test/calls).
+          congestion_control:
+            enabled: true
+            use_send_side_bwe: true
+        # The STUN server browsers are given: this machine's own (0.9.19), LiveKit's TURN on UDP 3478; left to itself,
+        # LiveKit names Google's and Twilio's
+        turn:
+          enabled: true
+          udp_port: 3478
+          # Relaying to nobody (0.10.0): open, anyone in a call could relay through it to any public address, from
+          # your machine
+          deny_peer_cidrs: [0.0.0.0/0, '::/0']
+        # The codecs calls carry (0.10.0, K7): Opus (with RED), VP8 and H.264, what the app sends. The server checks each
+        # video's size and layers against the call's step, and VP9 and AV1 carry their layers inside one stream, where
+        # that check can't read them (a LiveKit elsewhere should carry the same list: docs/self-hosting/voice.md)
+        room:
+          enabled_codecs: [{ mime: audio/opus }, { mime: audio/red }, { mime: video/vp8 }, { mime: video/h264 }]
+        keys:
+          ${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-dev-secret-dev-secret-dev-secret-00}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:-devkey}
+          urls: ['http://localhost:3000/api/voice/webhook']
+
+  # The video meter (0.10.0, K11, apps/meter): a hidden listener in each call that counts what LiveKit forwards of video and sound
+  # send and reports it to the API. Never started by default: `docker compose --profile meter up -d meter`, with
+  # VIDEO_METER_SECRET (the same in the API's .env, at least 32 characters) and VIDEO_METER=on there (off unless set,
+  # 0.10.0 k11f). On the host's network, as LiveKit is here.
+  meter:
+    build: { context: ., target: meter }
+    profiles: ['meter']
+    network_mode: host
+    user: '65534:65534'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      METER_API: http://localhost:3000
+      METER_LIVEKIT_URL: ws://localhost:7880
+      VIDEO_METER_SECRET: ${VIDEO_METER_SECRET:-}
+      METER_LOG: info
+      GOMEMLIMIT: 200MiB
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # Development only: catches every email the server sends (password resets,
+  # verification) instead of delivering it. Point the Email settings page at
+  # host "localhost", port 1025, no encryption; read mail at
+  # http://localhost:8025. Don't run this in production.
+  # It doesn't look up each sender's name: that lookup holds the greeting
+  # back, one connection at a time, for as long as the machine's first DNS
+  # server takes to answer (4 seconds a mail where it doesn't).
+  mailpit:
+    image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    restart: unless-stopped
+    profiles: ['dev']
+    command: ['--smtp-disable-rdns']
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+volumes:
+  postgres_data:
+  redis_data:
+  seaweedfs_data:

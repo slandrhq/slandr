@@ -1,0 +1,919 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  # And PRs into next: Dependabot's version updates go there (0.10.0 K6). Nobody else opens one, since next is pushed to.
+  pull_request:
+    branches: [main, next]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every action is named by its full commit, with the release it is in the comment beside it, so a tag moved to other
+# code runs nothing new here (0.10.0 K6, S54). A new or bumped action is written the same way.
+# Read only, said here rather than left to the repository's default (0.10.0's walk, W12)
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build shared package
+        run: pnpm --filter shared build
+      # Every permission bit tested both ways (0.10.0, K2): each server and instance bit has a check marked
+      # "// bit: … granted" and one marked "… refused" in a tracked API suite (scripts/check-bit-coverage.mjs)
+      - name: Permission bits covered by the suites
+        run: pnpm check:bits
+      # Signed desktop updates (0.10.0 K10): the signature's format and each refusal, the pinned keys (the placeholder
+      # until the key ceremony, or two usable keys, never a test key), the release tools' signing, the update session and
+      # the pinned updater, and the updater refusing an unsigned, changed, replayed or expired update file before it asks
+      # for a package (electron-updater's own updater against a local folder), and the hand check's update folder
+      # (scripts/hand-check.mjs), and release.yml's desktop-release job attaching the packages to the release (1.0.0,
+      # scripts/attach-release.sh with a stand-in gh); and the security policy the app's copy of the web client runs
+      # under, kept only once read from the instance (0.10.0 K6, policy.js), what may load in its window (0.10.0 DA,
+      # paths.js), and which typed
+      # addresses may fall back to http and what removing an instance sends (0.10.0 DA, addresses.js, removal.js); and (0.10.0
+      # DA) the development switches a packaged app ignores (env.js), the keys folder's modes (keyfiles.js), Electron's floor
+      # (44.9.1, S18), the fuses electron-builder.yml flips and their read-back (scripts/fuses.mjs), and the earlier tests that
+      # never needed Electron (links outside, the restart after an update, Windows' app id, the right-click menu, the ring);
+      # and (0.10.2) what a page offers the share picker's Devices row (shareDevices.js) and the picker's handler taking it
+      # (share.js, with Electron stood in: Node's module mocks), and (0.10.2 win10-sound) the share's sound through the
+      # Windows 10 helper in that handler, with the helper's Node stand-in (shareSoundPick.test.mjs).
+      # Plain Node: no Electron, no display (the pseudo-terminal for the passphrase is Python's)
+      - name: Desktop update tests
+        run: node --experimental-test-module-mocks --test apps/desktop/test/updateSignature.test.mjs apps/desktop/test/updateKeys.test.mjs apps/desktop/test/upload.test.mjs apps/desktop/test/updateFeed.test.mjs apps/desktop/test/attachRelease.test.mjs apps/desktop/test/updateSession.test.mjs apps/desktop/test/packagedFeed.test.mjs apps/desktop/test/pins.test.mjs apps/desktop/test/updateProvider.test.mjs apps/desktop/test/handCheck.test.mjs apps/desktop/test/policy.test.mjs apps/desktop/test/paths.test.mjs apps/desktop/test/permissions.test.mjs apps/desktop/test/callers.test.mjs apps/desktop/test/marker.test.mjs apps/desktop/test/forward.test.mjs apps/desktop/test/addresses.test.mjs apps/desktop/test/env.test.mjs apps/desktop/test/keyfiles.test.mjs apps/desktop/test/watch.test.mjs apps/desktop/test/electron-version.test.mjs apps/desktop/test/fuses.test.mjs apps/desktop/test/outside.test.mjs apps/desktop/test/relaunch.test.mjs apps/desktop/test/identity.test.mjs apps/desktop/test/contextmenu.test.mjs apps/desktop/test/ring.test.mjs apps/desktop/test/frame.test.mjs apps/desktop/test/shareSound.test.mjs apps/desktop/test/shareDevices.test.mjs apps/desktop/test/share.test.mjs apps/desktop/test/shareSoundPick.test.mjs
+      - name: Lint
+        run: pnpm lint
+      # Languages (0.9.20): every phrase wrapped in t() is in the English catalog (a catalog that would change fails), the
+      # directories moved so far have no text left in their JSX, and every catalog passes its checks (placeholders, plural
+      # forms, nothing left in English, house style, the pseudo-language in step)
+      - name: Language catalogs
+        run: |
+          pnpm i18n --ci --dry-run --lint
+          pnpm i18n:check --status
+      # The translating script's own tests (0.9.20): a made-up Message Batch through the write path, no network
+      - name: Translating script tests
+        run: pnpm i18n:test
+      # (and the security policies: the web's and the desktop app's stand-in agree, every nginx location has the headers)
+      - name: Shared package tests (chat Markdown)
+        run: pnpm --filter shared test
+      # The backup service's gate for copies off the machine (0.9.18): a host other than the bucket's refused, restic stopped
+      - name: Backup service unit tests
+        run: pnpm --filter @slandr/backup test
+      - name: Typecheck all packages
+        run: pnpm typecheck
+      # The Public Interface's manifest (0.9.21, scripts/interface/manifest.mjs): every export tagged @since, the
+      # committed interface/manifest.json what the code says (so the interface can't change without it), and the
+      # changes since the last release's manifest within the rules (an addition says the coming release and, on the
+      # Plugin API's side, raises its minor; a removal or a changed signature was deprecated a release ahead)
+      - name: Public Interface manifest
+        run: |
+          node scripts/interface/manifest.mjs --check
+          node scripts/interface/manifest.mjs --against
+      # The server's own small tests (0.9.18: deploy/.env's nightly backup taken once)
+      - name: Server unit tests
+        run: pnpm --filter @slandr/server test:unit
+        # The server's config is read when a test imports its code; nothing here connects to either
+        env:
+          DATABASE_URL: postgresql://unit:unit@localhost:5432/unit
+          BETTER_AUTH_SECRET: unit-tests-only-not-a-secret-at-all-0000
+      # Client plugins (0.9.21, the Plugin API's browser side): a build naming the client test plugin has it in, a plain
+      # build has nothing of it (and each build's /client.json says which, 0.10.0 P1), and a plugin that imports Slandr's own code (@/…) stops the build, naming the file
+      - name: Client plugins (built in only when named, through @slandr/plugin/client only)
+        run: |
+          set -euo pipefail
+          SLANDR_CLIENT_PLUGINS=./test/plugin/index.tsx pnpm --filter @slandr/client build
+          grep -rq slandr-client-test-plugin apps/client/dist/assets || { echo "the client test plugin isn't in the build"; exit 1; }
+          # …and its /client.json says so, with no names (0.10.0 P1: the desktop app reads it)
+          grep -Eqx '\{"version":"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}([-+][0-9A-Za-z.-]{1,40})?","plugins":true\}' apps/client/dist/client.json || { echo "the build's client.json: $(cat apps/client/dist/client.json)"; exit 1; }
+          pnpm --filter @slandr/client build
+          if grep -rq slandr-client-test-plugin apps/client/dist/assets; then echo "a plain build has the client test plugin"; exit 1; fi
+          grep -Eqx '\{"version":"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}([-+][0-9A-Za-z.-]{1,40})?","plugins":false\}' apps/client/dist/client.json || { echo "a plain build's client.json: $(cat apps/client/dist/client.json)"; exit 1; }
+          # (1.0.0, without encrypted messages) the plain build carries none of their code, nor LiveKit's frame encryption
+          node scripts/check-no-e2ee.mjs apps/client/dist
+          if SLANDR_CLIENT_PLUGINS=./test/plugin-fixtures/reaches-in/index.tsx pnpm --filter @slandr/client build > reaches-in.log 2>&1; then
+            echo "a plugin importing @/lib/registry was built"; exit 1
+          fi
+          grep -q "A plugin's file imports the app's own files: test/plugin-fixtures/reaches-in/index.tsx imports \"src/lib/registry\"" reaches-in.log || { echo "the build failed, but not with the guard's message:"; tail -30 reaches-in.log; exit 1; }
+          # …and from a file of the plugin's outside its entry's folder, reached by an import (shared/ beside client/)
+          if SLANDR_CLIENT_PLUGINS=./test/plugin-fixtures/reaches-in-beside/entry/index.tsx pnpm --filter @slandr/client build > reaches-in.log 2>&1; then
+            echo "a plugin whose shared/ imports @/lib/api was built"; exit 1
+          fi
+          grep -q "A plugin's file imports the app's own files: test/plugin-fixtures/reaches-in-beside/shared/words.ts imports \"src/lib/api\"" reaches-in.log || { echo "the build failed, but not with the guard's message:"; tail -30 reaches-in.log; exit 1; }
+          rm reaches-in.log
+      # 1.0.0 ships without encrypted messages: the server's build and shared's carry none of their code (the client's
+      # is checked above, after its plain build), read from a clean build (scripts/check-no-e2ee.mjs)
+      - name: No encrypted-messages code in the server's build
+        run: |
+          set -euo pipefail
+          rm -rf apps/server/dist
+          pnpm --filter @slandr/server build
+          node scripts/check-no-e2ee.mjs apps/server/dist packages/shared/dist
+      # The client's own small tests (0.9.19: which Server settings section opens, a plugin's among them)
+      - name: Client unit tests
+        run: pnpm --filter @slandr/client test
+      - name: Dependency licenses (permissive only)
+        run: pnpm check:licenses
+      # Known advisories (0.10.0 K6, H2). Each accepted one names a reason and a date at most 90 days out, in
+      # osv-scanner.toml (pnpm's ignoreGhsas in pnpm-workspace.yaml each also there) and .trivyignore.yaml, and the
+      # checker's own tests; then pnpm audit (a moderate or worse in a production dependency fails) and OSV-Scanner
+      # over the whole lockfile, development and build chains too (any advisory fails). OSV-Scanner downloads the npm
+      # advisory database and matches here, so the package list isn't sent anywhere. How to triage one:
+      # CONTRIBUTING.md, Checks and tests.
+      - name: Accepted advisories (each with a reason and a date)
+        run: |
+          node --test scripts/check-advisories.test.mjs
+          pnpm check:advisories
+      - name: Production dependencies' advisories (pnpm audit)
+        run: pnpm audit --prod --audit-level moderate
+      - name: Every advisory in the lockfile (OSV-Scanner)
+        run: |
+          mkdir -p "$RUNNER_TEMP/osv"
+          docker run --rm --user "$(id -u):$(id -g)" --security-opt no-new-privileges --cap-drop ALL \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/osv:/cache" -e OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=/cache \
+            ghcr.io/google/osv-scanner:v2.7.0@sha256:4f3b7e2c64b9d38a5febc5a7e4a3dfef1d1362f726dea7a2ef4762b46469fcd0 \
+            scan source --offline-vulnerabilities --download-offline-databases \
+              --config /src/osv-scanner.toml --lockfile /src/pnpm-lock.yaml
+      # The Go modules (0.10.0, K11): the video meter's (apps/meter) and LiveKit's as Slandr's LiveKit image builds them
+      # (docker/livekit/source.sh: the release, meter.patch, the modules it moves past their advisories), read by
+      # OSV-Scanner like the lockfile (any advisory fails), and each one's licence one Slandr may ship (docker/livekit/go-licenses.sh).
+      # --no-call-analysis=go: the scanner's image has no Go toolchain, so govulncheck's call analysis only crashed (exit 127)
+      # whenever an advisory matched, even an accepted one in osv-scanner.toml; every matched advisory still fails the step
+      - name: The Go modules' advisories and licences (OSV-Scanner, docker/livekit/go-licenses.sh)
+        run: |
+          mkdir -p "$RUNNER_TEMP/osv" "$RUNNER_TEMP/livekit-src" "$RUNNER_TEMP/gomod"
+          go() { docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOMODCACHE=/gomod -e GOFLAGS=-mod=mod -e GOTOOLCHAIN=local \
+            -v "$RUNNER_TEMP/gomod:/gomod" -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/livekit-src:/out" "$@"; }
+          go -w /repo/apps/meter golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f sh -c 'go mod download && go mod verify && sh /repo/docker/livekit/go-licenses.sh .'
+          go -w /tmp golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f sh -c 'cp -r /repo/docker/livekit /tmp/pin && sh /tmp/pin/source.sh /out && cd /out && sh /repo/docker/livekit/go-licenses.sh ./cmd/server > /dev/null && echo "LiveKit: every module'"'"'s licence one Slandr may ship"'
+          for mod in /src/apps/meter/go.mod /livekit/go.mod; do
+            docker run --rm --user "$(id -u):$(id -g)" --security-opt no-new-privileges --cap-drop ALL \
+              -v "$PWD:/src:ro" -v "$RUNNER_TEMP/livekit-src:/livekit:ro" -v "$RUNNER_TEMP/osv:/cache" -e OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=/cache \
+              ghcr.io/google/osv-scanner:v2.7.0@sha256:4f3b7e2c64b9d38a5febc5a7e4a3dfef1d1362f726dea7a2ef4762b46469fcd0 \
+              scan source --offline-vulnerabilities --download-offline-databases --no-call-analysis=go --config /src/osv-scanner.toml --lockfile "$mod"
+          done
+      # The source archives' tool (scripts/source): what an archive holds and never holds, the same bytes twice,
+      # the refusals (a link, a submodule, a path that escapes) and the app.asar reader
+      - name: Source archives
+        run: |
+          mkdir -p "$RUNNER_TEMP/source-tests"
+          SOURCE_TEST_DIR="$RUNNER_TEMP/source-tests" node --test scripts/source/test/*.test.mjs
+      # Every shell script in the repository (0.10.0; before, a list by hand that had missed eight), found by
+      # scripts/check-shell.sh and read at warning level (shellcheck is on GitHub's runners; it prints the version)
+      - name: Shell scripts (shellcheck)
+        run: scripts/check-shell.sh
+      # Everything from elsewhere pinned and in step (0.10.0 K6): each action by commit with its version, each image by
+      # version and digest and named one way everywhere (CI's services and LiveKit, the calls harness and the scanners,
+      # which no updater sees, with Compose's and the Dockerfiles'), Caddy building its builder image's version, and the
+      # release reading no CI cache. Dependabot, where it is set up, moves most of them; CONTRIBUTING.md says how by hand.
+      - name: Pinned and in step
+        run: |
+          node --test scripts/check-pins.test.mjs
+          pnpm check:pins
+      # The public repository's sign-off check (scripts/check-signoff.sh, which dco.yml runs there, 1.0.0), on made-up
+      # branches: an unsigned commit named; a co-author and the merge git itself makes let through; a merge carrying a
+      # change or a resolved conflict checked; an unknown base or head a usage error
+      - name: The sign-off check
+        run: |
+          mkdir -p "$RUNNER_TEMP/signoff-tests"
+          SIGNOFF_TEST_DIR="$RUNNER_TEMP/signoff-tests" node --test scripts/check-signoff.test.mjs
+      # get.slandr.dev's answers (sites/get/answer.mjs, 1.0.0): deploy/get.sh byte for byte at /, as plain text; a 404
+      # everywhere else; plain http sent to https. Node's own Request and Response, no dependencies
+      - name: get.slandr.dev's answers
+        run: node --test sites/get/answer.test.mjs
+      # The one-click templates (0.9.18) against deploy/compose.yml, read by docker compose config: the images-only base
+      # running the same services the same way, each platform's file the base's, so none drifts apart silently
+      - name: Deploy templates (in step with deploy/compose.yml)
+        run: bash deploy/test/templates.test.sh
+      # The nightly backup's move from cron into the backup service (0.9.18), with stand-ins for docker and crontab
+      - name: Deploy scripts (the nightly backup)
+        run: bash deploy/test/nightly.test.sh
+      # backup.sh doing the work itself (0.9.19): the uploads' tar leaves out .video (videos' originals), .imports and
+      # half-written files, with a stand-in for docker
+      - name: Deploy scripts (a backup without the service)
+        run: bash deploy/test/backup-fallback.test.sh
+      # The host helper (0.9.18): crafted requests all refused, good ones acted on, with stand-ins for docker
+      - name: Deploy scripts (the host helper)
+        run: bash deploy/test/helper.test.sh
+      # The support report (0.10.0, K9): every secret kind planted in deploy/.env and every service's log, none in any
+      # form of the report; the server's part run for real (under tsx) with its Postgres not answering, in its container
+      # and in a one-off one, and the machine's alone; with stand-ins for docker
+      - name: Deploy scripts (the support report)
+        run: bash deploy/test/report.test.sh
+      # Updating (0.9.18): update.sh's decisions (back by itself, left with the commands, a slow migration installing),
+      # with stand-ins for docker and the database
+      - name: Deploy scripts (updating)
+        run: bash deploy/test/update.test.sh
+      # nginx's logs kept 30 days at most (0.9.19): the web container's daily cut, at pretend times
+      - name: Deploy scripts (nginx's logs)
+        run: bash deploy/test/logs.test.sh
+      # Setting up (0.9.18): every answer as an option or a setting, --yes and no keyboard asking nothing, bad values
+      # refused, and the one-line installer against a local repository with release tags, with stand-ins for docker
+      - name: Deploy scripts (setting up)
+        run: bash deploy/test/setup.test.sh
+      # Whom LiveKit's TURN relays to and believes (0.10.0): the deny list for TURN on 443 covering IPv4 but the machine's
+      # address exactly, written, cleared and refused as lib.sh does it, compose.yml read both ways, voice.sh check's
+      # warnings, the network's range and the firewall rule from it alone, with stand-ins for docker, sudo and ufw
+      - name: Deploy scripts (TURN's relay)
+        run: bash deploy/test/turn.test.sh
+      # deploy/voice.sh and the video meter (0.10.0, K11): on beside LiveKit, off with a LiveKit elsewhere, meter on|off
+      - name: Deploy scripts (the video meter and deploy/voice.sh)
+        run: bash deploy/test/voice.test.sh
+      # Whom the web server believes X-Forwarded-For from (0.10.0, S94): the web image's script (a range but its gateway
+      # exactly, checked with Python's ipaddress; bad values refused) and what lib.sh writes after a start for Caddy, a
+      # tunnel, a proxy here or elsewhere, with a stand-in for docker
+      - name: Deploy scripts (whom nginx believes)
+        run: bash deploy/test/real-ip.test.sh
+      # Rotating the root secret (0.10.0, S97): deploy/slandr rotate-secret and its --finish, written exactly, the server
+      # recreated and waited on, refused when it can't be done safely, with a stand-in for docker
+      - name: Deploy scripts (rotating the root secret)
+        run: bash deploy/test/rotate-secret.test.sh
+      # Slandr's own database role against a real Postgres (0.10.0, read F8 B1 and Codex C-BLOCKERs 1-2): deploy/compose.yml's
+      # image in a container of its own; the role's tries to become the superuser through what the superuser still
+      # runs (a trigger, a search_path naming its functions first, read-only sessions) all leave it none, and a lock it
+      # holds on its own row keeps the server slandr_app, never the superuser
+      - name: Deploy scripts (Slandr's own database role)
+        run: bash deploy/test/db-role.test.sh
+      # The Compose network made again (a version that changes its enable_ipv6) with another project's containers on
+      # it, as a program run beside Slandr joins it: real Docker, a stand-in Slandr of its own; each is taken off and put
+      # back under its names, and the start works
+      - name: Deploy scripts (the network made again with others on it)
+        run: bash deploy/test/network.test.sh
+      # …and setup.sh for real on this runner, with nobody at the keyboard: deploy/.env with every key, the secrets
+      # random and distinct, nothing read from standard input, nothing started
+      - name: Deploy scripts (setup.sh --yes --no-start)
+        run: |
+          set -euo pipefail
+          printf 'n\nn\nn\n' > "$RUNNER_TEMP/stdin"
+          deploy/setup.sh --yes --domain chat.example.com --https outside --voice here --upload 1000 --udp range \
+            --backup on --helper off --no-start < "$RUNNER_TEMP/stdin" | tee "$RUNNER_TEMP/setup.out"
+          if grep -E '\(y/n\)|Choose 1, 2 or 3|Domain people will open' "$RUNNER_TEMP/setup.out"; then echo "setup asked"; exit 1; fi
+          for key in PUBLIC_URL COMPOSE_PROFILES DOMAIN HTTP_PORT HTTP_BIND HOST_ADDRESSES POSTGRES_PASSWORD BETTER_AUTH_SECRET REDIS_PASSWORD POSTGRES_USER POSTGRES_DB \
+            POSTGRES_APP_USER POSTGRES_APP_PASSWORD STORAGE_DRIVER CLOUDFLARE_TUNNEL_TOKEN LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_URL LIVEKIT_HOST LIVEKIT_CSP LIVEKIT_BIND \
+            LIVEKIT_UDP_PORT LIVEKIT_PORT_RANGE_START LIVEKIT_PORT_RANGE_END CALL_PEOPLE LIVEKIT_MEMORY TURN TURN_DOMAIN \
+            BACKUP_NIGHTLY BACKUP_TIME_UTC HOST_HELPER; do
+            grep -qE "^$key=" deploy/.env || { echo "deploy/.env has no $key"; exit 1; }
+          done
+          get() { sed -n "s/^$1=//p" deploy/.env | tail -n 1; }
+          pg=$(get POSTGRES_PASSWORD); auth=$(get BETTER_AUTH_SECRET); lk=$(get LIVEKIT_API_SECRET); rd=$(get REDIS_PASSWORD); app=$(get POSTGRES_APP_PASSWORD)
+          for v in "$pg" "$auth" "$lk" "$rd" "$app"; do [[ $v =~ ^[0-9a-f]{64}$ ]] || { echo "a secret isn't 64 hex characters"; exit 1; }; done
+          [ "$(printf '%s\n' "$pg" "$auth" "$lk" "$rd" "$app" | sort -u | wc -l)" = 5 ] || { echo "two secrets are the same"; exit 1; }
+          [ "$(get POSTGRES_APP_USER)" = slandr_app ]
+          [ "$(get PUBLIC_URL) $(get COMPOSE_PROFILES) $(get LIVEKIT_UDP_PORT)| $(get BACKUP_NIGHTLY) $(get HOST_HELPER)" = "https://chat.example.com voice | on off" ]
+          [ "$(stat -c %a deploy/.env)" = 600 ]
+          [ -z "$(docker ps -q --filter label=com.docker.compose.project=slandr)" ]
+          rm deploy/.env
+
+  # The API suites against the production server image, on a fresh instance.
+  api:
+    name: Images & API tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+        env:
+          POSTGRES_USER: slandr
+          POSTGRES_PASSWORD: slandr
+          POSTGRES_DB: slandr
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U slandr" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4.12-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+        ports: ['1025:1025', '8025:8025']
+    env:
+      # The server (every start below passes it on) and the suites as Slandr's own database role, as on a
+      # deploy/compose.yml instance (0.10.0, S92): it owns the database but isn't Postgres's superuser. Made before the
+      # first start ("Slandr's own database role"); the backup service too, as deploy/compose.yml runs it. The
+      # superuser's (POSTGRES_SUPERUSER_URL) only for what neither may do: redis-instances's second database
+      DATABASE_URL: postgresql://slandr_app:ci-app-password-ci-app@localhost:5432/slandr
+      POSTGRES_SUPERUSER_URL: postgresql://slandr:slandr@localhost:5432/slandr
+      REDIS_URL: redis://localhost:6379
+      API_URL: http://localhost:3000
+      RESET_LINK_CMD: docker exec slandr node dist/scripts/reset-link.js
+      # The server's and the suites' (0.9.10: a connected Discord account is planted with its token encrypted the way Better Auth keeps it)
+      BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only
+      SETUP_CODE_CMD: docker exec slandr node dist/scripts/setup-code.js
+      # The nightly backup setup.sh chose (0.9.18): the server puts it on the schedule while the instance is unclaimed,
+      # and first-run.mjs checks it did (the backups suites set the schedule they need themselves)
+      BACKUP_NIGHTLY: 'on'
+      BACKUP_TIME_UTC: '09:15'
+      # Voice: a LiveKit container with these keys (the voice suite signs
+      # webhooks with them and has LiveKit check its tokens)
+      LIVEKIT_API_KEY: ci-key
+      LIVEKIT_API_SECRET: ci-only-livekit-secret-ci-only-livekit-secret
+      LIVEKIT_HOST: http://localhost:7880
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build the server image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: server
+          tags: slandr-server:ci
+          load: true
+          cache-from: type=gha,scope=server-amd64
+          cache-to: type=gha,scope=server-amd64,mode=max
+      - name: Build the web image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: web
+          tags: slandr-web:ci
+          # Run below: the desktop downloads behind sign-in (0.9.21)
+          load: true
+          cache-from: type=gha,scope=server-amd64
+      # The backup service (0.9.18): the backup-service suite runs it beside the server (BACKUP_IMAGE, below)
+      - name: Build the backup image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: backup
+          tags: slandr-backup:ci
+          load: true
+          cache-from: type=gha,scope=server-amd64
+      # The video service (0.10.0, S104): ffmpeg and ffprobe for the server image, which carries neither; run beside
+      # every server below, on the work volume they share (scripts/run-as-compose.sh)
+      - name: Build the video image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: video
+          tags: slandr-video:ci
+          load: true
+          cache-from: type=gha,scope=server-amd64
+      # The video meter (0.10.0, K11, apps/meter): Go vet, gofmt and its tests (TestSlandrLiveKit runs below, against
+      # Slandr's LiveKit), then its image. With LiveKit's Go SDK as the image builds it, without its end-to-end encryption
+      # code (1.0.0, apps/meter/patches/PATCHES.md: sdk.sh stops here when a Dependabot move no longer takes the patch). The
+      # source is mounted read-only, so the vendor folder sdk.sh makes is in a copy
+      - name: The video meter (go vet, gofmt, go test)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -e GOTOOLCHAIN=local -v "$PWD/apps/meter:/src:ro" -w /src \
+            golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f sh -c 'test -z "$(gofmt -l .)" && cp -r /src/. /tmp/meter && cd /tmp/meter && sh patches/sdk.sh && export GOFLAGS=-mod=vendor && go vet ./... && go test ./...'
+      - name: Build the video meter's image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: meter
+          tags: slandr-meter:ci
+          load: true
+          cache-from: type=gha,scope=server-amd64
+      - name: Build the Caddy image (with the layer-4 plugin, for TURN on 443)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: docker/caddy
+          tags: slandr-caddy:ci
+          load: true
+          cache-from: type=gha,scope=caddy-amd64
+          cache-to: type=gha,scope=caddy-amd64,mode=max
+      # Slandr's LiveKit (0.10.0, K11): LiveKit's source with meter.patch, which stops the build if it doesn't apply
+      - name: Build Slandr's LiveKit image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: docker/livekit
+          tags: slandr-livekit:ci
+          load: true
+          cache-from: type=gha,scope=livekit-amd64
+          cache-to: type=gha,scope=livekit-amd64,mode=max
+      # The change proved (docker/livekit/PATCHES.md, apps/meter TestSlandrLiveKit): a meter in a call makes no camera send
+      # a layer for it alone and asks for no keyframe once started, and still receives what others receive; LiveKit
+      # says it's Slandr's. On its own ports, beside the LiveKit the API suites use; it says the release go.mod names.
+      - name: Slandr's LiveKit keeps the meter's listeners out of dynacast
+        run: |
+          want=$(sed -n 's/^require github.com\/livekit\/livekit-server v\(.*\)$/\1/p' docker/livekit/go.mod)
+          have=$(docker run --rm slandr-livekit:ci --version)
+          [ "$have" = "livekit-server version $want" ] || { echo "Slandr's LiveKit says '$have'; docker/livekit/go.mod names $want"; exit 1; }
+          # …and carries each of its Go modules' licences (read round 4, S1)
+          scripts/image-licenses.sh slandr-livekit:ci /usr/share/doc/livekit-server/modules modules.txt
+          docker run -d --name livekit-slandr --network host -e LIVEKIT_CONFIG="
+          port: 7980
+          rtc: { tcp_port: 7981, udp_port: 7982 }
+          keys: { $LIVEKIT_API_KEY: $LIVEKIT_API_SECRET }
+          " slandr-livekit:ci
+          for i in $(seq 30); do curl -sf http://localhost:7980 >/dev/null && break; sleep 1; done
+          docker run --rm --network host -e SLANDR_LIVEKIT_URL=ws://127.0.0.1:7980 -e SLANDR_LIVEKIT_KEY="$LIVEKIT_API_KEY" \
+            -e SLANDR_LIVEKIT_SECRET="$LIVEKIT_API_SECRET" -e CGO_ENABLED=0 -v "$PWD/apps/meter:/src" -w /src \
+            golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f \
+            sh -c 'cp -r /src/. /tmp/meter && cd /tmp/meter && sh patches/sdk.sh && GOFLAGS=-mod=vendor go test -run TestSlandrLiveKit -count=1 -v .' || { docker logs livekit-slandr 2>&1 | tail -50; exit 1; }
+          docker rm -f livekit-slandr
+      # deploy/compose.yml as Compose reads it (0.9.18: the log rotation on every service), with every profile on
+      - name: The production Compose file parses
+        run: |
+          touch deploy/.env
+          POSTGRES_PASSWORD=ci REDIS_PASSWORD=ci VIDEO_METER_SECRET=ci PUBLIC_URL=https://slandr.example COMPOSE_PROFILES=caddy,voice,tunnel \
+            docker compose -f deploy/compose.yml config --quiet
+          # Without Redis's password it refuses, saying how to get one (0.10.0), never starting Redis open. Every other
+          # required variable is set: Compose names one missing variable, not always the same one when two are
+          if POSTGRES_PASSWORD=ci VIDEO_METER_SECRET=ci PUBLIC_URL=https://slandr.example docker compose -f deploy/compose.yml config --quiet 2> "$RUNNER_TEMP/nopw.err"; then
+            echo "deploy/compose.yml parsed without REDIS_PASSWORD"; exit 1
+          fi
+          grep -q 'Set REDIS_PASSWORD in deploy/.env (deploy/update.sh --no-pull writes one)' "$RUNNER_TEMP/nopw.err" ||
+            { echo "Compose refused, but without deploy/compose.yml's words on how to get one. It said:"; cat "$RUNNER_TEMP/nopw.err"; docker compose version; exit 1; }
+          rm deploy/.env
+      - name: The Caddy image has the plugin, and the TURN config parses
+        run: |
+          docker run --rm slandr-caddy:ci caddy list-modules | grep -q '^layer4$'
+          # The version its FROM lines name (0.10.0 K6: xcaddy builds the builder image's own)
+          want=$(sed -n 's/^FROM caddy:\([0-9.]*\)-alpine@.*/\1/p' docker/caddy/Dockerfile)
+          have=$(docker run --rm slandr-caddy:ci caddy version)
+          case "$have" in "v$want "*) ;; *) echo "Caddy's image is $have; its Dockerfile names $want"; exit 1 ;; esac
+          for turn in false true; do
+            docker run --rm -e DOMAIN=slandr.example -e TURN=$turn -e TURN_DOMAIN=turn.slandr.example \
+              -v "$PWD/deploy/caddy:/etc/caddy:ro" slandr-caddy:ci caddy validate --config /etc/caddy/Caddyfile
+          done
+      - name: Start LiveKit
+        # Without room.enabled_codecs, on purpose (0.10.0, K7): deploy's LiveKit carries VP8 and H.264 alone, and CI's
+        # every codec, as a LiveKit elsewhere (LiveKit Cloud) would, so the API suites prove the server's own codec check
+        run: |
+          docker run -d --name livekit --network host -e LIVEKIT_CONFIG="
+          port: 7880
+          rtc: { tcp_port: 7881, udp_port: 7882 }
+          keys: { $LIVEKIT_API_KEY: $LIVEKIT_API_SECRET }
+          webhook: { api_key: $LIVEKIT_API_KEY, urls: ['http://localhost:3000/api/voice/webhook'] }
+          " livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+          for i in $(seq 30); do curl -sf http://localhost:7880 && exit 0; sleep 1; done
+          docker logs livekit; exit 1
+      # Slandr's own database role (0.10.0, S92), as deploy/lib.sh makes it on an instance (its two parts, run as the
+      # superuser from the postgres database and then in Slandr's, the password on standard input): before the server
+      # first starts, so its migrations run as it
+      - name: Slandr's own database role
+        run: |
+          set -euo pipefail
+          out=$(bash -c '. deploy/lib.sh
+            pg_superuser_psql() { docker run --rm -i --network host -e PGPASSWORD=slandr postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139 \
+              psql -h localhost -U slandr -d "$1" -X -q -t -A -v ON_ERROR_STOP=1; }
+            app_role_steps slandr_app ci-app-password-ci-app slandr')
+          [ "$(tail -n 1 <<<"$out")" = slandr-app-role-ok ] || { echo "$out"; exit 1; }
+      # Slandr with every plugin off (0.9.21, docs/self-hosting/building.md): the production image as it's released,
+      # nothing named in SLANDR_PLUGINS, migrates, starts and is healthy; no plugin's routes are there (a plugin's path,
+      # and the test plugin's, answer Fastify's own 404); the Public Interface's manifest answers; nothing says a plugin
+      # is on. On a port of its own, stopped before the server the suites use starts.
+      - name: The server image with no plugin
+        run: |
+          set -euo pipefail
+          PLAIN=http://localhost:3100
+          scripts/run-as-compose.sh server -d --name slandr-plain --network host -e DATABASE_URL -e REDIS_URL -e BETTER_AUTH_SECRET \
+            -e PORT=3100 -e BETTER_AUTH_URL=$PLAIN -e CLIENT_URL=http://localhost:5173 slandr-server:ci
+          for i in $(seq 60); do curl -sf $PLAIN/health > /dev/null && break; sleep 1; done
+          curl -sf $PLAIN/health > /dev/null || { echo "the server with no plugin isn't healthy"; docker logs slandr-plain; exit 1; }
+          for path in /api/plugins/test-plugin/ping /api/plugins/candr-insights/ /api/plugins/; do
+            code=$(curl -s -o "$RUNNER_TEMP/plain.json" -w '%{http_code}' "$PLAIN$path")
+            [ "$code" = 404 ] && grep -q 'not found' "$RUNNER_TEMP/plain.json" || { echo "$path answered $code: $(cat "$RUNNER_TEMP/plain.json")"; exit 1; }
+          done
+          curl -sf $PLAIN/api/instance/interface -o "$RUNNER_TEMP/plain.json"
+          node -e "const m = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); if (!m.pluginApi || !m.entryPoints?.length) process.exit(1)" "$RUNNER_TEMP/plain.json" \
+            || { echo "GET /api/instance/interface isn't the manifest"; exit 1; }
+          if docker logs slandr-plain 2>&1 | grep -E 'Plugin .* is on|SLANDR_PLUGINS'; then echo "a server with no plugin named one"; exit 1; fi
+          docker rm -f slandr-plain > /dev/null
+      # Redis with its password (0.10.0, K5 S44): Redis started exactly as deploy/compose.yml starts it (its command, user
+      # and health check read from the file), the password handed over on standard input and nowhere in a process's
+      # arguments; it refuses whoever hasn't it. The server image with the right password in REDIS_URL is healthy; with a
+      # wrong one it never is, and its log says why without either password in it.
+      - name: The server image with Redis's password
+        run: |
+          set -euo pipefail
+          PW=$(openssl rand -hex 32); WRONG=$(openssl rand -hex 32)
+          touch deploy/.env
+          REDIS_PASSWORD=$PW VIDEO_METER_SECRET=ci POSTGRES_PASSWORD=ci PUBLIC_URL=https://slandr.example \
+            docker compose -f deploy/compose.yml config --format json > "$RUNNER_TEMP/compose.json"
+          rm deploy/.env
+          # (Compose writes a literal $ as $$)
+          redis() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1]))["services"]["redis"]; v = eval(sys.argv[2], {"r": r}); print(*(v if isinstance(v, list) else [v]), sep="\0", end="")' "$RUNNER_TEMP/compose.json" "$1" | sed -z 's/\$\$/$/g'; }
+          mapfile -d '' cmd < <(redis 'r["command"]')
+          health=$(redis 'r["healthcheck"]["test"][1]')
+          [ "$(redis 'r["environment"]["REDISCLI_AUTH"]')" = "$PW" ]
+          docker run -d --name redis-pw -p 127.0.0.1:6380:6379 --user "$(redis 'r["user"]')" -e REDISCLI_AUTH="$PW" "$(redis 'r["image"]')" "${cmd[@]}" > /dev/null
+          for _ in $(seq 20); do docker exec redis-pw sh -c "$health" && break; sleep 1; done
+          docker exec redis-pw sh -c "$health" || { echo "Redis isn't healthy with its password"; docker logs redis-pw; exit 1; }
+          [ "$(docker exec redis-pw sh -c 'unset REDISCLI_AUTH; redis-cli ping')" = 'NOAUTH Authentication required.' ] || { echo "Redis answered without its password"; exit 1; }
+          docker exec -e REDISCLI_AUTH="$WRONG" redis-pw redis-cli ping > "$RUNNER_TEMP/wrong-ping" 2>&1 || true
+          grep -q WRONGPASS "$RUNNER_TEMP/wrong-ping" && ! grep -qx PONG "$RUNNER_TEMP/wrong-ping" || { echo "Redis answered a wrong password"; cat "$RUNNER_TEMP/wrong-ping"; exit 1; }
+          [ "$(docker exec redis-pw redis-cli config get appendonly | tail -n 1) $(docker exec redis-pw redis-cli config get maxmemory-policy | tail -n 1)" = "yes noeviction" ]
+          # (the container's own names: docker top names users from the machine's)
+          [ "$(docker exec redis-pw ps -o user,pid,args | awk '$2 == 1 { print $1 }')" = redis ] || { echo "Redis doesn't run as its own user"; docker exec redis-pw ps; exit 1; }
+          if docker top redis-pw -o pid,args | grep -F "$PW"; then echo "Redis's password is in a process's arguments"; exit 1; fi
+          serve() { # name, port, password
+            scripts/run-as-compose.sh server -d --name "$1" --network host -e DATABASE_URL -e REDIS_URL="redis://:$3@localhost:6380" -e BETTER_AUTH_SECRET \
+              -e PORT="$2" -e BETTER_AUTH_URL="http://localhost:$2" -e CLIENT_URL=http://localhost:5173 slandr-server:ci > /dev/null
+          }
+          serve slandr-redis-pw 3100 "$PW"
+          for _ in $(seq 60); do curl -sf http://localhost:3100/health > /dev/null && break; sleep 1; done
+          curl -sf http://localhost:3100/health > /dev/null || { echo "the server with Redis's password isn't healthy"; docker logs slandr-redis-pw 2>&1 | tail -n 40; exit 1; }
+          docker rm -f slandr-redis-pw > /dev/null
+          serve slandr-redis-wrong 3101 "$WRONG"
+          for _ in $(seq 30); do
+            if curl -sf http://localhost:3101/health > /dev/null; then echo "the server with a wrong password for Redis is healthy"; exit 1; fi
+            sleep 1
+          done
+          docker logs slandr-redis-wrong > "$RUNNER_TEMP/wrong.log" 2>&1 || true
+          grep -qE 'WRONGPASS|NOAUTH' "$RUNNER_TEMP/wrong.log" || { echo "the server's log doesn't say Redis refused it"; tail -n 40 "$RUNNER_TEMP/wrong.log"; exit 1; }
+          if grep -qF -e "$WRONG" -e "$PW" "$RUNNER_TEMP/wrong.log"; then echo "the server's log has a password in it"; exit 1; fi
+          docker rm -f slandr-redis-wrong redis-pw > /dev/null
+      # Slandr's repository imports nothing of Candr's (0.9.21): no file of code or configuration names a Candr package
+      # (its npm scope, or an unscoped candr-… package imported or depended on) or a path into Candr's folder, in any
+      # case, with either separator, or built from pieces (a path.join of its name). The patterns are
+      # scripts/no-candr.patterns, one a line, each spelled cand[r] so it doesn't match itself. Slandr Enterprise is
+      # built separately, FROM Slandr's images. The docs aren't code, and neither are a checkout's own folders
+      # (.private-paths lists them, one a line, where there are any). git grep answers 1 for no match; anything else
+      # (a match, 0, or an error) fails the step.
+      - name: Nothing of Candr's in Slandr
+        run: |
+          set +e
+          own=()
+          if [ -f .private-paths ]; then
+            while read -r p _; do
+              if [ -n "$p" ] && [[ $p != '#'* ]]; then own+=(":!$p"); fi
+            done < .private-paths
+          fi
+          git grep --untracked -nIiE -f scripts/no-candr.patterns -- "${own[@]}" ':!docs/' ':!*.md' ':!scripts/no-candr.patterns'
+          found=$?
+          set -e
+          if [ "$found" = 0 ]; then echo "Slandr's code names Candr's (above): Candr's code stays in its own repository, built FROM Slandr's images"; exit 1; fi
+          if [ "$found" != 1 ]; then echo "the search itself failed (git grep exit $found)"; exit 1; fi
+      - name: Start the server (migrates first)
+        run: |
+          # Restarts like production does: saving a sign-in provider restarts Slandr. Every server here, and the web
+          # image's nginx, starts with the restrictions deploy/compose.yml gives it (0.10.0, scripts/run-as-compose.sh:
+          # no capabilities, no-new-privileges, a read-only filesystem but its volumes and tmpfs folders, its cap on
+          # processes), so the suites run against containers as locked down as an instance's.
+          # In test mode (0.10.0, D7): in production every named limit stays on whatever RATE_LIMITS says, and the test
+          # hooks are never on, so the suites (faster than any person) run against NODE_ENV=test; the production-mode
+          # step below runs the image as it ships.
+          # The test plugin (apps/server/test/plugin) rides along, so the
+          # plugins suite can exercise the Plugin API (0.9.21; modules since
+          # 0.9.1). Its fixtures, plugins Slandr must not start with, the suite
+          # tries in a server of its own. The host helper's
+          # folders (0.9.18) are a folder here the suite's fake helper reads and
+          # writes as this runner's user, another than the server's. Calls in
+          # DMs (0.9.18) ring 3 s, wait 3 s for one left alone and are looked
+          # over every 2 s, not 20 s, 3 min and 10 s: the dm-calls suite waits
+          # out each (no other API suite counts on the defaults). It believes
+          # X-Forwarded-For from this runner alone (0.10.0, S123: TRUST_PROXY
+          # names 127.0.0.1), so ban-evasion's network addresses are its own;
+          # the web image's suites below come from Docker's bridge, not believed.
+          mkdir -p "$RUNNER_TEMP/helper/inbox" "$RUNNER_TEMP/helper/outbox"
+          chmod 777 "$RUNNER_TEMP/helper/inbox" "$RUNNER_TEMP/helper/outbox"
+          # The video service (0.10.0), which every server below hands its videos to: no network, the work volume only
+          scripts/run-as-compose.sh video -d --name video --restart unless-stopped slandr-video:ci
+          scripts/run-as-compose.sh server -d --name slandr --network host --restart unless-stopped \
+            -e DATABASE_URL -e REDIS_URL -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET -e LIVEKIT_HOST \
+            -e BETTER_AUTH_SECRET \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CLIENT_URL=http://localhost:5173 \
+            -e NODE_ENV=test \
+            -e RATE_LIMITS=off -e TRUST_PROXY=127.0.0.1 \
+            -e PUSH_TEST_ENDPOINTS=on \
+            -e WEBHOOK_TEST_ENDPOINTS=on \
+            -e DISCORD_TEST_ENDPOINTS=on \
+            -e RELEASES_TEST_ENDPOINTS=on \
+            -e KLIPY_TEST_ENDPOINTS=on \
+            -e PREVIEW_TEST_ENDPOINTS=on \
+            -e STORAGE_TEST_ENDPOINTS=on \
+            -e HEALTH_TEST_ENDPOINTS=on \
+            -e ROUTES_TEST_ENDPOINTS=on \
+            -e VIDEO_TEST_ENDPOINTS=on \
+            -e HOSTING_TEST_ENDPOINTS=on \
+            -e SIGN_UP_CHECK_TEST_ENDPOINTS=on \
+            -e OIDC_PRIVATE_ISSUERS=localhost,127.0.0.1 \
+            -e BACKUP_NIGHTLY -e BACKUP_TIME_UTC \
+            -e DM_RING_SECONDS=3 -e DM_CALL_ALONE_SECONDS=3 -e DM_CALL_SWEEP_SECONDS=2 \
+            -e SLANDR_PLUGINS=/plugins/index.mjs \
+            -v "$PWD/apps/server/test/plugin:/plugins:ro" \
+            -e HELPER_DIR=/helper \
+            -v "$RUNNER_TEMP/helper/inbox:/helper/inbox" \
+            -v "$RUNNER_TEMP/helper/outbox:/helper/outbox:ro" \
+            slandr-server:ci
+          for i in $(seq 60); do curl -sf http://localhost:3000/health && exit 0; sleep 1; done
+          docker logs slandr; exit 1
+      # The suites need pg, ioredis and socket.io-client from the workspace.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      # The video meter's image as deploy/compose.yml runs it (0.10.0, K11; scripts/run-as-compose.sh: nobody, no
+      # capability, no-new-privileges, a read-only filesystem, its cap on processes), against the server above. The
+      # server here has no VIDEO_METER_SECRET, so it answers that the meter is off, and the meter idles, as it should.
+      - name: The video meter's image, as Compose runs it
+        run: |
+          # The version it's stamped with, package.json's, as the server's image says its own
+          want=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
+          [ "$(docker run --rm slandr-meter:ci version)" = "$want" ] || { echo "the meter says '$(docker run --rm slandr-meter:ci version)', package.json $want"; exit 1; }
+          scripts/image-licenses.sh slandr-meter:ci /usr/share/doc/slandr-meter licenses.txt
+          # …and links none of LiveKit's Go SDK's end-to-end encryption code (1.0.0; its build checked it too: apps/meter/patches)
+          id=$(docker create slandr-meter:ci) && docker cp -q "$id:/usr/local/bin/slandr-meter" "$RUNNER_TEMP/slandr-meter" && docker rm "$id" > /dev/null
+          node scripts/check-no-e2ee.mjs "$RUNNER_TEMP/slandr-meter"
+          scripts/run-as-compose.sh meter -d --name meter --network host -e METER_API=http://localhost:3000 \
+            -e METER_LIVEKIT_URL=ws://localhost:7880 -e VIDEO_METER_SECRET=ci-only-meter-secret-ci-only-meter-secret -e METER_LOG=info slandr-meter:ci
+          for i in $(seq 30); do docker logs meter 2>&1 | grep -q 'the server has the video meter off' && break; sleep 1; done
+          docker logs meter 2>&1 | grep -q 'the video meter is running' || { docker logs meter; exit 1; }
+          docker logs meter 2>&1 | grep -q 'the server has the video meter off' || { docker logs meter; exit 1; }
+          got=$(docker inspect meter --format '{{.State.Running}} {{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}}')
+          [ "$got" = "true 65534:65534 true [ALL] [no-new-privileges:true]" ] || { echo "the meter runs as: $got"; exit 1; }
+          docker rm -f meter
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Some suites import @slandr/shared (sockets: the app's own limits), and ban-evasion runs
+      # the server's source with tsx, which imports it too: its dist/ is built, not checked in. (The theme package
+      # server-themes installs is a fixture beside the suite.)
+      - name: Build shared package
+        run: pnpm --filter shared build
+      - name: First-run setup
+        run: node apps/server/test/integration/first-run.mjs
+      - name: API suites
+        run: node apps/server/test/integration/run.mjs
+        env:
+          TRUST_PROXY: 127.0.0.1
+          BACKUP_IMAGE: slandr-backup:ci
+          HELPER_TEST_DIR: ${{ runner.temp }}/helper
+          # The server image hands videos to the video service (0.10.0): a video suite that finds them refused fails here
+          VIDEO_REQUIRED: 'on'
+      # A checkout may keep API suites of its own beside Slandr's, run against this same server by the script below
+      # where it has one. Slandr's repository has none, so here the step says so and passes.
+      - name: More API suites, where this checkout has them
+        run: |
+          if [ -f .github/extra-suites.sh ]; then bash .github/extra-suites.sh; else echo "No more API suites in this checkout."; fi
+      # The desktop app's packages behind sign-in (0.9.21): the web image's nginx in front of this server, with a placeholder
+      # package in /srv/desktop, in each mode of DESKTOP_DOWNLOADS (desktop-downloads asks nginx when WEB_URL is set), and
+      # a value that's neither stopping the container with a message. The source beside them (1.0.0) open in both.
+      - name: The desktop downloads behind sign-in (the web image)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/desktop"
+          # (as deploy/compose.yml runs it, 0.10.0: as nginx's own user, on Docker's bridge with port 80 published, since
+          # without root it can't take port 80 on the machine's own network; the API on the machine, 3000, at the bridge's
+          # gateway: an address, as nginx's resolver is Compose's, which the bridge hasn't)
+          WEB_NET=(-p 127.0.0.1:80:80 -e API_UPSTREAM="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}'):3000")
+          printf 'version: 0.0.0-ci\npath: Slandr-Setup.exe\n' > "$RUNNER_TEMP/desktop/latest.yml"
+          # and its signature's place (0.10.0 K10: the gate serves latest.yml.sig as it does latest.yml)
+          printf '{"format":"slandr-update-signature/1","file":"latest.yml"}\n' > "$RUNNER_TEMP/desktop/latest.yml.sig"
+          # and the source folder (1.0.0), open in both modes: an archive with its .sha256, the index's three files, and a
+          # link out of the folder, which nginx mustn't follow
+          src="$RUNNER_TEMP/desktop/source" && mkdir -p "$src"
+          printf 'Slandr 0.0.0-ci\n' | gzip -n > "$src/slandr-0.0.0-source.tar.gz"
+          (cd "$src" && sha256sum slandr-0.0.0-source.tar.gz > slandr-0.0.0-source.tar.gz.sha256 && cp slandr-0.0.0-source.tar.gz.sha256 SHA256SUMS)
+          printf '<!DOCTYPE html><title>Slandr source code</title><a href="slandr-0.0.0-source.tar.gz">slandr-0.0.0-source.tar.gz</a>\n' > "$src/index.html"
+          printf '{"versions":[]}\n' > "$src/index.json"
+          ln -s ../latest.yml "$src/sneaky.yml"
+          chmod -R a+rX "$RUNNER_TEMP/desktop"
+          for mode in signed-in open; do
+            scripts/run-as-compose.sh web -d --name web "${WEB_NET[@]}" -e DESKTOP_DOWNLOADS=$mode \
+              -v "$RUNNER_TEMP/desktop:/srv/desktop:ro" slandr-web:ci
+            for i in $(seq 30); do curl -sf http://localhost/nginx-health > /dev/null && break; sleep 1; done
+            WEB_URL=http://localhost DESKTOP_DOWNLOADS=$mode DESKTOP_SOURCE=slandr-0.0.0-source.tar.gz node apps/server/test/integration/run.mjs desktop-downloads || { docker logs web; exit 1; }
+            docker rm -f web
+          done
+          # (in 30 seconds at most: should nginx start after all, timeout ends it and the step fails)
+          if timeout 30 scripts/run-as-compose.sh web --name web-bad -e DESKTOP_DOWNLOADS=Open slandr-web:ci > "$RUNNER_TEMP/web-bad.log" 2>&1; then echo "a bad DESKTOP_DOWNLOADS started nginx"; exit 1; fi
+          docker rm -f web-bad > /dev/null 2>&1 || true
+          grep -q 'DESKTOP_DOWNLOADS must be signed-in (the default) or open' "$RUNNER_TEMP/web-bad.log" || { cat "$RUNNER_TEMP/web-bad.log"; exit 1; }
+      # Live connections per address (0.10.0): the web image's nginx in front of this server holds one address (an IPv6
+      # one by its /64) to SOCKETS_PER_ADDRESS open at once, 5 here (web-sockets asks nginx when WEB_URL is set); a value
+      # that isn't a whole number stops the container with a message
+      - name: Live connections per address (the web image)
+        run: |
+          set -euo pipefail
+          WEB_NET=(-p 127.0.0.1:80:80 -e API_UPSTREAM="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}'):3000")
+          scripts/run-as-compose.sh web -d --name web "${WEB_NET[@]}" -e SOCKETS_PER_ADDRESS=5 slandr-web:ci
+          for i in $(seq 30); do curl -sf http://localhost/nginx-health > /dev/null && break; sleep 1; done
+          WEB_URL=http://localhost SOCKETS_PER_ADDRESS=5 node apps/server/test/integration/run.mjs web-sockets || { docker logs web; exit 1; }
+          docker rm -f web
+          if timeout 30 scripts/run-as-compose.sh web --name web-bad -e SOCKETS_PER_ADDRESS=lots slandr-web:ci > "$RUNNER_TEMP/web-bad-sockets.log" 2>&1; then echo "a bad SOCKETS_PER_ADDRESS started nginx"; exit 1; fi
+          docker rm -f web-bad > /dev/null 2>&1 || true
+          grep -q 'SOCKETS_PER_ADDRESS must be a whole number' "$RUNNER_TEMP/web-bad-sockets.log" || { cat "$RUNNER_TEMP/web-bad-sockets.log"; exit 1; }
+      # Whom nginx believes X-Forwarded-For from (0.10.0, S94): REAL_IP_FROM as setup writes it for Caddy (the network's
+      # range but its gateway, which is how this runner arrives) believes no X-Forwarded-For from here, and as it's
+      # written for a proxy on the machine (the gateway alone) believes each (web-real-ip, counted by the live
+      # connections one address may hold, 5 here); a value that isn't addresses stops the container with a message
+      - name: Whom nginx believes (the web image)
+        run: |
+          set -euo pipefail
+          gw=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          range=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Subnet}}')
+          WEB_NET=(-p 127.0.0.1:80:80 -e API_UPSTREAM="$gw:3000" -e SOCKETS_PER_ADDRESS=5)
+          for case in "no:$range !$gw" "yes:$gw"; do
+            scripts/run-as-compose.sh web -d --name web "${WEB_NET[@]}" -e REAL_IP_FROM="${case#*:}" slandr-web:ci
+            for i in $(seq 30); do curl -sf http://localhost/nginx-health > /dev/null && break; sleep 1; done
+            WEB_URL=http://localhost WEB_BELIEVES=${case%%:*} SOCKETS_PER_ADDRESS=5 node apps/server/test/integration/run.mjs web-real-ip || { docker logs web; exit 1; }
+            docker rm -f web
+          done
+          if timeout 30 scripts/run-as-compose.sh web --name web-bad -e REAL_IP_FROM=caddy slandr-web:ci > "$RUNNER_TEMP/web-bad-real-ip.log" 2>&1; then echo "a bad REAL_IP_FROM started nginx"; exit 1; fi
+          docker rm -f web-bad > /dev/null 2>&1 || true
+          grep -q 'REAL_IP_FROM must be addresses or ranges' "$RUNNER_TEMP/web-bad-real-ip.log" || { cat "$RUNNER_TEMP/web-bad-real-ip.log"; exit 1; }
+      # The web image's security headers (0.10.0 K6, §3.13): each path of apps/server/test/security-headers.json, asked
+      # plain and as https, answers exactly the headers that list has, each once (security-headers asks nginx when
+      # WEB_URL is set), with LIVEKIT_CSP empty and naming a LiveKit elsewhere, with SIGN_UP_CHECK_PROVIDER unset and
+      # hcaptcha (turnstile and recaptcha stopping the container), and the policy is the same whatever Host a
+      # request names. Then Caddy in front, as deploy/compose.yml runs it (DOMAIN=https://localhost: Caddy's own
+      # certificate authority, no ACME): every answer carries Strict-Transport-Security once, Caddy's own 502 with web
+      # stopped too
+      - name: Security headers (the web image, and Caddy in front)
+        run: |
+          set -euo pipefail
+          WEB_NET=(-p 127.0.0.1:80:80 -e API_UPSTREAM="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}'):3000")
+          for csp in "" "wss://lk.example https://lk.example"; do
+            scripts/run-as-compose.sh web -d --name web "${WEB_NET[@]}" -e LIVEKIT_CSP="$csp" slandr-web:ci
+            for _ in $(seq 30); do curl -sf http://localhost/nginx-health > /dev/null && break; sleep 1; done
+            WEB_URL=http://localhost WEB_LIVEKIT_CSP="$csp" node apps/server/test/integration/run.mjs security-headers || { docker logs web; exit 1; }
+            docker rm -f web
+          done
+          # The sign-up check's outside provider (0.10.0 k4d): unset, the policy above, byte for byte; hcaptcha, 'self' at
+          # the end of the app's frame-src and nothing else changed, and /sign-up-check.html answering with hCaptcha's
+          # origins in its own policy (security-headers.json's withProvider); turnstile and anything else stop the
+          # container with a message. While hCaptcha isn't offered (k4d-hide, HCAPTCHA_OFFERED false in 0.10.0),
+          # hcaptcha answers exactly as unset does (security-headers asks that), and the container says it's ignored
+          scripts/run-as-compose.sh web -d --name web "${WEB_NET[@]}" -e SIGN_UP_CHECK_PROVIDER=hcaptcha slandr-web:ci
+          for _ in $(seq 30); do curl -sf http://localhost/nginx-health > /dev/null && break; sleep 1; done
+          WEB_URL=http://localhost WEB_SIGN_UP_CHECK_PROVIDER=hcaptcha node apps/server/test/integration/run.mjs security-headers || { docker logs web; exit 1; }
+          if [ "$(node --input-type=module -e "import('./packages/shared/dist/index.js').then((m) => console.log(m.HCAPTCHA_OFFERED))")" = false ]; then
+            docker logs web 2>&1 | grep -q "SIGN_UP_CHECK_PROVIDER=hcaptcha is ignored in this version" || { docker logs web; exit 1; }
+          fi
+          docker rm -f web
+          for bad in "turnstile:Cloudflare Turnstile doesn't run in the sandboxed frame" "recaptcha:SIGN_UP_CHECK_PROVIDER must be hcaptcha, or empty for none"; do
+            if timeout 30 scripts/run-as-compose.sh web --name web-bad -e SIGN_UP_CHECK_PROVIDER="${bad%%:*}" slandr-web:ci > "$RUNNER_TEMP/web-bad-provider.log" 2>&1; then echo "SIGN_UP_CHECK_PROVIDER=${bad%%:*} started nginx"; exit 1; fi
+            docker rm -f web-bad > /dev/null 2>&1 || true
+            grep -qF "${bad#*:}" "$RUNNER_TEMP/web-bad-provider.log" || { cat "$RUNNER_TEMP/web-bad-provider.log"; exit 1; }
+          done
+          docker network create slandr-headers
+          scripts/run-as-compose.sh web -d --name web --network slandr-headers \
+            -e API_UPSTREAM="$(docker network inspect slandr-headers -f '{{(index .IPAM.Config 0).Gateway}}'):3000" slandr-web:ci
+          scripts/run-as-compose.sh caddy -d --name caddy --network slandr-headers -p 127.0.0.1:8443:443 -e DOMAIN=https://localhost \
+            -v "$PWD/deploy/caddy:/etc/caddy:ro" slandr-caddy:ci
+          for _ in $(seq 30); do curl -skf https://localhost:8443/nginx-health > /dev/null && break; sleep 1; done
+          WEB_URL=https://localhost:8443 WEB_VIA_CADDY=1 node apps/server/test/integration/run.mjs security-headers || { docker logs web; docker logs caddy; exit 1; }
+          docker stop web
+          curl -sk -D "$RUNNER_TEMP/caddy-502.txt" -o /dev/null https://localhost:8443/ || true
+          head -1 "$RUNNER_TEMP/caddy-502.txt" | grep -q ' 502' || { echo "Caddy with web stopped didn't answer 502"; cat "$RUNNER_TEMP/caddy-502.txt"; exit 1; }
+          [ "$(grep -ci '^strict-transport-security: max-age=31536000' "$RUNNER_TEMP/caddy-502.txt")" = 1 ] || { echo "Caddy's 502 carries Strict-Transport-Security other than once"; cat "$RUNNER_TEMP/caddy-502.txt"; exit 1; }
+          docker rm -f web caddy
+          docker network rm slandr-headers
+      # Link previews' fetch limits (0.10.0, S26): 30 an account and 600 for the instance in 10 minutes, measured with the
+      # preview stand-in, so the server again in test mode (the stand-in is never used in production) with the limits on,
+      # for that suite alone
+      - name: The link preview limits suite (limits on, the preview stand-in)
+        run: |
+          docker rm -f slandr
+          scripts/run-as-compose.sh server -d --name slandr --network host --restart unless-stopped \
+            -e DATABASE_URL -e REDIS_URL -e BETTER_AUTH_SECRET \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CLIENT_URL=http://localhost:5173 \
+            -e NODE_ENV=test -e RATE_LIMITS=on -e PREVIEW_TEST_ENDPOINTS=on \
+            slandr-server:ci
+          for i in $(seq 60); do curl -sf http://localhost:3000/health > /dev/null && break; sleep 1; done
+          node apps/server/test/integration/run.mjs link-preview-limits || { docker logs slandr | tail -50; exit 1; }
+        env:
+          NODE_ENV: test
+          RATE_LIMITS: 'on'
+          PREVIEW_TEST_ENDPOINTS: 'on'
+      # A domain of your own (0.9.18): the move is only from the one-click image's temporary address, so host-domain
+      # checked above only that it's refused off one. Here the server again, on that address (Caddy's profile, names
+      # under nip.io for its DNS checks), with the limits on for the five a day, for that suite alone.
+      - name: The domain move suite (the server on a temporary address)
+        run: |
+          docker rm -f slandr
+          scripts/run-as-compose.sh server -d --name slandr --network host --restart unless-stopped \
+            -e DATABASE_URL -e REDIS_URL -e BETTER_AUTH_SECRET \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CLIENT_URL=http://localhost:5173 \
+            -e RATE_LIMITS=on \
+            -e DOMAIN=203-0-113-7.sslip.io -e COMPOSE_PROFILES=caddy -e DOMAIN_TEST_SUFFIX=nip.io \
+            -e HELPER_DIR=/helper \
+            -v "$RUNNER_TEMP/helper/inbox:/helper/inbox" \
+            -v "$RUNNER_TEMP/helper/outbox:/helper/outbox:ro" \
+            slandr-server:ci
+          for i in $(seq 60); do curl -sf http://localhost:3000/health > /dev/null && break; sleep 1; done
+          node apps/server/test/integration/run.mjs host-domain
+        env:
+          RATE_LIMITS: 'on'
+          HELPER_TEST_DIR: ${{ runner.temp }}/helper
+      # Production mode (0.10.0, D6, D7): the image as it ships (NODE_ENV=production), with RATE_LIMITS=off and every test
+      # hook set on, as someone might copy them into deploy/.env. The hooks stay off (said once in the log), every named
+      # limit stays on, and only the API's ceilings are lifted (production-mode); auth-endpoints, whose checks once failed
+      # only here, runs in it too, and auth-limits (the sign-in limits, which need the named limits on; the server reads
+      # X-Forwarded-For here so it can try one email from several addresses), and sign-up-check (0.10.0, K4: its counts
+      # for a campus behind one address, which need them too, with the real challenges), and socket-flood (0.10.2: its
+      # handshake checks, counted from one address and its IPv6 /48, run only with the named limits on).
+      - name: Production mode (the image as it ships, every test hook set on)
+        run: |
+          docker rm -f slandr
+          scripts/run-as-compose.sh server -d --name slandr --network host --restart unless-stopped \
+            -e DATABASE_URL -e REDIS_URL -e BETTER_AUTH_SECRET \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CLIENT_URL=http://localhost:5173 \
+            -e RATE_LIMITS=off -e TRUST_PROXY=true \
+            -e PUSH_TEST_ENDPOINTS=on -e WEBHOOK_TEST_ENDPOINTS=on -e DISCORD_TEST_ENDPOINTS=on -e RELEASES_TEST_ENDPOINTS=on \
+            -e KLIPY_TEST_ENDPOINTS=on -e PREVIEW_TEST_ENDPOINTS=on -e STORAGE_TEST_ENDPOINTS=on -e HEALTH_TEST_ENDPOINTS=on \
+            -e ROUTES_TEST_ENDPOINTS=on -e VIDEO_TEST_ENDPOINTS=on -e HOSTING_TEST_ENDPOINTS=on -e SIGN_UP_CHECK_TEST_ENDPOINTS=on \
+            slandr-server:ci
+          for i in $(seq 60); do curl -sf http://localhost:3000/health > /dev/null && break; sleep 1; done
+          node apps/server/test/integration/run.mjs production-mode auth-endpoints auth-limits sign-up-check trust-proxy socket-flood
+          # …and the hooks it ignored, named once at start
+          test "$(docker logs slandr 2>&1 | grep -c 'Ignored in production')" = 1 || { docker logs slandr 2>&1 | tail -50; exit 1; }
+        env:
+          PRODUCTION_MODE: 'on'
+          TRUST_PROXY: 'true'
+      - name: Server and LiveKit logs
+        if: failure()
+        run: docker logs slandr; docker logs livekit
+
+  # The Raspberry Pi's images, cross-built (no tests: there is no ARM64 runner). Not on next (runs there, and PRs into it):
+  # about 26 minutes under emulation each time (decided 2026-11-14, to save CI minutes); PRs to main and main build them
+  arm64:
+    name: ARM64 images
+    if: github.ref != 'refs/heads/next' && github.base_ref != 'next'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build the server image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: server
+          platforms: linux/arm64
+          cache-from: type=gha,scope=arm64
+          cache-to: type=gha,scope=arm64,mode=max
+      - name: Build the web image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: web
+          platforms: linux/arm64
+          cache-from: type=gha,scope=arm64
+      - name: Build the backup image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: backup
+          platforms: linux/arm64
+          cache-from: type=gha,scope=arm64
+      - name: Build the video image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: video
+          platforms: linux/arm64
+          cache-from: type=gha,scope=arm64
+      - name: Build the Caddy image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: docker/caddy
+          platforms: linux/arm64
+          cache-from: type=gha,scope=caddy-arm64
+          cache-to: type=gha,scope=caddy-arm64,mode=max
+      - name: Build Slandr's LiveKit image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: docker/livekit
+          platforms: linux/arm64
+          tags: slandr-livekit:arm64
+          load: true
+          cache-from: type=gha,scope=livekit-arm64
+          cache-to: type=gha,scope=livekit-arm64,mode=max
+      - name: Build the video meter's image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: meter
+          platforms: linux/arm64
+          tags: slandr-meter:arm64
+          load: true
+          cache-from: type=gha,scope=arm64
+      # The two Go programs, cross-compiled, run once under QEMU (0.10.0, K11): each starts and says its version
+      - name: Slandr's LiveKit and the video meter start on ARM64 (under emulation)
+        run: |
+          want=$(sed -n 's/^require github.com\/livekit\/livekit-server v\(.*\)$/\1/p' docker/livekit/go.mod)
+          [ "$(docker run --rm --platform linux/arm64 slandr-livekit:arm64 --version)" = "livekit-server version $want" ]
+          [ "$(docker run --rm --platform linux/arm64 slandr-meter:arm64 version)" = "$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)" ]

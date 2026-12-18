@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "outDir": "./dist",
+    "rootDir": "./src",
+    // An app, bundled by esbuild: no declarations (Better Auth's types
+    // can't be named portably once two copies of better-call are around).
+    "declaration": false,
+    "declarationMap": false,
+
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}

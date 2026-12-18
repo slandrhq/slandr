@@ -1,0 +1,4 @@
+# A template (0.9.0): the nginx image fills in ${LIVEKIT_UPSTREAM} as it
+# starts, with where this machine's LiveKit listens (deploy/compose.yml:
+# the host's address on Docker's bridge, port 7880).
+set $livekit ${LIVEKIT_UPSTREAM};

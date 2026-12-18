@@ -1,0 +1,129 @@
+name: Security scans
+
+# Semgrep over the code, and Trivy over the images instances run (0.10.0 K6, H2):
+# - on a PR into main (each release's), Semgrep fails only on findings the PR adds (its baseline is where the PR
+#   branches from main), so those marked in place (`// nosemgrep: <rule> (<why>)`) and anything older don't stop it;
+# - each Monday, and by hand (Run workflow), Semgrep over the whole of the working branch, where any finding fails the
+#   run (and GitHub mails whoever runs it), and Trivy over each released image's latest, which is how a fixable High that
+#   reached every instance is found between releases. Scheduled runs use main's copy of this file.
+# Its own concurrency group, so a push to next cancels only this workflow's run on the PR, never CI's. No SARIF upload
+# (GitHub's code scanning needs Advanced Security on a private repository, and one workflow serves both copies): the
+# findings are in the job summary and an artifact. The scanners run as pinned images with no token: Semgrep with
+# --metrics off, its rule packs fetched from its public registry; nothing of the code is sent anywhere. The packs miss a
+# shell command built from a request as Slandr's TypeScript writes it, so .semgrep/slandr.yml adds three rules, held to
+# their cases (.semgrep/slandr.ts, left out of the scan). --timeout 30: a rule that runs out of time on a file skips it
+# without failing, and 5 seconds (the default) did on three of the larger route files.
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The weekly run checks the branch the repository variable SCHEDULED_SCAN_REF names (where the work is, in
+          # a repository that keeps a working branch beside main), or the default branch when the variable isn't set; a
+          # PR its own merge; a dispatch the branch it was run on
+          ref: ${{ github.event_name == 'schedule' && vars.SCHEDULED_SCAN_REF || '' }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Slandr's own rules report every case in .semgrep/slandr.ts marked ruleid and none marked ok (offline: no packs)
+      - name: Slandr's own Semgrep rules, against their cases
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" --security-opt no-new-privileges --cap-drop ALL \
+            -v "$PWD:/src:ro" -w /src -e HOME=/tmp -e SEMGREP_SEND_METRICS=off \
+            semgrep/semgrep:1.182.1@sha256:451b3d875c00dac7ed5db5293e584a07de11449a409c10b3c2d2652f429630b6 \
+            semgrep --test --metrics off --disable-version-check --config .semgrep/slandr.yml .semgrep/slandr.ts
+      - name: Semgrep (p/typescript, p/javascript, p/nodejs, p/react, p/secrets, and Slandr's own in .semgrep/)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -o pipefail
+          baseline=()
+          if [ -n "$BASE_SHA" ]; then baseline=(--baseline-commit "$(git merge-base "$BASE_SHA" HEAD)"); fi
+          # The results go outside the checkout: Semgrep's baseline refuses a tree with changes
+          out="$RUNNER_TEMP/semgrep-out"
+          mkdir -p "$out"
+          docker run --rm --user "$(id -u):$(id -g)" --security-opt no-new-privileges --cap-drop ALL \
+            -v "$PWD:/src" -v "$out:/out" -w /src -e HOME=/tmp -e SEMGREP_SEND_METRICS=off \
+            semgrep/semgrep:1.182.1@sha256:451b3d875c00dac7ed5db5293e584a07de11449a409c10b3c2d2652f429630b6 \
+            semgrep scan --metrics off --disable-version-check --oss-only \
+              --config p/typescript --config p/javascript --config p/nodejs --config p/react --config p/secrets \
+              --config .semgrep --exclude .semgrep --timeout 30 --error "${baseline[@]}" --json-output=/out/semgrep.json --text-output=/out/semgrep.txt \
+            || rc=$?
+          {
+            echo '### Semgrep'
+            echo '```'
+            head -c 60000 "$out/semgrep.txt" 2>/dev/null || echo '(no output)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "${rc:-0}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: semgrep
+          path: ${{ runner.temp }}/semgrep-out/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  images:
+    name: Trivy ${{ matrix.image }} (released)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # (a list a line: deploy/test/templates.test.sh reads an image: line with a value as an image to pin)
+        image:
+          - server
+          - web
+          - backup
+          - caddy
+          - livekit
+          - meter
+    steps:
+      # .trivyignore.yaml and scripts/scan-image.sh from the weekly run's branch (SCHEDULED_SCAN_REF, as above) or the
+      # branch it was run on
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event_name == 'schedule' && vars.SCHEDULED_SCAN_REF || '' }}
+          persist-credentials: false
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull and scan the released latest
+        env:
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_NAME: ${{ matrix.image }}
+          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
+          # Images no release has yet: until one has, there's nothing to pull, which is said and not failed. A new image
+          # goes here until its first release, then comes out (CONTRIBUTING.md's release list). Empty since 0.10.0.
+          UNRELEASED: ""
+        run: |
+          owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          ref="ghcr.io/$owner/slandr-$IMAGE_NAME:latest"
+          if ! docker pull "$ref"; then
+            case " $UNRELEASED " in *" $IMAGE_NAME "*) echo "::notice::No released $ref yet (new in the coming release): nothing to scan"; exit 0 ;; esac
+            exit 1
+          fi
+          docker image inspect "$ref" --format '{{index .RepoDigests 0}} {{.Config.Labels}}' || true
+          scripts/scan-image.sh "$ref"

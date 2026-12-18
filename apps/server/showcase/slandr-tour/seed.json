@@ -1,0 +1,302 @@
+{
+  "format": 1,
+  "zone": "America/Denver",
+  "server": {
+    "name": "Slandr Tour",
+    "description": "A made-up esports club, a channel per feature: a tour of Slandr. The club’s members are demo accounts; the real people answer in #say-hi.",
+    "icon_color": "ocean",
+    "icon_label": "ST",
+    "banner": "media/banner.svg",
+    "theme": { "wears": "Papyrus", "partner": "Chalkboard" },
+    "help_channel": "say-hi",
+    "search": {
+      "title": "Slandr Tour: a made-up club, a channel per feature",
+      "description": "See how Slandr works before you run your own: chat, threads, a forum, a gallery, pages, events and calls, shown by a made-up esports club."
+    }
+  },
+  "cast": [
+    { "key": "mara", "name": "Mara", "about": "A demo account of the Slandr tour. Mara plays the club’s video lead in a made-up esports club at a made-up university: she posts the match clips and team photos." },
+    { "key": "theo", "name": "Theo", "about": "A demo account of the Slandr tour. Theo plays the captain of a made-up esports club at a made-up university: scrim nights, the league and the rotations." },
+    { "key": "priya", "name": "Priya", "about": "A demo account of the Slandr tour. Priya plays the club’s secretary in a made-up esports club at a made-up university: the handbook, the polls and the forms." },
+    { "key": "jonas", "name": "Jonas", "about": "A demo account of the Slandr tour. Jonas plays a member of a made-up esports club at a made-up university: entry player, and keeper of the lab’s kit." },
+    { "key": "ines", "name": "Ines", "about": "A demo account of the Slandr tour. Ines plays the club’s study-hall lead in a made-up esports club at a made-up university: grades first, ranked after." }
+  ],
+  "roles": [
+    { "name": "Officers", "color": "#b4532a", "members": ["theo", "priya", "mara", "ines"] },
+    { "name": "Varsity", "color": "#1d5f86", "members": ["theo", "jonas", "ines", "priya"] }
+  ],
+  "emoji": [
+    { "name": "qm_owl", "file": "media/emoji-owl.svg" },
+    { "name": "qm_gg", "file": "media/emoji-gg.svg" }
+  ],
+  "categories": [
+    {
+      "name": "Start here",
+      "channels": [
+        {
+          "name": "welcome",
+          "topic": "Start here. The conversations in this tour are written to show the features.",
+          "posting": "host",
+          "spread_days": 30,
+          "messages": [
+            {
+              "id": "welcome-note",
+              "by": "host",
+              "pin": true,
+              "text": "Welcome to the Slandr tour. Every channel here shows one thing Slandr does: start with #chat, then the forum (#strategy), the gallery (#highlights) and the handbook.\n\nThe people talking in those channels (Mara, Jonas, Priya, Theo and Ines) are demo accounts, all wearing the same demo picture. They play the members of the Quillmoor Esports Club, a made-up club at a made-up university, and their conversations are written to show the features. They aren’t real people and don’t read messages.\n\nThe real people here are {host}, who runs this instance, and you. Ask anything in #say-hi: a real person answers."
+            },
+            {
+              "id": "welcome-theme",
+              "by": "host",
+              "pin": true,
+              "text": "This server wears Papyrus, one of the free theme packs (Chalkboard in dark mode), and its look may change now and then. You keep your own look whenever you like: the server’s menu → Use my theme here."
+            }
+          ]
+        },
+        {
+          "name": "say-hi",
+          "topic": "Ask anything: a real person answers here.",
+          "slow_mode": 30
+        }
+      ]
+    },
+    {
+      "name": "The club",
+      "channels": [
+        {
+          "name": "chat",
+          "topic": "Replies, threads, reactions, polls and forwarding",
+          "posting": "cast",
+          "spread_days": 10,
+          "messages": [
+            { "id": "chat-01", "by": "theo", "text": "Morning, Owls. The club fair table is ours from 10 to 2 at the student union. Bring the banner, and a controller nobody minds strangers touching.", "reactions": { ":qm_owl:": ["mara", "priya", "ines"] } },
+            { "id": "chat-02", "by": "ines", "text": "I’ll take 10 to 12. I have a lab at 1." },
+            { "id": "chat-03", "by": "priya", "text": "12 to 2 is me and @jonas. Jonas, you’re bringing the sign-up sheet, right?" },
+            { "id": "chat-04", "by": "jonas", "text": "Printed and on a clipboard. I even found a pen that works.", "reactions": { "😂": ["priya", "theo"] } },
+            { "id": "chat-05", "by": "mara", "text": "I’ll film a few seconds of the table for the recap. Wave if you don’t mind being in it, look at your shoes if you do." },
+            { "id": "chat-06", "by": "theo", "text": "Rotations on the river map: what we tried on Saturday and what we’d change. Talking it through in this thread so #chat stays readable.", "reactions": { "👀": ["jonas", "priya", "ines"] } },
+            { "id": "chat-07", "by": "jonas", "thread": "chat-06", "text": "The early rotate to the bridge worked twice, then they read it. Third round they were waiting for us." },
+            { "id": "chat-08", "by": "priya", "thread": "chat-06", "text": "That one was my call. I’d keep it, but only after we show them the mill side first." },
+            { "id": "chat-09", "by": "theo", "thread": "chat-06", "text": "Agreed. Fake the mill, hold two at the bridge, go on the second smoke." },
+            { "id": "chat-10", "by": "ines", "thread": "chat-06", "text": "Can we write the call names down somewhere? I keep hearing three names for the same spot." },
+            { "id": "chat-11", "by": "priya", "thread": "chat-06", "text": "Putting them in #strategy first, then the handbook. One name per spot, with a picture." },
+            { "id": "chat-12", "by": "mara", "thread": "chat-06", "text": "I have a top-down shot of the map from the stream. Sending it to Priya." },
+            { "id": "chat-13", "by": "jonas", "thread": "chat-06", "text": "And nobody calls it “the bridge” any more. There are two bridges.", "reactions": { "💯": ["theo", "ines"] } },
+            { "id": "chat-14", "by": "theo", "thread": "chat-06", "text": "North bridge and south bridge. Done. We try it at scrim night." },
+            { "id": "chat-15", "by": "mara", "text": "Clips from Saturday’s match are up in #highlights: the 1v3 at the end, from both cameras.", "reactions": { ":qm_owl:": ["theo", "jonas", "priya", "ines"], "👀": ["ines", "priya"] } },
+            { "id": "chat-16", "by": "jonas", "text": "That retake still doesn’t look real. Who called the rotate?" },
+            { "id": "chat-17", "by": "mara", "text": "Priya did. The whole rotation talk is in Theo’s thread, scroll up a little." },
+            { "id": "chat-18", "by": "priya", "poll": { "question": "What should the handbook cover next?", "days": 7, "answers": [ { "text": "How scrims work", "votes": ["theo", "jonas"] }, { "text": "Officer roles and elections", "votes": ["ines"] }, { "text": "Streaming our matches", "votes": ["mara"] } ] } },
+            { "id": "chat-19", "by": "ines", "text": "Voted. Officer elections aren’t until spring, so that one can wait." },
+            { "id": "chat-20", "by": "theo", "text": "Quick one, @priya: is the league’s check-in form in? It closes Friday." },
+            { "id": "chat-21", "by": "priya", "text": "Sent it this morning. Five players and two subs, like last season.", "reactions": { "🙏": ["theo"] } },
+            { "id": "chat-22", "by": "jonas", "text": "The winter league’s schedule is up: https://quillmoor.example/esports/winter-league" },
+            { "id": "chat-23", "by": "mara", "text": "Week 6 is at home. Hall 2 for the watch party again?" },
+            { "id": "chat-24", "by": "theo", "text": "Hall 2. I’ve asked for the big screen this time." },
+            { "id": "chat-25", "by": "ines", "text": "Study hall is open in #study-hall until 9 tonight. Midterms first, ranked after." },
+            { "id": "chat-26", "by": "jonas", "text": "Ranked after midterms. I’m holding you all to that." },
+            { "id": "chat-27", "by": "theo", "pin": true, "text": "No ranked during finals week, for anyone: captain’s orders. Grades first; the ladder will still be there in January.", "reactions": { "👍": ["ines", "priya", "mara"] } },
+            { "id": "chat-28", "by": "mara", "text": "Fair. I’ll edit the season recap that week instead." },
+            { "id": "chat-29", "by": "theo", "text": "Scrim night is Thursday at 7, in the lab. Team sign-ups are the pinned post in #strategy.", "reactions": { "🙌": ["mara", "jonas", "priya", "ines"], "📅": ["priya"] } }
+          ]
+        },
+        {
+          "name": "study-hall",
+          "topic": "Coursework, quiet hours, and who’s in the library tonight",
+          "posting": "cast",
+          "spread_days": 7,
+          "messages": [
+            { "id": "study-01", "by": "ines", "text": "Study hall tonight, 6 to 9: the library’s third floor, the room with the loud radiator. Bring headphones." },
+            { "id": "study-02", "by": "priya", "text": "There from 7. Stats problem set, send help." },
+            { "id": "study-03", "by": "jonas", "text": "Same set. Question 4 is a trap: the sample isn’t random.", "reactions": { "🧠": ["priya", "ines"] } },
+            { "id": "study-04", "by": "ines", "text": "A timer for anyone who wants one: 25 minutes on, 5 off. On the 5, no phones, stretch. Say in the thread if you’re in." },
+            { "id": "study-05", "by": "theo", "thread": "study-04", "text": "In for the first two rounds, then I have a call with the league." },
+            { "id": "study-06", "by": "mara", "thread": "study-04", "text": "In. I’m bringing the laptop for edits, and I promise to be quiet." },
+            { "id": "study-07", "by": "ines", "forward": { "of": "chat-27" }, "text": "For anyone who only reads this channel, from the captain:" },
+            { "id": "study-08", "by": "priya", "text": "Midterm days, so nobody books a scrim on top of one: stats is Tuesday, design is Thursday morning. Add yours in the thread." },
+            { "id": "study-09", "by": "jonas", "thread": "study-08", "text": "Economics, Wednesday." },
+            { "id": "study-10", "by": "mara", "thread": "study-08", "text": "Film theory essay, due Friday." },
+            { "id": "study-11", "by": "theo", "text": "The library closes at 11 this week, not midnight. Plan around it.", "reactions": { "👍": ["ines", "jonas"] } }
+          ]
+        },
+        {
+          "name": "strategy",
+          "type": "forum",
+          "topic": "One topic a post: sign-ups, call names, scrim notes",
+          "posting": "cast",
+          "spread_days": 12,
+          "tags": [
+            { "name": "Sign-ups", "color": "pine" },
+            { "name": "Call names", "color": "ocean" },
+            { "name": "Scrim notes", "color": "amber" },
+            { "name": "Question", "color": "iris" }
+          ],
+          "posts": [
+            {
+              "id": "strat-notes", "by": "ines", "title": "Scrim notes: last Thursday", "tags": ["Scrim notes"],
+              "text": "Won the first map, lost the next two.\n\n**What worked:** the fake at the mill.\n**What didn’t:** we stopped talking after the first death.\n**Next time:** say what you see, even when you’re out.",
+              "replies": [
+                { "id": "strat-notes-1", "by": "priya", "text": "New rule, then: whoever’s out calls the timer." },
+                { "id": "strat-notes-2", "by": "theo", "text": "Good notes. Same format every week, please." }
+              ]
+            },
+            {
+              "id": "strat-review", "by": "jonas", "title": "What do we review after a scrim?", "tags": ["Question"],
+              "text": "Last time we watched forty minutes of tape and remembered nothing. Proposal: three clips each, ten minutes, one thing to change.",
+              "reactions": { "👍": ["theo", "ines", "priya"] },
+              "replies": [
+                { "id": "strat-review-1", "by": "theo", "text": "Yes. @mara, could you cut the three clips per person?" },
+                { "id": "strat-review-2", "by": "mara", "text": "If you each send me your round numbers by Friday." },
+                { "id": "strat-review-3", "by": "ines", "text": "And one thing that went right, each. The rest is easier to hear after that." }
+              ]
+            },
+            {
+              "id": "strat-calls", "by": "priya", "title": "Call names, one per spot", "tags": ["Call names"],
+              "text": "The list from Theo’s thread in #chat, tidied up. It goes in the handbook once we’ve tried it at scrim night:\n\n- North bridge and south bridge\n- Mill (the building, not the yard)\n- Yard\n- Long stairs\n\nIf a spot isn’t here, say so in a reply. Please don’t invent a fourth name for it.",
+              "files": [ { "file": "media/river-map.svg", "alt": "A top-down sketch of the river map: a river running north to south, the north and south bridges across it, the mill and the long stairs on the west bank, the yard and the short stairs on the east" } ],
+              "replies": [
+                { "id": "strat-calls-1", "by": "jonas", "text": "Short stairs too. We use them every round." },
+                { "id": "strat-calls-2", "by": "priya", "text": "Added to the picture. The list follows." }
+              ]
+            },
+            {
+              "id": "strat-signups", "by": "theo", "title": "Team sign-ups for scrim night", "tags": ["Sign-ups"], "pin": true,
+              "text": "Reply with your name and the role you want. Two teams of five, best of three; whoever’s left over subs in after the first map. Sign-ups close Thursday at noon.",
+              "reactions": { "✅": ["jonas", "ines", "mara", "priya"] },
+              "replies": [
+                { "id": "strat-signups-1", "by": "jonas", "text": "Jonas, entry. Or anywhere, honestly." },
+                { "id": "strat-signups-2", "by": "ines", "text": "Ines, support. I can stay until 9." },
+                { "id": "strat-signups-3", "by": "mara", "text": "Mara, sub. I’m filming the first map anyway." },
+                { "id": "strat-signups-4", "by": "priya", "text": "Priya, calling. I’ll bring the river map notes." }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "highlights",
+          "type": "gallery",
+          "topic": "Clips and photos from matches, watch parties and the club fair",
+          "posting": "cast",
+          "spread_days": 14,
+          "posts": [
+            {
+              "id": "hl-fair", "by": "mara", "title": "The club fair table", "text": "Forty-one sign-ups in four hours. The controller survived.",
+              "files": [ { "file": "media/club-fair.svg", "alt": "The club’s table at the fair: a blue banner reading Quillmoor Esports, join the club, all levels, a screen with the owl crest, a controller and a stack of sign-up sheets" } ],
+              "reactions": { ":qm_owl:": ["theo", "priya", "ines"], "🎉": ["jonas"] },
+              "replies": [ { "id": "hl-fair-1", "by": "priya", "text": "Forty-one! Last year was nineteen." } ]
+            },
+            {
+              "id": "hl-jerseys", "by": "theo", "title": "The jerseys came in", "text": "Numbers as you asked for them. Collect yours at scrim night.",
+              "files": [ { "file": "media/jerseys.svg", "alt": "Five blue jerseys with a gold stripe hanging on a rail, numbered 7, 11, 3, 22 and 9" } ],
+              "reactions": { "🔥": ["jonas", "mara", "ines", "priya"] },
+              "replies": [
+                { "id": "hl-jerseys-1", "by": "jonas", "text": "Eleven, as promised. Thank you, captain." },
+                { "id": "hl-jerseys-2", "by": "ines", "text": "They’re even the right blue." }
+              ]
+            },
+            {
+              "id": "hl-study", "by": "ines", "title": "Study hall, third floor", "text": "Nine of us tonight, and nobody touched a game until 9. Proud of you all.",
+              "files": [ { "file": "media/study-hall.svg", "alt": "The library’s third floor at night: tall arched windows full of stars over a row of desks under green lamps" } ],
+              "reactions": { "📚": ["priya", "theo"] }
+            },
+            {
+              "id": "hl-clutch", "by": "mara", "title": "The 1v3 at the end of Saturday’s match", "text": "A still from the clip; the full thing, from both cameras, is in the match folder. Watch the timer.",
+              "files": [ { "file": "media/match-still.svg", "alt": "A still from a match: a top-down view of a dark arena crossed by a river, one gold player facing three red ones, the timer at 0:07" } ],
+              "reactions": { ":qm_gg:": ["theo", "jonas", "priya", "ines"], "😮": ["jonas"] },
+              "replies": [
+                { "id": "hl-clutch-1", "by": "jonas", "text": "Still doesn’t look real." },
+                { "id": "hl-clutch-2", "by": "theo", "text": "It was real. I was there, shouting." }
+              ]
+            },
+            {
+              "id": "hl-poster", "by": "priya", "title": "Winter league poster, week 6", "text": "For the boards in the student union. Tell me before Friday if anything’s wrong.",
+              "files": [ { "file": "media/league-poster.svg", "alt": "A blue poster with the owl crest under falling snow, reading Winter League, week 6, home match, watch party in Hall 2" } ],
+              "reactions": { "❤️": ["mara", "ines"] },
+              "replies": [ { "id": "hl-poster-1", "by": "mara", "text": "Perfect. Printing ten." } ]
+            }
+          ]
+        },
+        {
+          "name": "handbook",
+          "type": "pages",
+          "topic": "The club’s rules, its officers, and how things work",
+          "posting": "cast",
+          "spread_days": 20,
+          "pages": [
+            {
+              "id": "page-handbook", "by": "priya", "title": "Club handbook",
+              "text": "# The Quillmoor Esports Club\n\nA student club for anyone at Quillmoor who plays, or wants to: varsity teams for the league, open scrims, a weekly study hall, and watch parties.\n\n## The rules\n\n1. **Grades first.** No ranked during finals week, and study hall comes before scrims.\n2. **Be a good opponent.** Say gg, win or lose. No trash talk aimed at a person.\n3. **Everyone gets a turn.** Open scrims take whoever signs up, every level.\n4. **Look after the lab.** Headsets back on their hooks, and food stays on the side table.\n\n## Officers\n\n| Role | Who | Looks after |\n|---|---|---|\n| Captain | Theo | Scrims, the league, the rosters |\n| Secretary | Priya | This handbook, the polls, the league’s forms |\n| Video lead | Mara | Clips, photos and the season recap |\n| Study-hall lead | Ines | Study hall and the academic calendar |\n\nJonas looks after the lab’s kit; ask him before borrowing anything.\n\n## Where things are\n\n- **#chat** for everything day to day\n- **#strategy** for sign-ups, call names and scrim notes, one topic a post\n- **#highlights** for clips and photos\n- **Events** for scrim nights, league matches and study halls\n\n---\n\n_The Quillmoor Esports Club and Quillmoor University are made up, for the Slandr tour._",
+              "replies": [
+                { "id": "page-handbook-1", "by": "ines", "text": "Grades first as rule one: thank you." },
+                { "id": "page-handbook-2", "by": "jonas", "text": "Rule four is for whoever left noodles on the router." }
+              ]
+            },
+            {
+              "id": "page-scrims", "by": "theo", "title": "How scrims work",
+              "text": "# How scrims work\n\nThe poll in #chat picked this page, so here it is.\n\n## Before\n\n1. Sign up in the pinned post in **#strategy** by Thursday at noon.\n2. Two teams of five; anyone left over subs in after the first map.\n3. Learn the call names. The map, with every spot named:\n\n![The river map, top-down, with the call names](media/river-map.svg)\n\n## During\n\n- Best of three. Side swap after each map.\n- Whoever’s out calls the timer.\n- No coaching from the couch. Write it down for after.\n\n## After\n\nTen minutes: three clips each, one thing that went right and one thing to change. Ines writes the notes in **#strategy**.",
+              "replies": [ { "id": "page-scrims-1", "by": "mara", "text": "I’ll have the clips cut by Sunday each week." } ]
+            },
+            {
+              "id": "page-officers", "by": "priya", "title": "Officers and elections",
+              "text": "# Officers and elections\n\nThe club has four officers, elected every spring for a year.\n\n## Standing\n\nAny member can stand for any role. Post a few lines in **#chat** saying which role and why, in the two weeks before the vote.\n\n## Voting\n\nA poll for each role, a week long, one vote each. The most votes wins; a tie goes to a second poll between the two.\n\n## Handing over\n\nThe old officer shows the new one the ropes for a month: the forms, the logins to the league’s pages, where the banner lives."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Voice",
+      "channels": [
+        {
+          "name": "office-hours",
+          "type": "stage"
+        },
+        {
+          "name": "try-a-call",
+          "type": "voice",
+          "topic": "A call for up to four: try your microphone, your camera and the soundboard",
+          "member_limit": 4
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Scrim night",
+      "kind": "place",
+      "place": "The esports lab, Quillmoor campus",
+      "description": "A demo event of the tour’s made-up club. Two teams of five, best of three; sign-ups in #strategy.",
+      "starts": { "next": "thursday", "at": "19:00" },
+      "ends": { "next": "thursday", "at": "21:00" },
+      "interested": ["theo", "jonas", "priya", "ines", "mara"]
+    },
+    {
+      "name": "Winter league, week 6",
+      "kind": "place",
+      "place": "Hall 2, Quillmoor campus",
+      "description": "A demo event of the tour’s made-up club. A home match; the watch party is in Hall 2.",
+      "starts": { "next": "saturday", "at": "14:00" },
+      "ends": { "next": "saturday", "at": "16:00" },
+      "interested": ["mara", "theo", "priya"]
+    },
+    {
+      "name": "Study hall before finals",
+      "kind": "place",
+      "place": "The library, third floor, Quillmoor campus",
+      "description": "A demo event of the tour’s made-up club. Three quiet hours, with snacks after.",
+      "starts": { "next": "sunday", "at": "18:00", "weeks": 1 },
+      "ends": { "next": "sunday", "at": "21:00", "weeks": 1 },
+      "interested": ["ines", "priya", "jonas"]
+    }
+  ],
+  "bot": {
+    "name": "Claude",
+    "answers_in": "say-hi",
+    "lines": [
+      {
+        "channel": "welcome",
+        "text": "Your tour, in order: #chat → #study-hall → #strategy (a forum) → #highlights (a gallery) → #handbook (pages) → Events → office-hours (a stage) → try-a-call (a call for up to 4). Right-click a message (or press and hold on a phone) to reply, react or forward it."
+      }
+    ]
+  }
+}

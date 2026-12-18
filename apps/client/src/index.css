@@ -1,0 +1,1282 @@
+@import './fonts.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Scrollbars: a bar and nothing else. No track behind it and no arrows; it
+ * isn't drawn until its element scrolls or the pointer is over it
+ * (lib/scrollbars.ts sets data-scrollbar), and fades out a moment after. The
+ * bar's color is a registered property so that it can fade; every element
+ * sets its own, so a list inside a scrolling one keeps its bar unseen.
+ */
+@property --scrollbar { syntax: '<color>'; inherits: true; initial-value: transparent; }
+* { --scrollbar: transparent; }
+[data-scrollbar] { transition: --scrollbar .5s ease-out; }
+[data-scrollbar='on'] { --scrollbar: rgb(var(--muted) / .5); transition-duration: .12s; }
+/* Chrome, Safari and the installed app */
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-track-piece, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb { min-height: 36px; min-width: 36px; border: 2px solid transparent; border-radius: 999px; background-color: var(--scrollbar); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: rgb(var(--muted) / .8); }
+/* Firefox, which has only the standard properties */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+}
+html[data-motion='off'] [data-scrollbar] { transition: none; }
+
+/*
+ * Appearance (5.5). <html data-theme="light|dark|midnight" data-accent="…">, set by
+ * lib/appearance.ts from your saved choice (System resolves to your device).
+ * Values are "R G B" for Tailwind's opacity modifiers.
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --paper: 246 243 236;       /* #f6f3ec */
+  --sidebar: 240 236 226;     /* #f0ece2 */
+  --panel: 251 249 244;       /* #fbf9f4 */
+  --surface: 255 253 248;     /* #fffdf8 */
+  --ink: 35 33 29;            /* #23211d */
+  --ink-soft: 74 70 61;       /* #4a463d */
+  --muted: 96 90 78;          /* #605a4e (0.9.13: 5.0:1 on selected, 4.5 on track) */
+  --line: 224 217 202;        /* #e0d9ca */
+  --edge: 216 209 194;        /* #d8d1c2 */
+  --faint: 201 193 176;      /* #c9c1b0 */
+  --selected: 226 220 205;    /* #e2dccd */
+  --hover: 236 230 216;       /* #ece6d8 */
+  --track: 217 210 193;       /* #d9d2c1 */
+  --on-accent: 255 255 255;
+  --danger: 165 52 42;        /* #a5342a */
+  --danger-soft: 251 241 237; /* #fbf1ed */
+  --danger-ink: 122 51 35;    /* #7a3323 */
+  --danger-line: 227 185 168; /* #e3b9a8 */
+  --danger-muted: 138 88 71;  /* #8a5847 */
+  --danger-text: var(--danger); /* red words (text-danger): the red itself here */
+  --on-danger: 255 255 255;   /* text on a danger fill */
+  --leave: 165 52 42;         /* #a5342a, leaving a call: the danger red (0.9.13) */
+  --on-leave: 255 255 255;    /* text on it */
+  /* A call's name pill (0.9.13): the theme's own dark, drawn at 80% over a camera
+     or a tile. A whole color, not "R G B": here it is mixed from the accent. Then
+     its text, its edge, and a moderator's mute on it. */
+  --pill: color-mix(in srgb, rgb(var(--accent-ink)) 62%, rgb(27 26 24));
+  --on-pill: 255 255 255;
+  --pill-line: transparent;
+  --pill-danger: 255 180 170; /* #ffb4aa */
+  --stage: 33 31 34;          /* #211f22, behind a share's picture: before it arrives, and around it in full screen */
+  /* Who is talking, marked on the stage's color or over a picture in full screen (0.9.13): the accent,
+     lifted here toward the pill's words because the accent itself is too dark on the stage. A whole color, like --pill. */
+  --say: color-mix(in srgb, rgb(var(--accent)) 58%, rgb(var(--on-pill)));
+  --pin: 122 90 18;           /* #7a5a12, the Pinned tag */
+  /* The panels beside the chat (members, a thread, pins): the panel color here; on charcoal the channel list's (0.9.13). */
+  --aside: var(--panel);
+  --aside-solid: var(--panel-solid, 1);
+  --mark: 246 223 168;        /* #f6dfa8, a search match */
+  --ok: 41 108 72;            /* #296c48, voice connected (0.9.13: 5.3:1 on the sidebar, 5.0 on its tag) */
+  --warn: 122 80 16;          /* #7a5010, a weak connection (0.9.13: 5.5:1 on its tag) */
+  /* Code colors (0.9.15): a fenced block's words, each 5.5:1 or better on --panel (the block) and --surface. A
+     theme sets its own (code-keyword …), and its weight, italics or underline (--code-keyword-weight …). */
+  --code-keyword: 140 40 120;
+  --code-string: 30 106 56;
+  --code-number: 152 76 0;
+  --code-comment: 108 100 86;
+  --code-function: 28 88 158;
+  --code-punctuation: 84 79 68;
+  /* Badges (0.9.19): a badge's colour is one of the nine accents whichever accent you picked, each the base's own
+     --accent for it (packages/shared's THEME_ACCENT_TOKENS; test/badges.test.mjs holds them equal). The icon in it on
+     a disc of the same colour at --badge-disc over the card: 4.5 : 1 or better for every accent on every base. */
+  --badge-plum: 123 27 78; --badge-violet: 91 62 154; --badge-iris: 61 79 154; --badge-ocean: 31 95 122; --badge-pine: 47 111 94;
+  --badge-moss: 79 100 32; --badge-ochre: 122 90 12; --badge-amber: 138 75 45; --badge-slate: 67 74 88;
+  --badge-disc: .15;
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-sans: 'Public Sans', system-ui, sans-serif;
+}
+
+/* Japanese (0.9.20): no Japanese font comes with Slandr (one is 5 to 20 MB), so the system's Japanese faces stand before
+   the generic family: Latin still draws in Public Sans and Newsreader, Japanese in Hiragino, Yu Gothic, Meiryo or Noto.
+   lang="ja" also has Han characters shared with Chinese drawn in their Japanese shapes. A theme's own fonts get the
+   same faces after them from lib/appearance.ts. Lines break at phrases where the browser can (Chromium), and between
+   characters elsewhere: set on the root only, from where they inherit, so an element's own word-break (.break-all on
+   an address, a key, a webhook's URL) still wins over them. */
+:root:lang(ja) {
+  --font-display: 'Newsreader', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', Georgia, serif;
+  --font-sans: 'Public Sans', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
+  line-break: strict;
+  word-break: auto-phrase;
+}
+
+/* Charcoal, neutral grays in the manner of VS Code's dark theme (no blue
+   cast), in the same fonts as the light theme. One direction (0.9.13): the
+   columns on both sides of the chat are the deeper tone, cards, dialogs and
+   menus the lighter ones; a line is a step lighter than whatever it lies on. */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: 31 31 31;          /* #1f1f1f */
+  --sidebar: 24 24 24;        /* #181818 */
+  --panel: 37 37 37;          /* #252525 */
+  --surface: 45 45 45;        /* #2d2d2d */
+  --ink: 220 220 220;         /* #dcdcdc */
+  --ink-soft: 190 190 190;    /* #bebebe */
+  --muted: 166 166 166;       /* #a6a6a6 */
+  --line: 60 60 60;           /* #3c3c3c */
+  --edge: 78 78 78;           /* #4e4e4e */
+  --faint: 104 104 104;       /* #686868 */
+  --selected: 60 60 60;       /* #3c3c3c */
+  --hover: 52 52 52;          /* #343434: above a card (#2d2d2d), where it was below */
+  --track: 72 72 72;          /* #484848 */
+  --on-accent: 31 31 31;
+  --danger: 196 73 61;
+  --danger-soft: 52 33 32;
+  --danger-ink: 245 179 168;
+  --danger-line: 106 55 50;
+  --danger-muted: 222 154 142;
+  --danger-text: 224 150 142; /* #e0968e: danger is too deep to read on charcoal (3.4:1); this is it, lifted toward white for margin (0.9.19, was #d98981): 5.3:1 under the pointer, 4.7:1 even on a selected row */
+  --on-danger: 255 255 255;
+  --leave: 196 73 61;
+  --on-leave: 255 255 255;
+  --pill: rgb(var(--sidebar));
+  --on-pill: var(--ink);
+  --pill-line: rgb(255 255 255 / .14);
+  --pill-danger: var(--danger-ink);
+  --stage: 17 17 17;
+  --say: rgb(var(--accent)); /* the accent itself shows on the stage here */
+  --pin: 232 193 112;
+  --aside: var(--sidebar);    /* the panels beside the chat sit back with the channel list (they were a step forward) */
+  --aside-solid: var(--sidebar-solid, 1);
+  --mark: 90 67 81;           /* a search match: the accent over the page (plum's; each accent has its own below) */
+  --ok: 127 207 159;
+  --warn: 232 193 112;
+  --code-keyword: 214 157 232;
+  --code-string: 150 204 122;
+  --code-number: 230 172 112;
+  --code-comment: 160 160 160;
+  --code-function: 118 182 238;
+  --code-punctuation: 196 196 196;
+  --badge-plum: 218 146 189; --badge-violet: 182 158 236; --badge-iris: 153 165 236; --badge-ocean: 84 179 215; --badge-pine: 83 193 182;
+  --badge-moss: 167 195 75; --badge-ochre: 215 176 57; --badge-amber: 240 145 69; --badge-slate: 164 174 188;
+  --badge-disc: .12;
+}
+
+/* Midnight (0.7.7): true near-black, charcoal layers for structure, and a
+   vibrant version of every accent (the design's M1). Text on the accent is
+   near-black: every accent passes 4.5:1 against it. */
+[data-theme='midnight'] {
+  color-scheme: dark;
+  --paper: 7 7 10;           /* #07070A */
+  --sidebar: 13 13 17;       /* #0D0D11 */
+  --panel: 15 15 20;         /* #0F0F14 */
+  --surface: 21 21 27;       /* #15151B */
+  --ink: 243 242 247;        /* #F3F2F7 */
+  --ink-soft: 201 199 212;   /* #C9C7D4 */
+  --muted: 150 148 163;      /* #9694A3 */
+  --line: 40 40 50;          /* #282832 */
+  --edge: 52 52 64;          /* #343440 */
+  --faint: 74 74 88;         /* #4A4A58 */
+  --selected: 40 40 51;      /* #282833 */
+  --hover: 32 32 41;         /* #202029 */
+  --track: 58 58 71;         /* #3A3A47 */
+  --on-accent: 7 7 10;       /* #07070A */
+  --danger: 255 68 56;       /* #FF4438: the call's red, clear of the pink accents (0.9.13; was #FF5C6C) */
+  --danger-soft: 42 18 23;   /* #2A1217 */
+  --danger-ink: 255 179 187; /* #FFB3BB */
+  --danger-line: 92 38 48;   /* #5C2630 */
+  --danger-muted: 230 138 149; /* #E68A95 */
+  --danger-text: var(--danger);
+  --on-danger: 20 6 10;      /* #14060A: white on this red is 3:1 */
+  --leave: 255 68 56;        /* #FF4438 (0.9.13) */
+  --on-leave: 20 6 10;       /* #14060A */
+  --pill: rgb(var(--paper));
+  --on-pill: var(--ink);
+  --pill-line: rgb(255 255 255 / .16);
+  --pill-danger: var(--danger-ink);
+  --stage: 0 0 0;
+  --say: rgb(var(--accent));
+  --pin: 255 197 49;         /* #FFC531 */
+  --aside: var(--panel);
+  --aside-solid: var(--panel-solid, 1);
+  --mark: 108 36 78;         /* the accent over the page (plum's; each accent has its own below) */
+  --ok: 61 220 132;          /* #3DDC84 */
+  --warn: 255 197 49;        /* #FFC531 */
+  --code-keyword: 255 124 200;
+  --code-string: 108 228 158;
+  --code-number: 255 192 102;
+  --code-comment: 146 144 162;
+  --code-function: 108 190 255;
+  --code-punctuation: 204 202 214;
+  --badge-plum: 255 79 176; --badge-violet: 163 116 255; --badge-iris: 116 137 255; --badge-ocean: 31 195 255; --badge-pine: 25 227 177;
+  --badge-moss: 155 229 58; --badge-ochre: 255 197 49; --badge-amber: 255 122 47; --badge-slate: 169 186 224;
+  --badge-disc: .12;
+}
+
+/* Accents (the brand kit's nine): the light shade on the light theme; on charcoal the kit's dark shade a step
+   deeper and fuller (0.9.13: the kit's own is the logo's, too pale to fill a button), with the kit's shade
+   under the pointer. */
+:root, [data-accent='plum'] { --accent: 123 27 78; --accent-dark: 93 21 59; --accent-soft: 239 228 234; --accent-ink: 84 18 53; --wordmark: 123 27 78; }
+[data-accent='violet'] { --accent: 91 62 154; --accent-dark: 69 47 117; --accent-soft: 235 232 243; --accent-ink: 62 42 105; --wordmark: 91 62 154; }
+[data-accent='iris'] { --accent: 61 79 154; --accent-dark: 46 60 117; --accent-soft: 232 234 243; --accent-ink: 41 54 105; --wordmark: 61 79 154; }
+[data-accent='ocean'] { --accent: 31 95 122; --accent-dark: 24 72 93; --accent-soft: 228 236 239; --accent-ink: 21 65 83; --wordmark: 31 95 122; }
+[data-accent='pine'] { --accent: 47 111 94; --accent-dark: 36 84 71; --accent-soft: 230 238 236; --accent-ink: 32 75 64; --wordmark: 47 111 94; }
+[data-accent='moss'] { --accent: 79 100 32; --accent-dark: 60 76 24; --accent-soft: 234 236 228; --accent-ink: 54 68 22; --wordmark: 79 100 32; }
+[data-accent='ochre'] { --accent: 122 90 12; --accent-dark: 93 68 9; --accent-soft: 239 235 226; --accent-ink: 83 61 8; --wordmark: 122 90 12; }
+[data-accent='amber'] { --accent: 138 75 45; --accent-dark: 105 57 34; --accent-soft: 241 233 230; --accent-ink: 94 51 31; --wordmark: 138 75 45; }
+[data-accent='slate'] { --accent: 67 74 88; --accent-dark: 51 56 67; --accent-soft: 232 233 235; --accent-ink: 46 50 60; --wordmark: 67 74 88; }
+[data-theme='dark'][data-accent='plum'], [data-theme='dark']:not([data-accent]) { --accent: 218 146 189; --accent-dark: 227 168 203; --accent-soft: 59 52 63; --accent-ink: 235 194 219; --wordmark: 248 233 242; --mark: 90 67 81; }
+[data-theme='dark'][data-accent='violet'] { --accent: 182 158 236; --accent-dark: 197 179 242; --accent-soft: 54 54 69; --accent-ink: 214 202 246; --wordmark: 240 236 252; --mark: 77 70 94; }
+[data-theme='dark'][data-accent='iris'] { --accent: 153 165 236; --accent-dark: 174 185 242; --accent-soft: 51 55 69; --accent-ink: 198 206 246; --wordmark: 235 238 252; --mark: 69 73 95; }
+[data-theme='dark'][data-accent='ocean'] { --accent: 84 179 215; --accent-dark: 124 195 224; --accent-soft: 43 56 66; --accent-ink: 163 213 233; --wordmark: 222 240 247; --mark: 48 78 89; }
+[data-theme='dark'][data-accent='pine'] { --accent: 83 193 182; --accent-dark: 127 209 199; --accent-soft: 43 59 62; --accent-ink: 165 223 216; --wordmark: 223 244 241; --mark: 47 80 76; }
+[data-theme='dark'][data-accent='moss'] { --accent: 167 195 75; --accent-dark: 189 213 122; --accent-soft: 53 59 50; --accent-ink: 209 226 162; --wordmark: 238 244 222; --mark: 69 77 43; }
+[data-theme='dark'][data-accent='ochre'] { --accent: 215 176 57; --accent-dark: 232 195 90; --accent-soft: 60 56 45; --accent-ink: 239 213 140; --wordmark: 249 240 214; --mark: 84 73 39; }
+[data-theme='dark'][data-accent='amber'] { --accent: 240 145 69; --accent-dark: 240 163 107; --accent-soft: 61 51 47; --accent-ink: 244 191 151; --wordmark: 251 232 218; --mark: 98 67 43; }
+[data-theme='dark'][data-accent='slate'] { --accent: 164 174 188; --accent-dark: 184 192 204; --accent-soft: 52 56 63; --accent-ink: 205 211 219; --wordmark: 237 239 242; --mark: 71 74 78; }
+
+[data-theme='midnight'][data-accent='plum'], [data-theme='midnight']:not([data-accent]) { --accent: 255 79 176; --accent-dark: 255 111 190; --accent-soft: 54 29 48; --accent-ink: 255 132 200; --wordmark: 243 242 247; --mark: 108 36 78; }
+[data-theme='midnight'][data-accent='violet'] { --accent: 163 116 255; --accent-dark: 180 141 255; --accent-soft: 41 34 59; --accent-ink: 191 158 255; --wordmark: 243 242 247; --mark: 72 52 112; }
+[data-theme='midnight'][data-accent='iris'] { --accent: 116 137 255; --accent-dark: 141 158 255; --accent-soft: 34 37 59; --accent-ink: 158 172 255; --wordmark: 243 242 247; --mark: 51 60 109; }
+[data-theme='midnight'][data-accent='ocean'] { --accent: 31 195 255; --accent-dark: 71 206 255; --accent-soft: 22 45 59; --accent-ink: 98 213 255; --wordmark: 243 242 247; --mark: 15 68 90; }
+[data-theme='midnight'][data-accent='pine'] { --accent: 25 227 177; --accent-dark: 66 232 191; --accent-soft: 22 50 48; --accent-ink: 94 235 200; --wordmark: 243 242 247; --mark: 12 72 59; }
+[data-theme='midnight'][data-accent='moss'] { --accent: 155 229 58; --accent-dark: 173 234 93; --accent-soft: 40 50 31; --accent-ink: 185 237 117; --wordmark: 243 242 247; --mark: 49 69 23; }
+[data-theme='midnight'][data-accent='ochre'] { --accent: 255 197 49; --accent-dark: 255 207 86; --accent-soft: 54 46 30; --accent-ink: 255 214 111; --wordmark: 243 242 247; --mark: 78 61 21; }
+[data-theme='midnight'][data-accent='amber'] { --accent: 255 122 47; --accent-dark: 255 146 84; --accent-soft: 54 35 30; --accent-ink: 255 162 109; --wordmark: 243 242 247; --mark: 99 50 24; }
+[data-theme='midnight'][data-accent='slate'] { --accent: 169 186 224; --accent-dark: 184 198 230; --accent-soft: 42 44 55; --accent-ink: 195 207 233; --wordmark: 243 242 247; --mark: 58 63 77; }
+
+/* A list at the left of a page (.seam: the channel list, the conversations, a settings or admin section list, the
+   Guide's) has no line at its right edge: the page beside it casts its shadow there (Depth below, under the lifts).
+   On charcoal and black the hairline it had was removed on 2026-10-13. Forced colours draw a line. */
+/* A channel's unread dot (0.9.13): ink on Light, as it is written; on charcoal and black the accent, with the badges
+   and every other unread mark (it was white). */
+[data-theme='dark'] .unread-dot, [data-theme='midnight'] .unread-dot { background-color: rgb(var(--accent)); }
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  /* The installed app reaches under the notch and the home bar
+     (viewport-fit=cover): keep what's on screen clear of them. */
+  #root {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .loading {
+    @apply flex h-screen items-center justify-center text-muted;
+  }
+  /* Keyboard focus (0.9.13, board 15.5): the hover glow, stronger: 2 px of the accent at 90% on the
+     control's own edge, and a bloom. The ring is an outline, so it is still drawn where shadows are not
+     (Windows High Contrast). On a control filled with the accent or with red the ring would be the fill's
+     own colour, so it stands 2 px clear and the page shows between the two. A control that draws its own
+     focus says outline-none and gets neither. The bloom has no weight (:where), so a control's own shadow
+     always wins over it. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0px;
+    scroll-margin: 4px; /* the browser brings a focused thing into view with room for its ring */
+  }
+}
+
+/*
+ * Hover and focus (0.9.13, board 15.5). What you can pick up glows under
+ * the pointer: a 1 px ring of the accent at 45% and an 18 px bloom at 28%,
+ * in the quick 150 ms. It is for cards and for controls with an edge of
+ * their own: `glow` on a card that is one button or link and on a server's
+ * icon, and, without being told, every button or link filled with the
+ * accent that darkens under the pointer (a main button, Send) and every
+ * outlined pill that fills under it (Cancel and the hand-written ones like
+ * it). A bare control (an icon button, a tab) and a row keep their fill.
+ * Nothing in the message list glows (.chat-scroll), nor a choice among its
+ * siblings (a filter chip, a tab, a radio: aria-pressed, -checked,
+ * -selected), nor a disabled or dashed control, nor a red button (ten are
+ * the main button's string with bg-danger after it; an outlined pill with
+ * red words, text-danger or text-danger-ink, is one too), nor anything
+ * under a finger (a tap would leave it lit).
+ * Keyboard focus is the same glow, stronger (the base layer's rule above).
+ * Both are drawn after the control's own shadow (Tailwind's three shadow
+ * variables, read on the control itself: put them in a variable on :root
+ * and they are the root's), so a card keeps its shadow and a theme's glow
+ * stays under this one. Motion off: no 150 ms,
+ * the glow is simply there; Calm keeps it (a glow is not a slide).
+ */
+:root, [data-theme], [data-accent] {
+  --focus: rgb(var(--accent) / .9);
+  --focus-bloom: 0 0 22px rgb(var(--accent) / .35);
+  --glow: 0 0 0 1px rgb(var(--accent) / .45), 0 0 18px rgb(var(--accent) / .28);
+}
+/* On a call's stage the accent is too dark to see in Light (1.5:1 to 2.5:1): the ring is the colour that marks who is
+   talking there, with a dark line outside it for when a camera's picture is what lies under it. */
+.bg-stage {
+  --focus: var(--say);
+  --focus-bloom: 0 0 0 4px rgb(var(--stage) / .7), 0 0 22px color-mix(in srgb, var(--say) 35%, transparent);
+}
+/* A server's icon in the rail leans toward the page under the pointer and under the keyboard (0.9.13, board 15.6): the
+   whole control, so its glow, its ring and its mention count go with it; the unread mark stays at the rail's edge,
+   which is what it marks. The amount is one number, --icon-nudge (the board played 3 px). It takes the place of the
+   6% the icon grew by under the pointer. Nothing around it moves (a translate takes no room). On the narrow rail
+   (60 px: a small window with a mouse) the mention count has 3.5 px before the rail's edge, so there the lean stops
+   at 3 px. Pressed, the icon is back in its place. Calm and Off: nothing changes place, so it does not lean; the
+   glow says where you are. Nothing under a finger. This rule stands outside the layers so it is read after .glow's
+   transition, and names the glow's 150 ms again beside its own. */
+:root { --icon-nudge: 4px; }
+html[data-motion='calm'], html[data-motion='off'] { --icon-nudge: 0px; }
+.icon-nudge { --icon-nudge-here: var(--icon-nudge); transition: translate var(--quick) var(--ease-out), box-shadow var(--quick) var(--ease-out); }
+@media (max-width: 767px) {
+  .icon-nudge { --icon-nudge-here: min(var(--icon-nudge), 3px); }
+}
+/* What leans must not leave the pointer that leans it: the strip it moves out of is still the icon (its ::before), or a
+   pointer resting on its left edge would lean it and let it go, over and over, and its name would blink. Pressed, it
+   comes home from under a pointer on its right edge: the strip it leaves there (its ::after) keeps the press on it. */
+@media (hover: hover) {
+  .icon-nudge:hover { translate: var(--icon-nudge-here) 0; }
+  .icon-nudge:hover::before, .icon-nudge:hover:active::after { content: ''; position: absolute; top: 0; bottom: 0; width: var(--icon-nudge-here); }
+  .icon-nudge:hover::before { right: 100%; }
+  .icon-nudge:hover:active::after { left: 100%; }
+}
+.icon-nudge:focus-visible { translate: var(--icon-nudge-here) 0; }
+.icon-nudge:active { translate: none; }
+/* These name utility classes, so they stand outside Tailwind's layers (inside one, Tailwind would write a copy for every
+   variant of each class). The ones in :where() have no weight: a transition or a shadow of the control's own wins over them. */
+:focus-visible:where(.bg-accent, .bg-danger, .bg-leave) { outline-offset: 2px; }
+:where(:focus-visible:not(.outline-none, .focus\:outline-none, .focus-visible\:outline-none)) { box-shadow: var(--focus-bloom); }
+:where(:is(button, a).bg-accent.hover\:bg-accent-dark, :is(button, a).rounded-pill.border-edge.hover\:bg-hover:not([aria-pressed], [aria-checked], [aria-selected])) { transition: box-shadow var(--quick) var(--ease-out); }
+@layer components {
+  .glow { transition: box-shadow var(--quick) var(--ease-out); }
+}
+/* A segmented switch's box is a fill, and forced colours (Windows High Contrast) draw no fills: there the box gets a
+   line, so the switch is still one control. Two selectors' weight, so it wins over a rule that marks .bg-selected as
+   what is current. The shared choice (ui/Choice.tsx) is a box only from 768 px: under that it is a stack of cards. */
+@media (forced-colors: active) {
+  :is([role='radiogroup'], [role='tablist'], [role='group']).bg-selected { outline: 1px solid ButtonText; outline-offset: -1px; }
+}
+@media (forced-colors: active) and (min-width: 768px) {
+  [role='radiogroup'].md\:bg-selected { outline: 1px solid ButtonText; outline-offset: -1px; }
+}
+/* A list whose rows reach its clipped edges (the channel list, the conversation list, a card of rows): the ring is drawn
+   just inside each row, where the list cannot cut it. So is the ring of a scrolling region that takes the keyboard itself
+   (Firefox gives every one a Tab stop, Chromium the ones with nothing to focus inside): it fills its column, or the window
+   on a phone, and a ring outside it is cut on every side. */
+.focus-inside :focus-visible, :is(.overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-x-auto):focus-visible { outline-offset: -2px; }
+/* An accent or red control inside such a list (Accept in a request's row) still stands 2 px clear: inside, its ring would be its own fill. */
+.focus-inside :focus-visible:where(.bg-accent, .bg-danger, .bg-leave) { outline-offset: 2px; }
+@media (hover: hover) {
+  :is(.glow, :is(button, a).bg-accent.hover\:bg-accent-dark, :is(button, a).rounded-pill.border-edge.hover\:bg-hover:not([aria-pressed], [aria-checked], [aria-selected])):hover:not(:disabled, [aria-disabled='true'], [aria-pressed], .bg-danger, .bg-leave, .text-danger, .text-danger-ink, .chat-scroll *) { box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), var(--glow); }
+}
+:is(.glow, :is(button, a).bg-accent.hover\:bg-accent-dark, :is(button, a).rounded-pill.border-edge.hover\:bg-hover:not([aria-pressed], [aria-checked], [aria-selected])):focus-visible { box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), var(--focus-bloom); }
+/* Rows (board 15.5): a row in a list, a menu or a nav keeps its fill under the pointer and gains a 3 px bar of the
+   accent at its left edge, which comes out of the edge in the quick 150 ms. The bar grows from the edge rather than
+   sliding under a clipped one (the same picture frame by frame), so the row needs no overflow: hidden and its unread
+   mark, its count and a focus ring inside it are never cut. It is the row's ::after: ::before is the 44 px reach of
+   small buttons (ui/Modal.tsx). Nothing under a finger; Motion off: it is simply there. */
+@layer components {
+  .row-bar { position: relative; }
+}
+.row-bar::after {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0;
+  background: rgb(var(--accent)); pointer-events: none;
+  transform: scaleX(0); transform-origin: left; transition: transform var(--quick) var(--ease-out);
+}
+@media (hover: hover) {
+  .row-bar:hover:not(:disabled, [aria-disabled='true'], [aria-checked='true'], [aria-current='true'])::after { transform: none; }
+}
+
+/*
+ * Motion, one vocabulary (0.9.13). Three lengths, an easing for each role,
+ * and distances that are a share of the moving thing's own size, so a
+ * phone's trip is short. Everything that moves picks from these; Tailwind
+ * has them as duration-quick, ease-arrive and so on (tailwind.config.js).
+ *
+ * <html data-motion="full | calm | off"> is the person's Motion choice
+ * (lib/appearance.ts; with none made it is Off where the device asks for
+ * less motion and Full elsewhere). Calm: nothing changes place or size, so
+ * what slid fades where it stands (every distance is multiplied by
+ * --slides, and a thing that only slid fades from it). Off: nothing plays
+ * (the lengths are 0, and each named animation is switched off beside it).
+ */
+:root {
+  --quick: 150ms;        /* menus, hover, a chip */
+  --normal: 240ms;       /* panels, cards, sheets, drawers */
+  --slow: 340ms;         /* pages, Home's cards, a call's tile arriving */
+  --exit: 200ms;        /* a card, a tile or the voice bar on its way out */
+  --panel-exit: 180ms;  /* a floating panel on its way out, with ease-out: the one exception */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);      /* arrivals */
+  --ease-in: cubic-bezier(.6, 0, .9, .3);       /* departures */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);  /* a thing moving between two places */
+  --trip: 28%;           /* a page or a card arriving: that share of its own width */
+  --slides: 1;
+}
+@media (max-width: 767px) { :root { --trip: 22%; } }
+html[data-motion='calm'] { --slides: 0; }
+/* A server's own theme coming on or going (0.9.18, part ten, board 18.72): the whole page cross-fades from one theme to
+   the other in 180 ms (lib/appearance.ts setPlaceTheme starts it, Full and Calm; Off changes it at once) */
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: var(--ease-in-out); }
+html[data-motion='off'] { --quick: 0ms; --normal: 0ms; --slow: 0ms; --exit: 0ms; --panel-exit: 0ms; --slides: 0; }
+/*
+ * Micro-moments (0.9.13, board 15.6): each once, and only as the thing appears while you watch.
+ * An unread dot breathes: out to 1.6 of its size and back (lib/moments.ts says when). Its 600 ms is the board's, and
+ * the one length here that is not the vocabulary's: shorter, a dot 8 px across only flickers.
+ * Send tightens when there is something to send: from 96% to its own size while its fill arrives, in the quick
+ * 150 ms; it loosens as the box empties (the fill goes, in the same 150).
+ * Both are written on `scale`, which leaves a transform of the thing's own alone (the rail's mark is placed by one)
+ * and takes no room: nothing beside them moves. Calm: nothing changes size, so the dot dims and comes back and Send
+ * only fills. Off: nothing plays.
+ */
+:root { --breathe: 600ms; }
+@keyframes breathe { 50% { scale: calc(1 + .6 * var(--slides)); opacity: .7; } }
+.breathe { animation: breathe var(--breathe) var(--ease-in-out) 1; }
+@keyframes send-tighten { from { scale: calc(1 - .04 * var(--slides)); } }
+.send-tighten { animation: send-tighten var(--quick) var(--ease-out); }
+html[data-motion='off'] :is(.breathe, .send-tighten) { animation: none; }
+/* A call ringing you (0.9.18, board 18.20): two rings of the call's green spread from the caller's picture, one after
+   the other, for as long as it rings. Calm and Off: they stand still, the card says the rest. */
+@keyframes ring-out { from { transform: scale(1); opacity: .55; } to { transform: scale(1.7); opacity: 0; } }
+.ring-pulse { position: relative; }
+.ring-pulse::before, .ring-pulse::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid rgb(var(--ok)); animation: ring-out 1.6s var(--ease-out) infinite; pointer-events: none; }
+.ring-pulse::after { animation-delay: .8s; }
+html:is([data-motion='calm'], [data-motion='off']) .ring-pulse::before { animation: none; transform: scale(1.25); opacity: .45; }
+html:is([data-motion='calm'], [data-motion='off']) .ring-pulse::after { animation: none; transform: scale(1.5); opacity: .2; }
+/* The sign-up check working (0.10.0 k4c3, board A1.2; components/ui/SignUpCheck.tsx): Full turns the small spinner slowly
+   in muted ink; Calm, a dot that fades in and out where it stands; Off, a still ring. In forced colours the spinner's two
+   borders are one colour, so it reads as a ring, and Calm's dot is drawn in the text colour. */
+@keyframes check-spin { to { transform: rotate(360deg); } }
+@keyframes check-fade { 50% { opacity: .3; } }
+.check-mark { display: inline-block; flex-shrink: 0; width: 14px; height: 14px; border-radius: 9999px; border: 2px solid rgb(var(--faint)); border-top-color: rgb(var(--muted)); animation: check-spin 1s linear infinite; }
+html[data-motion='calm'] .check-mark { width: 10px; height: 10px; border: 0; background: rgb(var(--muted)); animation: check-fade 1.6s ease-in-out infinite; }
+html[data-motion='off'] .check-mark { animation: none; border-color: rgb(var(--muted)); }
+@media (forced-colors: active) { html[data-motion='calm'] .check-mark { forced-color-adjust: none; background: CanvasText; } }
+/* Search and sharing's preview (0.9.18, boards 18.48–18.50): a search result in the colours search pages use, light or
+   dark with the theme, and a shared link's title in a link's blue */
+.preview-search { background: #fff; color: #202124; font-family: Arial, Helvetica, sans-serif; }
+.preview-search .ps-soft { color: #4d5156; }
+.preview-search .ps-title { color: #1a0dab; }
+.preview-search .ps-icon { background: #f1f3f4; }
+.preview-link-title { color: #0a5fb4; }
+html:is([data-theme='dark'], [data-theme='midnight']) .preview-search { background: #202124; color: #e8eaed; }
+html:is([data-theme='dark'], [data-theme='midnight']) .preview-search .ps-soft { color: #bdc1c6; }
+html:is([data-theme='dark'], [data-theme='midnight']) .preview-search .ps-title { color: #8ab4f8; }
+html:is([data-theme='dark'], [data-theme='midnight']) .preview-search .ps-icon { background: #303134; }
+html:is([data-theme='dark'], [data-theme='midnight']) .preview-link-title { color: #79b8ff; }
+/* A reaction you add pops once (board 15.6): from 60% and clear, past its size by an eighth, and home, in the quick
+   150 ms. The one thing in the message list that moves, because it answers your own press; what other people add,
+   and what a message had when it was drawn, simply appears (components/chat/Reactions.tsx). Calm: it fades in. */
+@keyframes chip-pop { from { scale: calc(1 - .4 * var(--slides)); opacity: 0; } 70% { scale: calc(1 + .12 * var(--slides)); } }
+.chip-pop { animation: chip-pop var(--quick) var(--ease-out) both; }
+html[data-motion='off'] .chip-pop { animation: none; }
+/*
+ * What moves today: side panels slide in, menus and cards pop, overlays
+ * fade, sheets rise, drawers slide, and each leaves the way it came.
+ */
+@keyframes panel-in { from { opacity: 0; transform: translateX(calc(14px * var(--slides))); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(calc(-4px * var(--slides))) scale(calc(1 - .02 * var(--slides))); } }
+@keyframes fade-in { from { opacity: 0; } }
+/* A sheet from the bottom, the drawer from the left (boards 15.1 and 15.11): the whole way, fading in as it comes, as the boards play it. */
+@keyframes sheet-up { from { opacity: 0; transform: translateY(calc(100% * var(--slides))); } }
+@keyframes drawer-in { from { opacity: 0; transform: translateX(calc(-100% * var(--slides))); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(calc(8px * var(--slides))); } }
+/* The side panels keep their own time and their 14 px until they float (0.9.13, boards 15.4 and 15.8): then --normal in and --panel-exit out. */
+.animate-panel { animation: panel-in .2s var(--ease-out); }
+.animate-pop { animation: pop-in var(--quick) var(--ease-out); }
+.animate-fade { animation: fade-in var(--quick) var(--ease-out); }
+/* A small control that comes up over the foot of a list (0.9.13: the way back to the newest message) */
+.animate-rise { animation: rise-in var(--quick) var(--ease-out); }
+/*
+ * Banners and toasts (0.9.13, board 15.1). A banner comes down from under the header above it, the whole of its own height, and
+ * goes back up; it is cut at the header's edge as it moves (clip-path), so it is never drawn over the header. A toast comes its
+ * own height from the edge it sits at: from the bottom, or from the top for the ones that hang there ([--from:-1]). Both in
+ * --normal and out in --exit. `translate`, not `transform`: the place a thing was given (-translate-x-1/2) stays its own.
+ * A banner that was already there when its page opened does not arrive again: only one marked data-arrives plays its way in.
+ */
+@keyframes banner-in { from { opacity: 0; translate: 0 calc(-100% * var(--slides)); clip-path: inset(calc(100% * var(--slides)) 0 0 0); } to { clip-path: inset(0); } }
+@keyframes banner-out { from { clip-path: inset(0); } to { opacity: 0; translate: 0 calc(-100% * var(--slides)); clip-path: inset(calc(100% * var(--slides)) 0 0 0); } }
+@keyframes toast-in { from { opacity: 0; translate: 0 calc(100% * var(--from, 1) * var(--slides)); } }
+@keyframes toast-out { to { opacity: 0; translate: 0 calc(100% * var(--from, 1) * var(--slides)); } }
+.animate-banner[data-arrives] { animation: banner-in var(--normal) var(--ease-out); }
+.animate-banner-out { animation: banner-out var(--exit) var(--ease-in) forwards; }
+.animate-toast { animation: toast-in var(--normal) var(--ease-out); }
+.animate-toast-out { animation: toast-out var(--exit) var(--ease-in) forwards; }
+html[data-motion='off'] :is(.animate-banner, .animate-toast) { animation: none; }
+/*
+ * Menus, popovers and cards take a direction (0.9.13, board 15.1): a short way from the side each belongs to (a menu drops from
+ * its button, a picker rises from the message box, a person's card comes from its row), and back there as it goes. Quick both
+ * ways, the arrival curve in and the departure curve out. `translate`, not `transform`, and no change of size: a popover that
+ * is placed by measuring keeps its measure, and the transform that keeps one inside the window stays its own.
+ */
+@keyframes arrive-top { from { opacity: 0; translate: 0 calc(-8px * var(--slides)); } }
+@keyframes arrive-bottom { from { opacity: 0; translate: 0 calc(8px * var(--slides)); } }
+@keyframes arrive-left { from { opacity: 0; translate: calc(-8px * var(--slides)) 0; } }
+@keyframes arrive-right { from { opacity: 0; translate: calc(8px * var(--slides)) 0; } }
+@keyframes depart-top { to { opacity: 0; translate: 0 calc(-8px * var(--slides)); } }
+@keyframes depart-bottom { to { opacity: 0; translate: 0 calc(8px * var(--slides)); } }
+@keyframes depart-left { to { opacity: 0; translate: calc(-8px * var(--slides)) 0; } }
+@keyframes depart-right { to { opacity: 0; translate: calc(8px * var(--slides)) 0; } }
+.animate-from-top { animation: arrive-top var(--quick) var(--ease-out); }
+.animate-from-bottom { animation: arrive-bottom var(--quick) var(--ease-out); }
+.animate-from-left { animation: arrive-left var(--quick) var(--ease-out); }
+.animate-from-right { animation: arrive-right var(--quick) var(--ease-out); }
+.animate-from-top-out { animation: depart-top var(--quick) var(--ease-in) forwards; }
+.animate-from-bottom-out { animation: depart-bottom var(--quick) var(--ease-in) forwards; }
+.animate-from-left-out { animation: depart-left var(--quick) var(--ease-in) forwards; }
+.animate-from-right-out { animation: depart-right var(--quick) var(--ease-in) forwards; }
+html[data-motion='off'] :is(.animate-from-top, .animate-from-bottom, .animate-from-left, .animate-from-right) { animation: none; }
+/* A tooltip over a control rises 4 px as it fades in (a call's toolbar: why a control can't be used). */
+@keyframes tip-in { from { opacity: 0; transform: translateY(calc(4px * var(--slides))); } }
+.animate-tip { animation: tip-in var(--quick) var(--ease-out); }
+/* Someone talking in a call (3.8): a ring in the accent, clear of the avatar by the tile's own
+   surface, that breathes. The glow is the tile's edge (0.9.13), so the ring stays crisp and
+   fits the smallest tile. */
+@keyframes voice-glow {
+  0%, 100% { box-shadow: 0 0 0 3px rgb(var(--surface)), 0 0 0 5px rgb(var(--accent)), 0 0 0 5px rgb(var(--accent) / 0); }
+  50% { box-shadow: 0 0 0 3px rgb(var(--surface)), 0 0 0 5px rgb(var(--accent)), 0 0 0 9px rgb(var(--accent) / .2); }
+}
+.voice-speaking { animation: voice-glow 1.4s ease-in-out infinite; }
+/*
+ * A list that scrolls above something docked under it (the channel list and
+ * the conversation list, over the voice bar and your account): its last
+ * 28 px fade out, so a row cut by the edge reads as more below. A spacer as
+ * tall ends the list, so its last row can always be scrolled clear of the fade,
+ * and a row reached by the keyboard stops above it (scroll-padding).
+ */
+.fade-foot { -webkit-mask-image: linear-gradient(black calc(100% - 28px), transparent); mask-image: linear-gradient(black calc(100% - 28px), transparent); scroll-padding-bottom: 28px; }
+.fade-foot::after { content: ''; display: block; height: 28px; }
+/*
+ * The voice bar (3.9) is docked at the foot of its column, edge to edge. It
+ * arrives from the left edge when you join a call and leaves that way when
+ * the call ends. Its height opens and closes with it, so the list above
+ * moves once, evenly.
+ */
+.voice-bar { display: grid; grid-template-rows: 1fr; }
+@keyframes voice-bar-open { from { grid-template-rows: 0fr; } }
+@keyframes voice-bar-slide { from { opacity: var(--slides); transform: translateX(calc(-100% * var(--slides))); } }
+.voice-bar-in { animation: voice-bar-open var(--normal) var(--ease-out); }
+.voice-bar-in .voice-bar-card { animation: voice-bar-slide var(--normal) var(--ease-out); }
+/* The way out has keyframes of its own. The way in played backwards doesn't start again on a bar
+   that still wears voice-bar-in (the same animation by name: it jumps to its end), and reversing turns ease-in into ease-out. */
+@keyframes voice-bar-close { to { grid-template-rows: 0fr; } }
+@keyframes voice-bar-away { to { opacity: var(--slides); transform: translateX(calc(-100% * var(--slides))); } }
+.voice-bar-out { animation: voice-bar-close var(--exit) var(--ease-in) forwards; }
+.voice-bar-out .voice-bar-card { animation: voice-bar-away var(--exit) var(--ease-in) forwards; }
+/* Calm: the bar's room is there at once and gone at once, and the bar fades. Off: neither plays. */
+html[data-motion='calm'] :is(.voice-bar-in, .voice-bar-out) { animation: none; }
+html[data-motion='off'] :is(.voice-bar-in, .voice-bar-out, .voice-bar-in .voice-bar-card, .voice-bar-out .voice-bar-card) { animation: none; }
+/*
+ * A call's tiles are cards (0.9.13): one slides in from the left when someone
+ * joins, and out that way when they leave, underneath the tiles that stay
+ * (its wrapper is a step lower: z-0 among z-[1]). The others then glide to
+ * their new places, which lib/tileMotion.ts plays. The slides are on
+ * `translate` and the glide on `transform`, so one never cuts the other short.
+ */
+@keyframes tile-in { from { opacity: 0; translate: calc(-100% * var(--slides)) 0; } }
+@keyframes tile-out { to { opacity: 0; translate: calc(-100% * var(--slides)) 0; } }
+.tile-in { animation: tile-in var(--slow) var(--ease-out) backwards; }
+.tile-out { animation: tile-out var(--exit) var(--ease-in) forwards; }
+html[data-motion='off'] :is(.tile-in, .tile-out) { animation: none; }
+/* Midnight (0.7.7): a speaking person's ring in the channel list glows too. */
+[data-theme='midnight'] .speaking-ring { box-shadow: 0 0 10px 2px rgb(var(--accent) / .5); }
+/* Motion off: the ring is still there for whoever is talking; it only stops breathing. */
+html[data-motion='off'] .voice-speaking { animation: none; box-shadow: 0 0 0 3px rgb(var(--surface)), 0 0 0 5px rgb(var(--accent)); }
+/*
+ * About <instance> changed (2.12): its pill on Home is filled with your
+ * accent, running into the hue beside it and back, drifting until it's read.
+ * Browsers without relative colors get the accent running into a lighter one.
+ */
+@keyframes about-news { to { background-position: -200% 0; } }
+.about-news {
+  --about-far: color-mix(in oklab, rgb(var(--accent)) 78%, rgb(var(--on-accent)));
+  border-color: transparent;
+  color: rgb(var(--on-accent));
+  background: linear-gradient(100deg, rgb(var(--accent)), var(--about-far), rgb(var(--accent))) 0 0 / 200% 100%;
+  box-shadow: 0 2px 14px rgb(var(--accent) / .32);
+  animation: about-news 6s linear infinite;
+}
+@supports (color: oklch(from red l c h)) { .about-news { --about-far: oklch(from rgb(var(--accent)) l c calc(h + 55)); } }
+.about-news:hover { filter: brightness(1.08); }
+html[data-motion='off'] .about-news { animation: none; background-size: 100% 100%; }
+/*
+ * Skeletons (0.9.13, board 15.6; components/ui/Bones). A bone shimmers while
+ * it waits; Off holds it still. Bones are drawn only after 150 ms of waiting
+ * (they keep their place meanwhile, unseen), so a quick answer shows nothing.
+ * What replaces them settles in from the left, a row 40 ms after the last
+ * (.settle-rows on the list, .settle on a single thing):
+ * the trip's 28% of its own width, a fade in place in Calm, at once in Off.
+ * A list's rows are played by Bones.tsx (settleRows), which reads these tokens: .settle-rows only marks the list,
+ * so a row that arrives while the class is worn, or one the list moves, does not slide (a rule here caught both).
+ */
+@keyframes bone-shimmer { to { background-position: -200% 0; } }
+.bone {
+  display: block;
+  background: linear-gradient(90deg, rgb(var(--selected)) 25%, rgb(var(--hover)) 50%, rgb(var(--selected)) 75%) 0 0 / 200% 100%;
+  animation: bone-shimmer 1.4s linear infinite;
+}
+.bone:not([class*='rounded-']) { border-radius: 8px; } /* a corner class on the bone (a pill, a picture) wins */
+html[data-motion='off'] .bone { animation: none; }
+@keyframes bones-wait { from { visibility: hidden; } }
+.bones { animation: bones-wait 150ms step-end; }
+@keyframes settle-in { from { opacity: 0; transform: translateX(calc(-28% * var(--slides))); } }
+.settle { animation: settle-in var(--normal) var(--ease-out) backwards; }
+html[data-motion='off'] .settle { animation: none; }
+/*
+ * A page arrives (0.9.13, boards 15.2 and 15.9; lib/pageMotion.ts): from the
+ * left when it is somewhere new, from the right going back (--page-from),
+ * the trip's share of its own width while it fades in, over --slow. Only a
+ * picture of it moves: its box is its final box from the first frame. Calm
+ * fades it where it stands; Off draws it at once. A page drawn while an
+ * arrival is under way starts that far in (--page-late). `.animate-page` is
+ * the whole page; `-beside` only the part beside a list that holds still.
+ * No fill: a finished arrival leaves nothing on the element, so what is
+ * fixed inside the page is placed by the window again.
+ * The page you leave (.page-copy, a still of it put back by pageMotion)
+ * fades out under the new one over --quick, in Calm too: last in <body>
+ * and behind everything on the page, so what holds still covers it. Off
+ * makes no copy.
+ */
+@keyframes page-in { from { opacity: 0; transform: translateX(calc(var(--trip) * var(--page-from, -1) * var(--slides))); } }
+@keyframes page-in-again { from { opacity: 0; transform: translateX(calc(var(--trip) * var(--page-from, -1) * var(--slides))); } }
+@keyframes page-out { to { opacity: 0; } }
+:is(.animate-page, .animate-page-beside > :is(main, .chat-frame)) { animation: page-in var(--slow) var(--ease-out) var(--page-late, 0ms); }
+:is(.animate-page.page-again, .animate-page-beside.page-again > :is(main, .chat-frame)) { animation-name: page-in-again; }
+html[data-motion='off'] :is(.animate-page, .animate-page-beside > :is(main, .chat-frame)) { animation: none; }
+.page-copy { position: fixed; inset: 0; z-index: -1; overflow: clip; pointer-events: none; animation: page-out var(--quick) var(--ease-in) forwards; }
+/* A page coming from the right starts past the window's edge: nothing scrolls sideways for it. */
+#root { overflow-x: clip; }
+/*
+ * Home's cards (0.9.13, board 15.3; components/home): as Home opens each card comes over --slow, the trip's share
+ * of its own width, 40 ms after the one before (its delay is inline, from its place in the order), from the side
+ * the page came from (--card-from, inline, taken as the card first draws: components/home/arrival.ts): from the
+ * right on a return to Home, from the left on the first page of a visit. Calm: a fade in place. Off: nothing, and
+ * no waiting for a delay either.
+ */
+@keyframes home-card-in { from { opacity: 0; transform: translateX(calc(var(--card-from, -1) * var(--trip) * var(--slides))); } }
+.home-card { animation: home-card-in var(--slow) var(--ease-out) backwards; }
+html[data-motion='off'] .home-card { animation: none; }
+.animate-sheet { animation: sheet-up var(--normal) var(--ease-out); }
+.animate-drawer { animation: drawer-in var(--normal) var(--ease-out); }
+/* A dialog settles as it always did, in the length of a card (normal); the dimming behind a sheet, the drawer or a dialog comes in the same time. */
+.animate-dialog { animation: pop-in var(--normal) var(--ease-out); }
+.animate-scrim { animation: fade-in var(--normal) var(--ease-out); }
+/* The same, in reverse, as each closes (lib/leave.ts, which reads how long from here). An arrival's curve played
+   backwards starts slowly and ends fast, as a departure should. */
+.animate-panel-out { animation: panel-in .2s var(--ease-out) reverse forwards; }
+.animate-pop-out { animation: pop-in var(--quick) var(--ease-out) reverse forwards; }
+.animate-fade-out { animation: fade-in var(--quick) var(--ease-out) reverse forwards; }
+/* Sheets, the drawer and dialogs have a way out of their own (0.9.13): back where each came from, on the departure curve, and gone
+   sooner than it came: --exit for what crosses the screen, --quick for a dialog. The dimming goes in the time of what it was behind. */
+@keyframes sheet-down { to { opacity: 0; transform: translateY(calc(100% * var(--slides))); } }
+@keyframes drawer-out { to { opacity: 0; transform: translateX(calc(-100% * var(--slides))); } }
+@keyframes dialog-out { to { opacity: 0; transform: translateY(calc(-4px * var(--slides))) scale(calc(1 - .02 * var(--slides))); } }
+@keyframes scrim-out { to { opacity: 0; } }
+.animate-sheet-out { animation: sheet-down var(--exit) var(--ease-in) forwards; }
+.animate-drawer-out { animation: drawer-out var(--exit) var(--ease-in) forwards; }
+.animate-dialog-out { animation: dialog-out var(--quick) var(--ease-in) forwards; }
+.animate-scrim-out { animation: scrim-out var(--exit) var(--ease-in) forwards; }
+.animate-scrim-out:has(> .animate-dialog-out) { animation-duration: var(--quick); }
+.animate-rise-out { animation: rise-in var(--quick) var(--ease-out) reverse forwards; }
+html[data-motion='off'] :is(.animate-panel, .animate-pop, .animate-fade, .animate-sheet, .animate-drawer, .animate-tip, .animate-rise) { animation: none; }
+html[data-motion='off'] :is(.animate-dialog, .animate-scrim) { animation: none; }
+/*
+ * One overlay at a time on a phone (0.9.13, board 15.11). The drawer, or a
+ * sheet, that a sheet or a dialog was opened from steps out the way it came
+ * while that is up, and its dimming goes with it, so the page is dimmed once;
+ * it is back when that closes (components/ui/Sheet.tsx marks it data-aside;
+ * lib/overlays). Out as it leaves (--exit, the departure curve), back as it
+ * arrives (--normal, the arrival curve). Calm: it fades where it stands. Off: at once.
+ * A dialog under another overlay (a question over a dialog, a dropdown's sheet
+ * over one) stays, and gives up its dimming to the one above.
+ */
+[data-sheet][data-leave] > :is(.animate-scrim, .animate-sheet, .animate-drawer) { transition: transform var(--normal) var(--ease-out), opacity var(--normal) var(--ease-out); }
+[data-sheet][data-aside] { pointer-events: none; }
+[data-sheet][data-aside] > :is(.animate-scrim, .animate-sheet, .animate-drawer) { transition-duration: var(--exit); transition-timing-function: var(--ease-in); }
+[data-sheet][data-aside] > .animate-scrim { opacity: 0; }
+[data-sheet][data-aside] > .animate-drawer { transform: translateX(calc(-100% * var(--slides))); opacity: 0; box-shadow: none; }
+[data-sheet][data-aside] > .animate-sheet { transform: translateY(calc(100% * var(--slides))); opacity: 0; box-shadow: none; }
+[data-overlays] > [data-sheet]:has(~ [data-sheet]) { background-color: transparent; transition: background-color var(--quick) var(--ease-out); }
+/*
+ * A drag opens the channel drawer on a phone, and closes it (0.9.14, components/ui/useDrawerSwipe.ts). Where it listens
+ * (a server's page, the drawer) a sideways move is the page's: the browser keeps the vertical scroll and zoom, here and in
+ * each vertical scroller (a scroller answers for the touches inside it). What scrolls sideways is a scroller of its own,
+ * so a code block or a row of files still does. A drawer brought out by a drag came under the finger: no way in to play.
+ */
+@media (max-width: 767px) {
+  [data-drawer-swipe], [data-drawer-swipe] .overflow-y-auto, [data-drawer] > *, [data-drawer] .overflow-y-auto { touch-action: pan-y pinch-zoom; }
+}
+[data-drawer][data-pulled] > :is(.animate-scrim, .animate-drawer) { animation: none; }
+
+/*
+ * The chat's width is set by the window's: from 1280 px up it sits across
+ * from the channel list with a matching margin at its right, narrower than
+ * that it has the whole width. The panels (members, a thread, pins, threads
+ * you follow, a group's people) are a column at the right, from the top of
+ * the page's header down, with a shadow, and never cover the messages
+ * (0103-first-hour, option B; from 0.9.13 they lay over the lines' ends): a
+ * panel takes the margin first, and only what it needs beyond it narrows the
+ * messages, which re-wrap (.chat-frame's rules below).
+ * components/layout/SidePanel.tsx has the other half.
+ *
+ * THE MOTION'S NUMBERS ARE THE VOCABULARY'S (above; and the 180 once more
+ * in lib/leave.ts, for a browser that will not say how long a leaving
+ * panel stays): --normal on the arrival curve in, and out the panels' own
+ * 180 ms (--panel-exit) on the ARRIVAL curve, the owner's one exception to
+ * "departures are ease-in". One panel taking another's place moves
+ * between two places: --normal on the in-out curve (--side-swap). With
+ * Motion on Calm a panel fades where it stands; with it off it is there
+ * and gone.
+ */
+:root {
+  --side-arrive: var(--normal) var(--ease-out);
+  --side-leave: var(--panel-exit) var(--ease-out);
+  --side-swap: var(--normal) var(--ease-in-out);
+}
+/* Depth (0.9.13, board 15.6): the chat is the table, and what sits over it is lifted off it by one of two shadows.
+   --lift-1 is near: a menu, a popover, a card, a toast, a tooltip. --lift-2 is far: what came in over the page
+   (a floating panel, a dialog, a sheet, the drawer). They are shadow-lift-1 and shadow-lift-2 (tailwind.config.js).
+   The tools on a message and the round button to the newest message keep shadow-md: on a lift the next message
+   went dark under every row the pointer crossed. Light casts a soft shadow. Charcoal swallows a soft one (a black
+   at 10% changes #1f1f1f by less than the eye sees), so Dark's is the same shape with a deeper black. Midnight is
+   black already: it keeps a glow of the accent. A shadow takes no room, so nothing changes size or place. */
+:root, [data-theme] {
+  --lift-1: 0 12px 32px rgb(0 0 0 / .16), 0 1px 2px rgb(0 0 0 / .08);
+  --lift-2: 0 12px 40px rgb(0 0 0 / .18), 0 1px 2px rgb(0 0 0 / .08);
+  --sunk: rgb(0 0 0 / .36);
+  --sunk-ref: rgb(0 0 0 / .36);
+}
+[data-theme='dark'] {
+  --lift-1: 0 12px 32px rgb(0 0 0 / .45), 0 1px 2px rgb(0 0 0 / .3);
+  --lift-2: 0 12px 40px rgb(0 0 0 / .5), 0 1px 2px rgb(0 0 0 / .3);
+  --sunk: rgb(0 0 0 / .9);
+  --sunk-ref: rgb(0 0 0 / .9);
+}
+/* Midnight's glows are half again what they were first built (a bit more since 2026-10-14, all of its depth
+   in step): the lifts' .12 and .16 are .18 and .24, the shadow below 16% is 24% (Home's cards 8% are 12%, below). */
+[data-theme='midnight'] {
+  --lift-1: 0 12px 32px rgb(0 0 0 / .7), 0 0 24px rgb(var(--accent) / .18);
+  --lift-2: 0 12px 40px rgb(0 0 0 / .7), 0 0 32px rgb(var(--accent) / .24);
+  --sunk: rgb(var(--accent) / .24);
+  --sunk-ref: rgb(var(--accent) / .16);
+}
+/* A midnight theme whose ground a shadow shows on says so in its file (format 4's `depth: "shadow"`, put on the page
+   as data-depth-shadow by lib/appearance.ts, never a theme's name): its depth is a plain shadow, the glow left out.
+   The lifts keep Midnight's own black (70%: Dark's 45% is lost on a dark ground), with Dark's contact shadow under
+   them; what lies under is Dark's 90%, a step deeper (100%) where the colours are too alike (below). */
+html[data-theme='midnight'][data-depth-shadow] {
+  --lift-1: 0 12px 32px rgb(0 0 0 / .7), 0 1px 2px rgb(0 0 0 / .4);
+  --lift-2: 0 12px 40px rgb(0 0 0 / .7), 0 1px 2px rgb(0 0 0 / .4);
+  --sunk: rgb(0 0 0 / .9);
+  --sunk-ref: rgb(0 0 0 / .9);
+}
+/* Depth below (0.9.13, decided 2026-10-13: the column sits beneath both the header and the main chat,
+   and the header casts its shadow over the whole page). Two seams cast, in one colour, --sunk, each base's own as
+   the lifts are. Half of it shows at the edge (Light 18% black, the far lift's; Dark 45%, the near lift's; Midnight
+   a glow of the accent at 12%, a bit more since 2026-10-14 than the 8% first built: black on black is
+   nothing) and it is gone within 16 px:
+   - the app's bar (.cast-down), down over everything under it, its whole width: a list, a page, the column at the
+     right. The bar holds still while pages arrive (it is outside the page), and so does its shadow; it is the bar's
+     own (z-30), so it lies over whatever arrives under it.
+   - the page beside a list (whatever follows a .seam: a chat, a conversation, a settings or admin section, the
+     Guide's page), from its left edge onto the list. It is the page's own, so it travels and fades with the page
+     as it arrives, and the list never repaints for it: the Guide's list, which scrolls by itself, included.
+   Each is a box-shadow grown by its own offset (16 px), so its edge is the box's edge exactly and the rest of it lies
+   where nothing shows, past the window; the page's is also pushed 16 px further down, so its top end starts under
+   the bar's own shadow and none of it shows through a see-through bar (a theme's `paper` under 100: Sorbet, Vice). The still of the page you leave (.page-copy) wears
+   neither: under the arriving page it would double them. Where a shadow marks an edge no line is drawn (the bar's
+   bottom line, the lists' right lines, a phone's bar's line); forced colours draw no shadow, so there the lines come
+   back (below). A phone has no list beside its page (768 px and up only); its bar is the page's own and arrives with
+   it. Nothing here animates by itself.
+   A SHADOW is cast by what is raised, whatever its colour: Light, Dark and a midnight theme with a plain shadow keep
+   all of the above. A GLOW is light, and light comes from the brighter side (0.9.14, decided 2026-10-14:
+   light cast downward from the header, instead of upward, read wrong). So where depth is a glow, lib/appearance.ts
+   measures the two grounds of each seam as worn (a see-through one with the backdrop under it) and says which way the
+   light goes, never from a theme's name: html[data-glow-bar] (the bar and the page under it), [data-glow-list] (a
+   list, the server rail too, and the page beside it) and [data-glow-phone] (a phone's own bar and its page). The
+   brighter side lights the darker one's edge, from the seam, at the same strength and reach; where the two are too
+   alike to tell, nothing glows there and the 1 px line comes back instead, so no light comes out of nowhere:
+   - the bar: `down` as above, only where the bar is the brighter side; otherwise `up`, from the page into the bar's own
+     lower edge (Grid's chat, its backdrop at full, under a bar that shows it at 40%; and Midnight's, where the bar is
+     the page's own colour: lit from below with no line, chosen 2026-10-14 over the line).
+   - a list: `into-list` as above; `into-page`, from the list onto the page's edge (Midnight's channel column is a
+     step brighter than its chat), drawn by the list, which stands one step up (z-index 1) so its glow lies over the
+     page's rows and holds still with the list while a page arrives beside it; `none`, the line.
+   - a phone's bar: as the app's bar (a channel's own bar wears the page's colour only as solid as a theme's backdrop
+     says: Midnight's is the page itself, Grid's solid black). */
+.cast-down { box-shadow: 0 -16px 16px 16px var(--sunk); }
+/* A phone's top bar (decided 2026-10-13: phones too): on a phone each page draws its own, and it casts
+   the same shadow down over the page beneath it. Where the bar is a plain row of the page (a channel's, a
+   conversation's, a forum post's, a search's) it stands one step up (z-index 1) so its shadow lies over the list
+   under it; Home's and the settings pages' bars are sticky and stand up already (.cast-down). A conversation's bar
+   is its header on a computer too: there it keeps its line and casts nothing. */
+@media (max-width: 767px) { .cast-down-phone { position: relative; z-index: 1; box-shadow: 0 -16px 16px 16px var(--sunk); } }
+@media (min-width: 768px) { .seam + * { box-shadow: 16px 32px 16px 16px var(--sunk); } }
+/* The page stands one step up from the list, as a chat's frame does (it is `relative`): a list that is positioned
+   itself (a server's channels, the DM list) is otherwise drawn over a plain page, so a voice channel's, a stage's or
+   the events page's shadow showed only while the page arrived (the arrival lifts it) and went as it landed (reported
+   2026-11-05). No weight, so a page's own position wins. */
+@media (min-width: 768px) { :where(.seam + *) { position: relative; } }
+/* (important: the still keeps the look of what was under the pointer as a style of its own, the bar's when the
+   pointer was on the bar, and a bar's shadow there doubled the new bar's for the length of the fade) */
+.page-copy :is(.cast-down, .cast-down-phone, .seam, .seam + *) { box-shadow: none !important; }
+/* Home's cards stand off the page (decided 2026-10-13): the near lift, a card's (M8), in every base. Home
+   has no surface of its own, so a card lifts off the page itself, or off a theme's backdrop. The bar's shadow is
+   the level above them: they pass under it as Home scrolls. The lift is the card at rest; what glows under the
+   pointer inside one (a theme's tile) glows on top of it. A card that arrives (.home-card) moves as a picture of
+   itself, its lift with it. Forced colours: no shadow, the card's own edge stays. */
+/* The server rail (Home, on a computer) is the deepest ground: the page beside it stands over it. Its shadow is drawn
+   on the rail's own ground, a strip at its right edge that comes before its list, so every icon, the + button, the
+   unread pill, a call's ring, a mention's count and a drag's mark are drawn over it; it shows only in the gutter
+   right of the icons and the gaps between them. 12 px, not 16: the gutter is 12.5 px (48 px icons in a 72 px rail),
+   and a longer one greyed the icons' rounded corners. The strip is a layer of its own, so the rail's list scrolls
+   over it without painting it again (drawn on the rail itself, each 2 s of scrolling rastered 18 ms more). It is
+   the rail's, so it holds still with the rail while Home's page arrives beside it. Forced colours: a line (below). */
+.floor { position: relative; }
+.floor::before { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 12px; pointer-events: none; box-shadow: inset -12px 0 12px -12px var(--sunk); will-change: transform; }
+/* Where depth is a glow, which way the light goes (above, after the bar and the page; lib/appearance.ts says). The bar's
+   up is its own: inside its lower edge, mirrored from its down. The list's into-page is its own too, mirrored from the
+   page's (grown 16 px and pulled back by as much, the rest past the window at the left, where every list starts),
+   and the page casts nothing. The rail's into-page is its strip moved just past its right edge, onto Home's page:
+   16 px there, where no icon's corner is in the way. A list's none is a line where the shadow was; a bar has no none. */
+html[data-glow-bar='up'] .cast-down { box-shadow: inset 0 -16px 16px -16px var(--sunk); }
+@media (max-width: 767px) {
+  html[data-glow-phone='up'] .cast-down-phone { box-shadow: inset 0 -16px 16px -16px var(--sunk); }
+}
+@media (min-width: 768px) {
+  html:is([data-glow-list='into-page'], [data-glow-list='none']) .seam + * { box-shadow: none; }
+  html[data-glow-list='into-page'] .seam { position: relative; z-index: 1; box-shadow: -16px 32px 16px 16px var(--sunk); }
+  /* Pushed 32 px down so it starts under a bar that casts down (above); where the bar is lit from below instead there is
+     no shadow of the bar's to start under, so the glow runs the list's whole height, up to the bar (decided
+     2026-10-14: it stopped just before reaching the top). What lies past the list's top is under the bar. */
+  html[data-glow-bar='up'][data-glow-list='into-page'] .seam { box-shadow: -16px 0 16px 16px var(--sunk); }
+  html[data-glow-bar='up'][data-glow-list='into-list'] .seam + * { box-shadow: 16px 0 16px 16px var(--sunk); }
+  html[data-glow-list='none'] .seam { border-right: 1px solid rgb(var(--line)); }
+}
+html[data-glow-list='into-page'] .floor::before { right: -16px; width: 16px; box-shadow: inset 16px 0 16px -16px var(--sunk); }
+html[data-glow-list='none'] .floor::before { content: none; }
+html[data-glow-list='none'] .floor { border-right: 1px solid rgb(var(--line)); }
+/* The column at the right (a floating panel: members, a thread, pins) where depth is a glow: its edge is lit like a
+   list's, at the same strength and reach, from whichever side is brighter (data-glow-aside, lib/appearance.ts), in
+   place of the far lift's thinner glow under a black shadow (2026-10-14: it felt weaker than the
+   others), and that glow is its border, the grey line gone (the accent line on the right column acts as the
+   border). into-page: the column lights the chat's edge, out from its left (Midnight's column is a step brighter);
+   into-aside: the chat lights the column's own left edge (Grid's chat shows its grid). The border keeps its width, so
+   nothing moves; forced colours draw no shadow, so there the line stays; where the two are alike (none) the lift and
+   the line stay as they were. A docked panel (a group's people, not floating) has no lift and keeps its line. */
+@media (forced-colors: none) {
+  html:is([data-glow-aside='into-page'], [data-glow-aside='into-aside']) .side-float { border-left-color: transparent; }
+  html[data-glow-aside='into-page'] .side-float { box-shadow: 16px 0 16px 16px var(--sunk); }
+  html[data-glow-aside='into-aside'] .side-float { box-shadow: inset 16px 0 16px -16px var(--sunk); }
+}
+/* A page's own header over its chat (a channel's, a DM's, Events', a call's, a page's: .chat-head with its line) wears
+   the ground a phone's own bar does, so data-glow-phone says which way its light goes too: where the chat lights it
+   from below, its line becomes that glow, inside its lower edge as the app's bar's is (decided 2026-10-14: the grey
+   line between a chat's header and its main window is the same accent glow, cast upward). Same width, nothing
+   moves; forced colours keep the line. */
+@media (forced-colors: none) {
+  html[data-glow-phone='up'] .chat-head:is(.border-b, .md\:border-b) { border-bottom-color: transparent; box-shadow: inset 0 -16px 16px -16px var(--sunk); }
+}
+/* A step deeper where the colours worn are too alike for the shadow to be seen: lib/appearance.ts measures the list's
+   edge under the shadow against the page's colour and marks the page (data-depth). Never a theme by name. It measures
+   under --sunk-ref, the strength the 1.1 to 1 line was found with (Light 36%, Dark 90%, Midnight's glow 16%), so
+   turning a strength up or down here does not move which themes take the step. Midnight's glow is 24% and its step
+   32%: at 28% and more a full-height edge begins to read as a line of colour on black, so the step stops there plus
+   a little, where the ground (Grid's) is the same black on both sides. */
+html[data-depth='deep'] { --sunk: rgb(0 0 0 / .5); }
+html[data-depth='deep'][data-theme='dark'] { --sunk: rgb(0 0 0 / 1); }
+html[data-depth='deep'][data-theme='midnight'] { --sunk: rgb(var(--accent) / .32); }
+html[data-depth='deep'][data-theme='midnight'][data-depth-shadow] { --sunk: rgb(0 0 0 / 1); }
+.card-lift { box-shadow: var(--lift-1); }
+/* Midnight: the near lift's black with a smaller glow (16 px at 12%, "a bit" more than the 8% first built): at the
+   lift's own (24 px at 12%) a grid of six cards filled the gaps between them with the accent. A plain shadow's
+   midnight (data-depth-shadow) wears the lift as it is. */
+[data-theme='midnight'] .card-lift { box-shadow: 0 12px 32px rgb(0 0 0 / .7), 0 0 16px rgb(var(--accent) / .12); }
+html[data-theme='midnight'][data-depth-shadow] .card-lift { box-shadow: var(--lift-1); }
+/* The page beside the channel list. --panel-w is put on it by the open panel (0 when none floats); --chat-margin is the
+   room kept at the right, across from the channel list (from 1280 px), which Resizable.tsx and the way to the newest
+   message read as that. */
+.chat-frame { --chat-margin: 0px; }
+@media (min-width: 1280px) { .chat-frame { --chat-margin: var(--channels-w, 236px); } }
+/* No panel lies over the messages (0103-first-hour, option B; until then a panel covered the ends of the lines, 0.9.13).
+   The list stops at the panel's edge, so its scrollbar is never under a panel, and the messages inside are as wide as
+   the frame less the margin while the panel fits in the margin, and the list's own width once it reaches further: a
+   panel first takes the margin, and only what it needs beyond that narrows the words, which re-wrap as a panel opens,
+   changes or closes (useSidePanel's keepPlace holds the reader's place through it). The same from 768 px for a group's
+   People and from 1024 for the rest; below that a panel is a full page or a sheet. Nothing is under a panel, so the
+   rules that kept what a message carries clear of one (.chat-shows, .chat-words, the bubbles' rows, the tools, all
+   reading --panel-over) read 0: it is no longer set. The cut is .chat-measure's (`clip`: nowhere the list can be
+   scrolled to sideways), kept for what is wider than the list. */
+.chat-scroll { margin-right: calc(var(--panel-w, 0px) + var(--feed-w, 0px)); overflow-x: hidden; }
+.chat-measure { overflow-x: clip; }
+.chat-measure > * { width: calc(100% - max(0px, var(--chat-margin, 0px) - var(--panel-w, 0px))); }
+/* A page's heading takes the keyboard when the page opens (0.9.13, components/layout/Arrive.tsx), so a screen reader
+   starts at the page's name and Tab starts from there. It is not a control: it wears no ring and no bloom. */
+h1[tabindex='-1']:focus { outline: none; box-shadow: none; }
+/* The message the keyboard holds (0.9.13, lib/messageKeys.ts): its ring is drawn just inside it, where the list's
+   clipped edge cannot cut it, and it keeps the fill the pointer gives a row. */
+.chat-scroll [data-message]:focus-visible { outline-offset: -2px; }
+/* What a message carries that is pressed is never under a panel. A message's body (.chat-shows) is laid out in the
+   width that shows, so a poll, a file, a picture, a preview, the reactions and the edit box end at the panel's edge
+   and re-flow there; only its words (.chat-words: the name line and the text) are let back out to the full width, so
+   no line breaks differently whatever is open. A new kind of block needs nothing: only running text is marked.
+   A code block scrolls sideways, so it ends at the panel's edge too. */
+.chat-shows { margin-right: max(0px, var(--panel-over, 0px)); }
+.chat-words { margin-right: min(0px, calc(0px - var(--panel-over, 0px))); }
+.chat-words pre { max-width: calc(100% - max(0px, var(--panel-over, 0px))); }
+/* Code colors (0.9.15): a fenced block's runs (components/chat/CodeBlock.tsx), each in one of the six code colors and
+   the weight, italics and underline a theme gives it (--code-keyword-weight …; unset, the block's own). */
+.code-keyword { color: rgb(var(--code-keyword)); font-weight: var(--code-keyword-weight, inherit); font-style: var(--code-keyword-style, inherit); text-decoration-line: var(--code-keyword-line, none); }
+.code-string { color: rgb(var(--code-string)); font-weight: var(--code-string-weight, inherit); font-style: var(--code-string-style, inherit); text-decoration-line: var(--code-string-line, none); }
+.code-number { color: rgb(var(--code-number)); font-weight: var(--code-number-weight, inherit); font-style: var(--code-number-style, inherit); text-decoration-line: var(--code-number-line, none); }
+.code-comment { color: rgb(var(--code-comment)); font-weight: var(--code-comment-weight, inherit); font-style: var(--code-comment-style, inherit); text-decoration-line: var(--code-comment-line, none); }
+.code-function { color: rgb(var(--code-function)); font-weight: var(--code-function-weight, inherit); font-style: var(--code-function-style, inherit); text-decoration-line: var(--code-function-line, none); }
+.code-punctuation { color: rgb(var(--code-punctuation)); font-weight: var(--code-punctuation-weight, inherit); font-style: var(--code-punctuation-style, inherit); text-decoration-line: var(--code-punctuation-line, none); }
+.code-keyword, .code-string, .code-number, .code-comment, .code-function, .code-punctuation { text-underline-offset: 2px; }
+/* Bubbles (a group with People open): the row is the width that shows less the 0.75rem a server's message keeps inside
+   its own edge (the clamp is that 0.75rem once a panel reaches over, and nothing before), so your own bubbles stand
+   left of the panel. A bubble is as wide as it ever was (70% of the full row) unless that is more than what shows;
+   its words keep that width even then and run under the panel, and what else it carries does not. The 2.75rem is
+   the picture beside someone else's bubble and the gap after it. The two widths are set only while the frame
+   carries a panel's width (SidePanel.tsx puts --panel-w in its style and takes it out again): a percentage inside
+   calc() is not the plain 70% to the last sixtieth of a pixel in every browser (Firefox), and with no panel a bubble
+   has to be exactly what it was. The same change of style that moves the list brings them, so it is one layout. */
+.chat-bubbles { --row-over: calc(max(0px, var(--panel-over, 0px)) + clamp(0px, var(--panel-over, 0px) * 1000, 0.75rem)); margin-right: var(--row-over); }
+@media (min-width: 768px) {
+  .chat-frame[style*="--panel-w"] .chat-bubbles > .chat-bubble { max-width: min(calc(70% + var(--row-over) * .7), calc(100% - var(--bubble-inset, 0px))); }
+  .chat-bubble-theirs { --bubble-inset: 2.75rem; }
+  .chat-frame[style*="--panel-w"] .chat-bubble > .chat-bubble-words { width: max-content; min-width: 100%; max-width: calc(70% + (var(--row-over) + var(--bubble-inset, 0px)) * .7); }
+  /* A bubble's tools bar (.chat-bubble-tools holds it) slides over the bubble's far end where the row has no room for
+     both. With a panel a bubble can be as wide as all that shows, and the bar would lie over what the bubble carries
+     there (a GIF's star). So while a panel floats the row wraps: a bar with no room beside its bubble takes a line of
+     its own, of no height, above the bubble (the first line of your own row, whose bar comes first; the last line of
+     someone else's, turned over), and stands over the bubble's top edge as a server message's bar does. The bar's
+     holder is as tall as its line, so the bar can tell the two apart: beside a bubble (a line as tall as the bubble)
+     it is where it always was, on a line of its own (no height) it is raised by its own height and 0.25rem
+     (2.6875rem with the 7px it hangs by; 4.1875rem under a name, where it hangs by 31px). */
+  .chat-frame[style*="--panel-w"] .chat-bubbles { flex-wrap: wrap; row-gap: 0; }
+  .chat-frame[style*="--panel-w"] .chat-bubbles:has(> .chat-bubble-theirs) { flex-wrap: wrap-reverse; }
+  .chat-frame[style*="--panel-w"] .chat-bubbles:has(> .chat-bubble-theirs) > span { align-self: flex-start; }
+  .chat-frame[style*="--panel-w"] .chat-bubble-tools { align-self: stretch; height: auto; flex-shrink: 0; }
+  .chat-frame[style*="--panel-w"] .chat-bubble-tools > * { margin-bottom: -100rem; top: min(0px, calc(100% * 1000 - 2.6875rem)); }
+  .chat-frame[style*="--panel-w"] .chat-bubble-tools-named > * { top: min(0px, calc(100% * 1000 - 4.1875rem)); }
+}
+/* The message box and what sits with it: they stop at the margin, or at the panel's edge when a panel reaches further (15.19). */
+.chat-clear { margin-right: max(var(--chat-margin, 0px), var(--panel-w, 0px)); }
+/* A page that is not a chat (a forum, a pages channel) gives way to the panel, as it always did. */
+.side-clear { --chat-margin: 0px; --panel-over: 0px; margin-right: var(--panel-w, 0px); }
+.side-clear > * { --panel-w: 0px; }
+/* A page in a pages channel: 2.5rem at each side, 1.25rem where the page has less than 480px (a narrow window, or
+   its discussion open beside it), so its buttons keep one line longer. The percentage is the page's own width. */
+.page-pad { padding-inline: clamp(1.25rem, calc((100% - 479px) * 9999), 2.5rem); }
+/* A pages channel with a discussion open and no room for the list of pages, the page and the column side by side
+   (PagesView.tsx marks it data-tight; the frame carries --panel-w while the column floats): the list is kept its own
+   width (17rem) to the left of the page's place, so the page has the list's room, and the page is cut at its left
+   edge, which is the channel list's: the list goes in at the chat's edge (since the channel list lies under the chat,
+   0.9.13, it is no longer "under the channel list") and is never seen through it, whatever a theme makes of the
+   sidebar. No transform at rest. The list's place hangs on the frame's --panel-w, as the page's margin
+   does (.side-clear), so both change in the same step and the page is never laid out squeezed between them.
+   The move is the column's own: as it arrives (--side-arrive) the page and the list travel left together by the
+   list's width, and as it leaves (--side-leave) they come back; the page takes its new width at once, as it did
+   before, and only its place is animated. Calm: nothing changes place, so the list fades where it stood and the
+   page is simply at its place. Off: nothing plays (PagesView.tsx does not ask for the move either). */
+.chat-frame[style*="--panel-w"] > .pages-main[data-tight] > .pages-row { margin-left: -17rem; }
+.chat-frame[style*="--panel-w"] > .pages-main[data-tight], .pages-main[data-move] { clip-path: inset(0 -100vmax 0 0); }
+@keyframes pages-push { from { transform: translateX(17rem); } }
+@keyframes pages-back { from { transform: translateX(-17rem); } }
+@keyframes pages-list-fades { from { opacity: 1; transform: translateX(17rem); } to { opacity: 0; transform: translateX(17rem); } }
+.pages-main[data-move='out'] > .pages-row { animation: pages-push var(--side-arrive); }
+.pages-main[data-move='back'] > .pages-row { animation: pages-back var(--side-leave); }
+html[data-motion='calm'] .pages-main[data-move] > .pages-row { animation: none; }
+html[data-motion='calm'] .pages-main[data-move='out'] .pages-list { animation: pages-list-fades var(--side-arrive); }
+html[data-motion='calm'] .pages-main[data-move='back'] .pages-list { animation: fade-in var(--side-leave); }
+html[data-motion='off'] .pages-main[data-move] :is(.pages-row, .pages-list) { animation: none; }
+/* Where a panel floats: the frame from its header's top down. It clips the panel's trip and lets every click through. */
+.side-slot { display: contents; }
+@media (min-width: 768px) {
+  .side-slot { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
+  .side-slot > * { pointer-events: auto; }
+}
+/* The panel itself, floating. What is inside it has its own widths. */
+.side-float { --chat-margin: 0px; --panel-over: 0px; --panel-w: 0px; --feed-w: 0px; box-shadow: var(--lift-2); }
+@keyframes side-in { from { opacity: 0; transform: translateX(calc(100% * var(--slides))); } }
+@keyframes side-out { to { opacity: 0; transform: translateX(calc(100% * var(--slides))); } }
+.animate-side { animation: side-in var(--side-arrive); }
+.animate-side-out { animation: side-out var(--side-leave) forwards; }
+/* One panel at a time: when another arrives (or the same one again) the one leaving waits under it instead of crossing it.
+   A floating panel has NO layer of its own otherwise (no z-index): a member's card opened from it is a fixed child and has to
+   stand over the message box, and nothing of the chat can lie over the panel, because the list and the box stop at its edge. */
+.side-slot:has(> .animate-side-out) > .animate-side { z-index: 1; }
+.side-slot:has(> .animate-side) > .animate-side-out { animation: none; }
+/* The column covers the end of the page's header (decided 2026-10-12), so the header's buttons fade out
+   behind it, out of the keyboard's and the pointer's reach at once, and are in the panel's row (.side-row) instead.
+   They fade back as it goes. A panel that is there when the page opens finds them gone: nothing plays. */
+.head-tools { transition: opacity var(--quick) var(--ease-out); }
+.chat-frame[style*="--panel-w"] .head-tools { position: absolute; right: 1.5rem; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--quick) var(--ease-in), visibility 0s var(--quick); }
+/* A panel that is there when the page opens (the members, as they were left) is simply there, and the header's
+   buttons simply are not: nothing slides or fades (the page says it is arriving, SidePanel.tsx marks the panel). */
+.animate-side[data-there] { animation: none; }
+.chat-frame[data-arriving] .head-tools { transition: none; }
+/* What is left of the header ends at the column's edge, so a long name is cut there with its ellipsis and not under the column */
+.chat-frame[style*="--panel-w"] .chat-head:has(> .head-tools) { padding-right: calc(var(--panel-w) + var(--feed-w, 0px) + 1rem); }
+/* One panel taking another's place: the column is there already, so it does not slide in again. Its left edge
+   travels from where the one before it stood to where this one rests, wider or narrower, in --normal on the in-out
+   curve (found 2026-10-13: it eased only to a wider one and snapped to a narrower one): the panel moves
+   by the difference in width (--side-was is the width of the one that left, SidePanel.tsx), its title and row with
+   it, and what is under the row fades in. A narrower one starts that far to the left, so for the trip its own
+   background and its title's and row's lines reach on past its right end, where the wider one stood, to the
+   window's edge (the slot cuts them there; they are as wide as the difference while it plays, and nothing after);
+   the chat keeps the wider width until it is there (SidePanel.tsx), so nothing you press is under the column on the
+   way. The one leaving fades out under it, covered all along. The arriving panel says it is a swap itself
+   ([data-swap], SidePanel.tsx) and keeps saying so: named by the leaving copy's presence, the animation changed its
+   name when the copy went at 180 ms and began again as a slide from off the screen. Calm: nothing travels, what is
+   under the row fades in. Off: at once. */
+@keyframes side-swap { from { transform: translateX(calc((100% - var(--side-was, 100%)) * var(--slides))); } }
+.animate-side[data-swap] { animation: side-swap var(--side-swap); }
+@keyframes side-swap-reach { from, to { width: max(0px, var(--side-was, 0px) - 100%); } }
+.animate-side[data-swap]::before, .animate-side[data-swap] > :is(.side-head, .side-row)::after {
+  content: ''; position: absolute; left: 100%; width: 0; pointer-events: none; animation: side-swap-reach var(--side-swap);
+}
+.animate-side[data-swap]::before { top: 0; bottom: 0; background: inherit; }
+.animate-side[data-swap] > :is(.side-head, .side-row) { position: relative; }
+.animate-side[data-swap] > :is(.side-head, .side-row)::after { top: 0; bottom: -1px; border-bottom: inherit; }
+html:is([data-motion='off'], [data-motion='calm']) .animate-side[data-swap]::before, html:is([data-motion='off'], [data-motion='calm']) .animate-side[data-swap] > :is(.side-head, .side-row)::after { animation: none; }
+.side-slot:has(> .animate-side-out) > .animate-side > :not(.side-head, .side-row, .group\/handle) { animation: fade-in var(--quick) var(--ease-out); }
+.side-slot:has(> .animate-side) > .animate-side-out { animation: fade-in var(--quick) var(--ease-in) reverse forwards; }
+html[data-motion='off'] .animate-side { animation: none; }
+
+/* Dragging a column's edge */
+body.resizing { cursor: col-resize; user-select: none; }
+
+/* Phones: a settings section's header already names it (4.1 on phones), so
+   the page's own big title goes; its description stays. */
+@media (max-width: 767px) {
+  .settings-body > h1:first-child,
+  .settings-body > :first-child > h1:first-child,
+  .settings-body > :first-child > :first-child > h1:first-child { display: none; }
+}
+
+/* Settings pages at wide windows (0.9.16). A page's column is a container
+   (settings-col, tailwind.config.js), and these wait for one wider than any
+   column a window of 1,440 px gives (1,080 px), so a narrower window draws
+   every page as before. The selectors are :where()s: a page's own max-w-
+   classes still win. */
+@container settings (min-width: 1081px) {
+  /* Text keeps its measure: a paragraph, a section's lead, a switch's description */
+  :where(.settings-col p:not(.text-center), .settings-col .measure) { max-width: 75ch; }
+  /* A field is as wide as what it holds, not as the column */
+  :where(.settings-col input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'])) { max-width: 40rem; }
+  :where(.settings-col textarea) { max-width: 52rem; }
+}
+@container settings (min-width: 1120px) {
+  /* A page's sections in two columns, down then across: a section is never
+     split, a heading stays with what follows it, the page's header spans both. */
+  .flow-2 { columns: 2; column-gap: 4rem; }
+  .flow-2 > * { break-inside: avoid; }
+  .flow-2 > :is(h2, h3) { break-after: avoid; }
+  .flow-2 > :is(header, .flow-all) { column-span: all; }
+  /* A long list of rows of one kind (switches, permissions, sessions) in two
+     columns, down then across, each row whole, with a line under each. */
+  .list-2 { columns: 2; column-gap: 3rem; border-bottom-width: 0 !important; }
+  .list-2 > * { break-inside: avoid; border-top-width: 0 !important; border-bottom: 1px solid rgb(var(--line)) !important; }
+}
+
+/* Dense layout (0.7.4): a name too long for its column scrolls slowly to show
+   the rest, pausing at each end. Reduced motion cuts it off instead. */
+@keyframes name-scroll {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--shift)); }
+}
+.name-scroll {
+  display: inline-block;
+  animation: name-scroll var(--scroll-time, 5s) ease-in-out infinite alternate;
+}
+html[data-motion='calm'] .name-scroll, html[data-motion='off'] .name-scroll { animation: none; }
+
+/*
+ * Theme format 2 (0.9.2). A theme sets these through custom properties
+ * (lib/appearance.ts, from @slandr/interface's themeProperties); each rule
+ * is inert until its property is there.
+ */
+/* A backdrop: drawn once behind the whole window, in the page's own color. */
+html[data-backdrop] body { background-color: rgb(var(--paper)); background-image: var(--backdrop); background-attachment: fixed; }
+/*
+ * A backdrop that moves (0.9.8): each layer on a sheet of its own behind the
+ * app (lib/appearance.ts puts the stage in), larger than the window so no
+ * edge shows, and only moved, scaled or faded, which the compositor does
+ * without repainting anything. The pictures and what each motion needs come
+ * from @slandr/interface's backdropSheets; these keyframes are the app's, a
+ * theme only names one. Still unless Animated images is Always AND Motion
+ * is Full (0.9.13): under Calm and Off the sheets stand at rest, the
+ * picture a theme without motion draws.
+ */
+html[data-backdrop-moves] body { background-image: none; }
+.theme-backdrop { position: fixed; inset: 0; z-index: -3; overflow: hidden; pointer-events: none; container-type: size; }
+.theme-backdrop > i { position: absolute; display: block; }
+.theme-backdrop > i:nth-child(1) { z-index: 3; inset: var(--backdrop-1-inset, 0); background-image: var(--backdrop-1, none); transform-origin: var(--backdrop-1-origin, center); --move-x: var(--backdrop-1-x, 0px); --move-y: var(--backdrop-1-y, 0px); --move-low: var(--backdrop-1-low, 1); }
+.theme-backdrop > i:nth-child(2) { z-index: 2; inset: var(--backdrop-2-inset, 0); background-image: var(--backdrop-2, none); transform-origin: var(--backdrop-2-origin, center); --move-x: var(--backdrop-2-x, 0px); --move-y: var(--backdrop-2-y, 0px); --move-low: var(--backdrop-2-low, 1); }
+.theme-backdrop > i:nth-child(3) { z-index: 1; inset: var(--backdrop-3-inset, 0); background-image: var(--backdrop-3, none); transform-origin: var(--backdrop-3-origin, center); --move-x: var(--backdrop-3-x, 0px); --move-y: var(--backdrop-3-y, 0px); --move-low: var(--backdrop-3-low, 1); }
+html[data-animated='always']:not([data-motion='calm'], [data-motion='off']) .theme-backdrop > i:nth-child(1) { animation: var(--backdrop-1-move, none); }
+html[data-animated='always']:not([data-motion='calm'], [data-motion='off']) .theme-backdrop > i:nth-child(2) { animation: var(--backdrop-2-move, none); }
+html[data-animated='always']:not([data-motion='calm'], [data-motion='off']) .theme-backdrop > i:nth-child(3) { animation: var(--backdrop-3-move, none); }
+@keyframes theme-drift { to { transform: translate(var(--move-x), var(--move-y)); } }
+@keyframes theme-sway { from { transform: translateX(calc(var(--move-x) * -1)); } to { transform: translateX(var(--move-x)); } }
+@keyframes theme-breathe { to { transform: scale(var(--move-low)); opacity: 0.65; } }
+/* The bar at the top of a channel or conversation: the backdrop shows behind it as it does in the chat, unless a theme covers it. */
+html[data-backdrop] .chat-head { background-color: rgb(var(--paper) / var(--header-solid, 0)); }
+/*
+ * Theme format 5 (0.9.15). Layers for the chat window only: where a chat window is open (a channel, a conversation,
+ * a forum or pages: [data-ground='chat']) the page wears every layer, in the file's order; anywhere else only those
+ * for the whole window. Under a backdrop that moves the rest are on the sheets, and the chat's own still ones here.
+ * A lines layer's margin is the chat window's own: one line down it, at the message gutter or a set distance from its left.
+ */
+html[data-backdrop] body:has([data-ground='chat']) { background-image: var(--backdrop-chat, var(--backdrop)); }
+html[data-backdrop-moves] body:has([data-ground='chat']) { background-image: var(--backdrop-chat, none); }
+/* It is a sheet under the chat window's own content, at the time's text size (text-xs) so the Compact gutter's 5ch is
+   the time column's own width (a face's digits at 12 px aren't three quarters of its digits at 16). */
+html:is([data-margin], [data-margin-gutter]) [data-ground='chat']::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; font-size: 0.75rem; background-image: var(--backdrop-margin, none); }
+html[data-margin-gutter] [data-ground='chat']::before {
+  --from: calc(var(--message-gutter) - var(--margin-gutter-weight) / 2);
+  --to: calc(var(--message-gutter) + var(--margin-gutter-weight) / 2);
+  background-image: linear-gradient(90deg, transparent 0 var(--from), var(--margin-gutter-color) var(--from) var(--to), transparent var(--to)), var(--backdrop-margin, linear-gradient(transparent, transparent));
+}
+/* The message gutter: where a ruled page's margin runs at "gutter", the avatars on its left and the names and words on its
+   right, in the chat window's own terms, from the list's layout (components/chat/MessageList.tsx, pages/DirectMessage.tsx):
+   the list's side padding (.chat-measure, px-4 and md:px-9), then on a row its padding, its avatar's column and half the
+   gap after it (px-3, w-10, gap-4); in Compact the time's column (5ch at text-xs, measured on the sheet above, which wears
+   that size) and half its gap (px-2 md:px-3, gap-x-2 md:gap-x-2.5); among a conversation's bubbles the 32 px avatar and
+   half its gap-3. Change these with those classes. */
+[data-ground='chat'] { --list-pad: 1rem; --message-gutter: calc(var(--list-pad) + 0.75rem + 2.5rem + 0.5rem); }
+html[data-density='compact'] [data-ground='chat'] { --message-gutter: calc(var(--list-pad) + 0.5rem + 5ch + 0.25rem); }
+html [data-ground='chat'][data-bubbles] { --message-gutter: calc(var(--list-pad) + 2rem + 0.375rem); }
+@media (min-width: 768px) {
+  [data-ground='chat'] { --list-pad: 2.25rem; }
+  html[data-density='compact'] [data-ground='chat'] { --message-gutter: calc(var(--list-pad) + 0.75rem + 5ch + 0.3125rem); }
+  html [data-ground='chat'][data-bubbles] { --message-gutter: calc(var(--list-pad) + 2rem + 0.375rem); }
+}
+/*
+ * Feed holes (format 5, a lines layer's `feed`): a strip down each side of the chat window, a round hole every so
+ * often in the theme's `selected` with a faint ring of its `edge`, and a perforation along each strip's inner edge,
+ * as tractor-feed paper has. A sheet like the margin's, under the chat window's own content and over the texture,
+ * that holds still with the backdrop as the messages scroll; its right edge is the open panel's (--panel-w), so the
+ * right strip runs down what shows of the chat. The left strip lies in the room the list leaves before the avatars
+ * (36 px, 16 on a phone), so nothing there moves; the messages give up the right one's width (--feed-w, .chat-scroll
+ * above), as do a message box with its tight sides and a phone's header (the mark and the account's picture sit
+ * 5 and 6 px inside their buttons, so it takes the strip less 6 px: they then end where the strip begins). A floating panel (.side-float) has none;
+ * a thread or a page's discussion where it is the whole page (ThreadPanel.tsx, data-feed-page) has its own. A phone
+ * draws them smaller (themeProperties gives both sizes). Forced colours: none, and nothing gives up room.
+ */
+@media (forced-colors: none) {
+  html[data-feed] :is([data-ground='chat'], [data-feed-page]) { --feed-w: var(--feed-width); --feed-r: var(--feed-hole); --feed-step: var(--feed-spacing); }
+  @media (max-width: 767px) {
+    html[data-feed] :is([data-ground='chat'], [data-feed-page]) { --feed-w: var(--feed-width-phone); --feed-r: var(--feed-hole-phone); --feed-step: var(--feed-spacing-phone); }
+    html[data-feed] [data-ground='chat'] .chat-head { padding-inline: max(0.25rem, calc(var(--feed-w) - 0.375rem)); }
+  }
+  html[data-feed] :is([data-ground='chat'], [data-feed-page])::after {
+    --hole: radial-gradient(circle at calc(var(--feed-w) / 2) calc(var(--feed-step) / 2), rgb(var(--selected)) 0 var(--feed-r), rgb(var(--edge) / .7) var(--feed-r) calc(var(--feed-r) + 1px), transparent calc(var(--feed-r) + 1.6px));
+    --line: linear-gradient(rgb(var(--edge) / .8) 0 var(--feed-dash), transparent var(--feed-dash));
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; right: var(--panel-w, 0px); z-index: -1; pointer-events: none;
+    background-image: var(--hole), var(--hole), var(--line), var(--line);
+    background-size: var(--feed-w) var(--feed-step), var(--feed-w) var(--feed-step), 1px var(--feed-period), 1px var(--feed-period);
+    background-position: left top, right top, calc(var(--feed-w) - 1px) top, right calc(var(--feed-w) - 1px) top;
+    background-repeat: repeat-y;
+  }
+  /* A message box's tight sides (px-2.5, Composer.tsx) clear the strips; its roomy ones (roomy:px-12) already do */
+  html[data-feed] .composer-pad { padding-inline: max(0.625rem, calc(var(--feed-w, 0px) + 0.375rem)); }
+  @container composer (min-width: 36rem) { html[data-feed] .composer-pad { padding-inline: 3rem; } }
+}
+/*
+ * Texture: grey tiles the app ships (public/textures, named by a theme, never brought by one), blended into the
+ * ground under them. On the open grounds, the chat window and Home and calls, an area's two tiles are two sheets
+ * fixed over the page and under everything on it (body's ::after the first, ::before the second, both over the
+ * backdrop's own sheets at -3 and under what else is drawn behind the page at -1: the still of the page you leave,
+ * which so keeps its ground textured as it was, and the chat window's margin, which so lies over the texture whether
+ * or not the window is sliding in), so a tile blends with the page's colour and its backdrop, moving layers too, and
+ * holds still whatever moves, Calm and Off changing nothing. Which ground's tiles show is the page's: a chat window's, or
+ * Home's and a call's ([data-ground='home']; a call has no chat window in it). The columns carry theirs in their own background, from tiles
+ * lib/appearance.ts bakes at their strength (a background has no opacity of its own). Forced colours draw none.
+ */
+@media (forced-colors: none) {
+  html[data-texture] body::before, html[data-texture] body::after { content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none; display: none; background-repeat: repeat; }
+  html[data-texture-chat] body:has([data-ground='chat'])::after { display: block; background-image: var(--texture-chat-a, none); background-size: var(--texture-chat-a-size, auto); mix-blend-mode: var(--texture-chat-a-blend, normal); opacity: var(--texture-chat-a-strength, 0); }
+  html[data-texture-chat] body:has([data-ground='chat'])::before { display: block; background-image: var(--texture-chat-b, none); background-size: var(--texture-chat-b-size, auto); mix-blend-mode: var(--texture-chat-b-blend, normal); opacity: var(--texture-chat-b-strength, 0); }
+  html[data-texture-home] body:has([data-ground='home'])::after { display: block; background-image: var(--texture-home-a, none); background-size: var(--texture-home-a-size, auto); mix-blend-mode: var(--texture-home-a-blend, normal); opacity: var(--texture-home-a-strength, 0); }
+  html[data-texture-home] body:has([data-ground='home'])::before { display: block; background-image: var(--texture-home-b, none); background-size: var(--texture-home-b-size, auto); mix-blend-mode: var(--texture-home-b-blend, normal); opacity: var(--texture-home-b-strength, 0); }
+  html[data-texture-columns] .texture-column { background-image: var(--texture-columns); background-size: var(--texture-columns-size); background-blend-mode: var(--texture-columns-blend); }
+}
+/* A glow: main buttons and unread badges. Never text: a blur fights a crisp face (a pixel face, a script). Beside a
+   ring the element has (a mention count's 2 px edge on the rail), not in place of it (0.9.18, 5d) */
+html[data-glow] :is(button, a).bg-accent,
+html[data-glow] .theme-glow { --tw-shadow: var(--theme-glow); box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--theme-glow); }
+/* Display type: its weight, case and spacing, and its size as a zoom of what each heading already is. */
+html[data-display] .font-display {
+  font-weight: var(--display-weight, inherit);
+  text-transform: var(--display-case, none);
+  letter-spacing: var(--display-tracking, inherit);
+  zoom: var(--display-size, 1);
+}
+/* A display face's ink can reach past its line, a script's above all: its swashes over the line and its descenders
+   under it (Pacifico's "g" lost its tail in a channel's title, 2026-10-14), and its last letter past its own width
+   (Pacifico's "F" by 0.23 em, a serif's "f" by 0.13). Where a title in that face is cut, to one line (truncate) or to
+   two (a headline's line-clamp), the cut gets room above, below and at the end of the line, and the same is taken
+   back outside, so nothing moves and the ellipsis stays where it was. Logical sides, so right-to-left text gets its
+   room at its own end. Any display face, never one by name. */
+.truncate:is(.font-display, :has(> .font-display)), .font-display :is(.truncate, [class*='line-clamp-']) {
+  padding-block: 0.3em;
+  margin-block: -0.3em;
+  padding-inline-end: 0.25em;
+  margin-inline-end: -0.25em;
+}
+
+/*
+ * Forced colours (0.9.13, the accessibility audit's D01): Windows High
+ * Contrast and any mode that replaces the page's colours with the system's.
+ * Everything drawn with a background colour alone goes flat there, so what
+ * is on, chosen or current gets an edge or the system's Highlight. Only what
+ * is a colour itself keeps its own: a role's dot, a colour to pick, an
+ * accent, a theme's drawing (forced-color-adjust: none, there and nowhere else).
+ */
+@media (forced-colors: active) {
+  /* Tailwind's `outline-none` is a 2 px outline in a clear colour, kept for this mode, and this mode draws it in ink:
+     on everything that wears the class, with the keyboard or without. It was a second line 3 px above the rule under a
+     channel's header and round the message list (the list's), and two lines 14 px apart where the channel list ends
+     (its drag handle's). Without the keyboard it is no outline here; with it, it is the ring it was kept to be. Fields
+     are left as they were: for some (a page's title as it is edited) that outline is the only edge they have.
+     (:where: no weight of its own, so every rule below that gives an outline wins over it) */
+  .outline-none:where(:not(input, textarea, select, :focus-visible)) { outline-style: none; }
+  /* A list at the left of a page ends in one line, and the bar across the top in another: elsewhere a shadow marks
+     each of those edges (Depth below), which this mode does not draw, and here every tone is the page's */
+  .seam, .floor { border-right: 1px solid CanvasText; }
+  .cast-down, .cast-down-phone { border-bottom: 1px solid CanvasText; }
+  /* A dialog, a sheet (one that is a menu too) and the drawer have an edge: only a shadow and a tone told them from the page behind them */
+  :is([role='dialog'], [role='alertdialog'], [data-sheet] > [role='menu']) { outline: 1px solid CanvasText; outline-offset: -1px; }
+  /* A switch: an edge on its track and on its knob; on, the track is the highlight and the knob stands on it */
+  /* A column's resize handle: its line (shown on hover, while held and with the keyboard) is the highlight here, where
+     its accent background was drawn as nothing at all (0.9.18, 5d) */
+  .resize-line { forced-color-adjust: none; background: Highlight; }
+  [role='switch'] { border: 1px solid ButtonText; }
+  [role='switch'] > span { border: 1px solid ButtonText; background: ButtonText; }
+  [role='switch'][aria-checked='true'] { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  [role='switch'][aria-checked='true'] > span { background: HighlightText; border-color: HighlightText; }
+  /* What is chosen (a segment, a chip, a tab, a pressed button, a ticked row of a menu) wears the highlight */
+  :is([role='radio'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'])[aria-checked='true'], :is([role='tab'], [role='option'])[aria-selected='true'], [aria-pressed='true'] { forced-color-adjust: none; background-color: Highlight; color: HighlightText; border-color: Highlight; }
+  /* ...and so does what is written in it (a muted second line would be lost on the highlight); a swatch inside keeps its own */
+  :is(:is([role='radio'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'])[aria-checked='true'], :is([role='tab'], [role='option'])[aria-selected='true'], [aria-pressed='true']) :not(.swatch, .swatch *) { color: inherit; }
+  /* A radio the app draws itself (ui/Choice.tsx: its dot is a fill, which this mode does not draw): chosen, its ring and its dot are the highlight */
+  input[type='radio'].appearance-none:checked { forced-color-adjust: none; border-color: Highlight; }
+  input[type='radio'].appearance-none:checked::before { background-color: Highlight; }
+  /* What is current (the section in a settings list, the open channel or conversation, a pressed tool) gets a line round it.
+     With the keyboard on it the line is the text's colour and a pixel thicker: a browser draws its own focus ring in the
+     highlight here, and the two could not be told apart. (:where: the rule keeps the weight it had, so the line of a
+     segmented switch's box, above, still wins on a box that is .bg-selected) */
+  [aria-current]:not([aria-current='false']):where(:not(:focus-visible)), .bg-selected:where(:not(:focus-visible)) { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is([aria-current]:not([aria-current='false']), .bg-selected):focus-visible { outline: 3px solid CanvasText; outline-offset: -3px; }
+  /* A colour swatch is a colour: it keeps it. A role's dot and a colour to pick are found by their shape; the rest are marked. */
+  .swatch, :is(span.rounded-full, button.rounded-pill, button[role='radio'])[style*='background:'] { forced-color-adjust: none; }
+  /* ...and the chosen one is told by a line round it (its ring is a shadow, which this mode does not draw everywhere) */
+  :is(.swatch, button[style*='background:'])[aria-pressed='true'], :is(.swatch, button[style*='background:'])[aria-checked='true'] { outline: 3px solid Highlight; outline-offset: 2px; }
+}
+
+/* A banner made in the app (0.9.21, components/ui/MadeBanner.tsx): drawn as its background, its line of text real text
+   over it, centred, in the theme's display face, shrinking with the banner's width and left out where it's drawn too
+   small to read (a card's mini band, a tile). The banner is the container its line measures. */
+.made-banner { container-type: size; position: relative; }
+.made-banner > .banner-line { display: none; }
+@container (min-width: 150px) and (min-height: 40px) {
+  .made-banner > .banner-line { display: flex; }
+}
+.banner-band { padding: 0.12em 0.5em; border-radius: 0.3em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.banner-line {
+  position: absolute; inset: 0; align-items: center; justify-content: center; padding: 0 8%; text-align: center;
+  font-family: var(--font-display); font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden;
+  font-size: min(calc(84cqw / (var(--banner-chars, 12) * 0.52)), 24cqh, 28px);
+}

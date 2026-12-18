@@ -1,0 +1,26 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2020",
+    // ES2020 and the DOM as before, Intl.ListFormat (ES2021's Intl: lib/clock's lists, 0.9.20), and an Error's cause
+    // (ES2022's: a rethrown error keeps what it rethrows, 0.9.21)
+    "lib": ["ES2020", "ES2021.Intl", "ES2022.Error", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    // Better Auth 1.7's client type can't be named or serialized as a declaration.
+    "declaration": false,
+    "declarationMap": false,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@slandr/shared": ["../../packages/shared/src/index.ts"],
+      // As Vite resolves it (vite.config.ts): the MIT package's source, for the client test plugin (0.9.21)
+      "@slandr/interface": ["../../packages/interface/src/index.ts"]
+    }
+  },
+  // The client test plugin (0.9.21) is typechecked with the app it's built into, against @slandr/plugin/client's own
+  // types (the MIT package's, not Slandr's implementation); the fixture that reaches in isn't (CI's build refuses it)
+  "include": ["src", "test/plugin"],
+  "exclude": ["node_modules", "dist"]
+}

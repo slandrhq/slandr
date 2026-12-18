@@ -1,0 +1,6 @@
+@cand[r][a-z0-9-]*/
+(^|[/\\'"`])cand[r][/\\]
+[/\\]cand[r]['"`]
+(resolve|join)\(.*['"`]cand[r]['"`]
+(from|import|require)[[:space:]]*\(?[[:space:]]*['"`]cand[r]-
+"cand[r]-[^"]*"[[:space:]]*:[[:space:]]*"(workspace:|file:|link:|npm:|[~^<>=]*[0-9]|\*|latest)

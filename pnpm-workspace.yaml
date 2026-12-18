@@ -1,0 +1,42 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  # docs.slandr.dev, built with VitePress from docs/ (0.10.2). A package of its own rather than a root devDependency:
+  # the Dockerfile copies only the images' package.json files, so the images never install VitePress (as with
+  # apps/desktop), where a root devDependency would be installed in every image build.
+  - 'docs'
+
+# Dependencies whose install scripts may run (pnpm 10 reads this here, not package.json):
+# Electron downloads its binary, uiohook-napi picks its prebuilt hook.
+onlyBuiltDependencies:
+  - electron
+  - uiohook-napi
+
+# dbus-next (the desktop app's Linux shortcuts portal) names usocket as optional. Its native part is never built
+# (above), so dbus-next falls back to Node's own sockets either way; leaving it out drops its node-gyp 7 chain
+# (tar 6, request, uuid 3 and the rest) from the lockfile. apps/desktop/scripts/package.mjs leaves it out of the
+# packaged app too.
+ignoredOptionalDependencies:
+  - usocket
+
+# pnpm audit --prod in CI (0.10.0 K6) fails on a moderate or worse advisory in a production dependency unless it is
+# named here. Each is also in osv-scanner.toml with its reason and the date it is read again, and
+# scripts/check-advisories.mjs fails when one here is missing there or past its date.
+auditConfig:
+  ignoreGhsas:
+    # The desktop app: dbus-next's xml2js 0.4.23: until 2027-02-05 (osv-scanner.toml)
+    - GHSA-776f-qx25-q3cc
+    # The server: minio 8.0.7's stream-json and query-string: until 2027-02-05 (osv-scanner.toml)
+    - GHSA-528h-pc64-c93x
+    - GHSA-hqr4-qq8f-hg3x
+    - GHSA-mjw6-4jj6-33hc
+    - GHSA-qr28-fpjm-wq7f
+    - GHSA-vcc3-ghjq-m6fr
+    # Zod 3.25.76 (the server, shared and the client), which has no fix on its line: until 2027-02-05 (osv-scanner.toml)
+    - GHSA-mrhx-c7xc-m3w5
+    # Development, build and test only: until 2026-12-31 (osv-scanner.toml)
+    - GHSA-67mh-4wv8-2f99
+
+# Better Auth declares every database adapter's driver as an optional peer; installing them put prisma, mysql2,
+# mongodb and their chains in the server image (0.10.0 K6 N1). Peers are named directly where Slandr needs them.
+autoInstallPeers: false

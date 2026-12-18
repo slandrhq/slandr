@@ -1,0 +1,22 @@
+{
+  "about": "TEST KEYS ONLY. Made for the desktop tests and test builds (package.mjs --variant test); never trusted by a real build, which package.mjs refuses while src/updateKeys.js holds one of these. The private halves are in TEST-ONLY-slandr-update-current.key and TEST-ONLY-slandr-update-next.key, under the passphrase below, which is public on purpose.",
+  "passphrase": "test key only, never a real one",
+  "keys": [
+    {
+      "role": "current",
+      "id": "b58bf37a43582787",
+      "x": "gw4AOYW55hoN6z1tRf3SKwEIltQn0PBbr7LXVpieP94"
+    },
+    {
+      "role": "next",
+      "id": "89258f5a49cc9e70",
+      "x": "2R5Pt4Eo98KPK2_pN_D1nuwg4g6ef5djJvOaLCsz9-Y"
+    }
+  ],
+  "vector": {
+    "file": "latest.yml",
+    "signedAt": "2026-11-06T17:30:00.000Z",
+    "yml": "version: 0.9.81\nfiles:\n  - url: slandr-test-0.9.81-setup.exe\n    sha512: 3PmRrJ5uqNnNUFl9Gx6MdUyKyx3pfRe3G1q2W4Nxt6pjvY2Hg1ZQqk4+3yVyBbC3HcOjbU9/IoZn+HYh3hkQ4A==\n    size: 1048576\npath: slandr-test-0.9.81-setup.exe\nsha512: 3PmRrJ5uqNnNUFl9Gx6MdUyKyx3pfRe3G1q2W4Nxt6pjvY2Hg1ZQqk4+3yVyBbC3HcOjbU9/IoZn+HYh3hkQ4A==\nreleaseDate: '2026-11-06T17:00:00.000Z'\n",
+    "sig": "{\"format\":\"slandr-update-signature/1\",\"file\":\"latest.yml\",\"signedAt\":\"2026-11-06T17:30:00.000Z\",\"key\":\"b58bf37a43582787\",\"signature\":\"lkQTGwyvp/JPrMS7CXE/M6UVol2ZorA6s9V52ALXV0dSTmUZCqcbh5YWBCpU43WNx7wwy/yks59AZNdEqF+cAQ==\"}\n"
+  }
+}

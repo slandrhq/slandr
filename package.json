@@ -1,0 +1,72 @@
+{
+  "name": "slandr",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "dev:client": "pnpm --filter client dev",
+    "dev:server": "pnpm --filter server dev",
+    "build": "pnpm --filter shared build && pnpm --filter client build && pnpm --filter server build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
+    "db:migrate": "pnpm --filter server db:migrate",
+    "db:generate": "pnpm --filter server db:generate",
+    "db:seed": "pnpm --filter server db:seed",
+    "db:studio": "pnpm --filter server db:studio",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "check:bits": "node scripts/check-bit-coverage.mjs",
+    "check:advisories": "node scripts/check-advisories.mjs",
+    "check:pins": "node scripts/check-pins.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "i18n": "node scripts/i18n/extract.mjs",
+    "i18n:check": "node scripts/i18n/check.mjs",
+    "i18n:translate": "node scripts/i18n/translate.mjs",
+    "i18n:test": "node --test scripts/i18n/translate.test.mjs",
+    "dev:desktop": "pnpm --filter desktop dev",
+    "docs:dev": "pnpm --filter @slandr/docs dev",
+    "docs:build": "pnpm --filter @slandr/docs build",
+    "docs:preview": "pnpm --filter @slandr/docs preview"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^0.131.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.13.0",
+    "i18next-cli": "1.75.3",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "vitepress>vite": "6.4.6",
+      "socket.io>engine.io": "6.6.13",
+      "engine.io-client>ws": "^8.23.1",
+      "app-builder-lib>minimatch": "^11.0.10",
+      "@electron/universal>minimatch": "^11.0.10",
+      "i18next-cli>glob": "^14.0.6",
+      "i18next-cli>minimatch": "^11.0.10",
+      "app-builder-lib>tar": "^8.0.4",
+      "@electron/rebuild>node-gyp": "-",
+      "semver@5": "5.7.3",
+      "semver@6": "6.3.2",
+      "semver@7": "^7.8.6"
+    },
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "zod": "^3.25.1"
+      },
+      "ignoreMissing": [
+        "search-insights"
+      ]
+    }
+  },
+  "type": "module"
+}

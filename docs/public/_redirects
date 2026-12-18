@@ -1,0 +1,3 @@
+# /releases has no page of its own: the list of releases is the home page's "What changed".
+/releases   /#what-changed   302
+/releases/  /#what-changed   302

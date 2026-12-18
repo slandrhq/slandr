@@ -1,0 +1,20 @@
+// docs.slandr.dev (1.0.0): a Worker serving the built site (docs/.vitepress/dist) as static assets, no script of its
+// own. Deployed by .github/workflows/release.yml's sites job from Slandr's own repository's newest release tag
+// (sites/README.md). The account comes from CLOUDFLARE_ACCOUNT_ID in the job's environment, so none is written here.
+{
+  "name": "slandr-docs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // _headers (the CSP and how long hashed files are kept) and _redirects are read from here too
+    "directory": "../../docs/.vitepress/dist",
+    // VitePress's 404.html, with a 404, for an address no page has
+    "not_found_handling": "404-page",
+    // admins/storage.html at /admins/storage, as docs/README.md's "The site" says
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [{ "pattern": "docs.slandr.dev", "custom_domain": true }],
+  // Only at docs.slandr.dev, which Access closes until launch: a workers.dev address or a preview address would be
+  // open to anyone
+  "workers_dev": false,
+  "preview_urls": false
+}

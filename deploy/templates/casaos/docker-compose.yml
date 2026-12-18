@@ -1,0 +1,494 @@
+# Slandr on CasaOS (0.9.18): deploy/templates/compose.yml, the images-only base, as a CasaOS app: data in
+# /DATA/AppData/slandr, the website on port 8780. Built, not yet listed in CasaOS's app store:
+# README.md beside this says how calls reach a home machine, and how to try it. deploy/test/templates.test.sh keeps it
+# in step with deploy/compose.yml.
+#  - HTTPS comes from in front: the Cloudflared app from CasaOS's store (a tunnel's public hostname pointed at
+#    http://localhost:8780), or a proxy you run. Browsers allow calls (the microphone and camera) only over HTTPS, and
+#    Slandr's sign-in wants it: set PUBLIC_URL to that https address.
+#  - Calls: LiveKit here, on the host network, needs UDP 7882 and TCP 7881 forwarded from the router to this machine;
+#    a tunnel carries only the website. Without forwarding, use a LiveKit elsewhere (README.md).
+#  - The secrets are made on this machine, at the first start, by the secrets service (README.md): POSTGRES_PASSWORD,
+#    BETTER_AUTH_SECRET and LIVEKIT_API_SECRET, kept in /DATA/AppData/slandr/secrets (mode 600) and read from there by
+#    the services that need them, never made again once they exist. A value given in the app's settings before the first
+#    start is used instead of a new one.
+#  - Every setting is written out as a plain value, never ${VAR:-default}: CasaOS fills in a Compose file's variables
+#    twice (as it stores the app, and as it starts it), which empties a default and anything that looks like one. The
+#    images name Slandr's registry for the same reason.
+#  - Updating and restarting are CasaOS's: no host helper.
+name: slandr
+
+services:
+  # The first-start helper: makes each secret that doesn't exist yet, once, into /DATA/AppData/slandr/secrets, which
+  # Postgres, Redis, the server, the backup service and LiveKit read (mounted read-only). It never makes one again that
+  # exists (a new Postgres password would lock the database out), and for a database that already exists refuses to make
+  # Postgres's password or BETTER_AUTH_SECRET at all (a new one signs everyone out and leaves saved credentials
+  # unreadable); only LiveKit's, Redis's and the video meter's (0.10.0) are made again if they're gone. A value typed in the settings is
+  # checked before it's saved.
+  # The backup image, with nothing of its own running: no network, no capabilities but giving the files to the server's
+  # user (uid 1000) and reading Postgres's 0700 folder, a read-only filesystem.
+  secrets:
+    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    restart: 'no'
+    network_mode: none
+    entrypoint: ['/bin/sh', '-euc']
+    # Written with no $name or ${name} anywhere: CasaOS fills in a Compose file's variables twice (once as it stores the
+    # app, again as it starts it), so only $1, $? and $( ) come through as the shell's own
+    command:
+      - |
+        umask 077
+        cd /secrets
+        # A secret as Postgres's password and LiveKit's key file can take it: 16 to 256 letters, digits and - _ . ~
+        usable() { printf %s "$1" | grep -Eq '^[A-Za-z0-9._~-]{16,}$' && [ "$(printf %s "$1" | wc -c)" -le 256 ]; }
+        # What a new secret would break, for the ones that can't be made again
+        loses() {
+          case $1 in
+            postgres_password) echo "a new one would lock the database out" ;;
+            better_auth_secret) echo "a new one would sign everyone out, lock out everyone with two-step sign-in, and leave the saved mail, sign-in provider and backup credentials unreadable" ;;
+          esac
+        }
+        keep() { # 1: the secret's file, 2: the value given in the app's settings, or nothing
+          if [ -n "$2" ] && ! usable "$2"; then
+            echo "The app's setting for $1 must be 16 to 256 letters, digits and - _ . ~ (no spaces or other signs). Nothing was saved."; exit 1
+          fi
+          if [ -e "$1" ]; then
+            if [ ! -s "$1" ]; then
+              if [ "$1" = livekit_api_secret ]; then
+                echo "$1 is empty in /DATA/AppData/slandr/secrets. Remove the file and a new one is made at the next start: harmless, LiveKit and the server both read the new one (calls going on then are cut off)."
+              elif [ "$1" = redis_password ] || [ "$1" = video_meter_secret ]; then
+                echo "$1 is empty in /DATA/AppData/slandr/secrets. Remove the file and a new one is made at the next start: harmless, Redis and the server both read the new one (Redis keeps nothing that needs the old one)."
+              else
+                echo "$1 is empty in /DATA/AppData/slandr/secrets: put it back from a backup of that folder ($(loses "$1"))."
+              fi
+              exit 1
+            fi
+            if [ -n "$2" ] && [ "$2" != "$(cat "$1")" ]; then echo "$1: the app's setting differs from the one kept here, which stays (the data needs it)"; fi
+            echo "$1: kept"
+          else
+            if [ "$1" != livekit_api_secret ] && [ "$1" != redis_password ] && [ "$1" != video_meter_secret ] && [ -z "$2" ] && [ -e /pgdata/PG_VERSION ]; then
+              echo "The database exists but $1 isn't in /DATA/AppData/slandr/secrets: $(loses "$1"). Put it back from a backup of that folder, or give it in the app's settings."; exit 1
+            fi
+            if [ -n "$2" ]; then printf %s "$2" > "$1.new"; echo "$1: from the app's setting"
+            else od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$1.new"; echo "$1: made"; fi
+            mv "$1.new" "$1"
+          fi
+          usable "$(cat "$1")" || { echo "$1 in /DATA/AppData/slandr/secrets must be 16 to 256 letters, digits and - _ . ~ (no spaces or other signs)."; exit 1; }
+        }
+        keep postgres_password "$(printenv POSTGRES_PASSWORD)"
+        keep better_auth_secret "$(printenv BETTER_AUTH_SECRET)"
+        keep livekit_api_secret "$(printenv LIVEKIT_API_SECRET)"
+        keep redis_password ''
+        keep video_meter_secret ''
+        printf 'slandr: %s\n' "$(cat livekit_api_secret)" > livekit-keys.yaml.new && mv livekit-keys.yaml.new livekit-keys.yaml
+        chown 1000:1000 postgres_password better_auth_secret livekit_api_secret redis_password video_meter_secret livekit-keys.yaml
+        chmod 600 postgres_password better_auth_secret livekit_api_secret redis_password video_meter_secret livekit-keys.yaml
+        # The uploads folder, which CasaOS makes as root, given to the server's user (uid 1000), who writes into it; and
+        # Redis's (0.10.0), whose files Redis (as uid 1000 too) writes
+        chown 1000:1000 /uploads
+        chown -R 1000:1000 /redis
+    environment:
+      POSTGRES_PASSWORD: ''
+      BETTER_AUTH_SECRET: ''
+      LIVEKIT_API_SECRET: ''
+    volumes:
+      - /DATA/AppData/$AppID/secrets:/secrets
+      - /DATA/AppData/$AppID/postgres:/pgdata:ro
+      - /DATA/AppData/$AppID/uploads:/uploads
+      - /DATA/AppData/$AppID/redis:/redis
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    pids_limit: 64
+
+  postgres:
+    image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    environment:
+      POSTGRES_USER: slandr
+      # Read by the image's entrypoint (as root) from the secrets folder
+      POSTGRES_PASSWORD_FILE: /run/slandr/postgres_password
+      POSTGRES_DB: slandr
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - /DATA/AppData/$AppID/postgres:/var/lib/postgresql/data
+      - /DATA/AppData/$AppID/secrets:/run/slandr:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U slandr -d slandr']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Started as the image starts it (root, then Postgres's own user), since the platform makes its data folder as
+    # another user: with only what that start needs (giving the folder to Postgres, reading it and the password file, switching
+    # user), and nothing once it runs (0.10.0)
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETUID, SETGID]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/var/run/postgresql:uid=70,gid=70', /tmp]
+    # On the stores' network only, which has no way out (0.10.0)
+    networks: [data]
+    pids_limit: 200
+    mem_limit: 1g
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    restart: unless-stopped
+    logging: *logging
+    # Its password from the secrets folder (0.10.0), on standard input, never on the command line; as uid 1000, who owns
+    # the secrets' files and (the helper sees to it) Redis's folder
+    user: '1000:1000'
+    command:
+      - sh
+      - -c
+      - |
+        exec redis-server - --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction <<EOF
+        requirepass $(cat /run/slandr/redis_password)
+        EOF
+    volumes:
+      - /DATA/AppData/$AppID/redis:/data
+      - /DATA/AppData/$AppID/secrets:/run/slandr:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$(cat /run/slandr/redis_password)" redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [data]
+    pids_limit: 64
+    mem_limit: 256m
+
+  server:
+    image: ghcr.io/slandrhq/slandr-server:1.0.0
+    restart: unless-stopped
+    logging: *logging
+    # The secrets from the secrets folder (Redis's in REDIS_URL, 0.10.0) and CLIENT_URL from BETTER_AUTH_URL, then the image's own command (migrations,
+    # then the server)
+    command:
+      - sh
+      - -c
+      - >-
+        export CLIENT_URL="$(printenv BETTER_AUTH_URL)" BETTER_AUTH_SECRET="$(cat /run/slandr/better_auth_secret)" LIVEKIT_API_SECRET="$(cat /run/slandr/livekit_api_secret)" VIDEO_METER_SECRET="$(cat /run/slandr/video_meter_secret)"
+        DATABASE_URL="postgresql://slandr:$(cat /run/slandr/postgres_password)@postgres:5432/slandr" REDIS_URL="redis://:$(cat /run/slandr/redis_password)@redis:6379"
+        && node dist/db/migrate.js && exec node dist/app.js
+    environment:
+      NODE_ENV: production
+      # The video meter: off unless on (0.10.0; on takes down video sent past the call's limits, at a cost in CPU)
+      VIDEO_METER: 'off'
+      VIDEO_METER_SHARES: ''
+      # How Slandr was installed, for a support report (0.10.0, K9-D4): this template's name, never asked of anyone
+      SLANDR_INSTALL: casaos
+      # The https address people open, which your tunnel or proxy serves: the one setting to change (the command above
+      # gives it to CLIENT_URL too). Until then, the LAN address (calls, encrypted conversations and the installable app
+      # need https).
+      BETTER_AUTH_URL: http://casaos.local:8780
+      LIVEKIT_API_KEY: slandr
+      BACKUP_NIGHTLY: 'on'
+      BACKUP_TIME_UTC: '03:15'
+      COMPOSE_PROFILES: voice
+      STORAGE_DRIVER: disk
+      UPLOADS_DIR: /data/uploads
+      LOG_MAX_SIZE: 10m
+      LOG_MAX_FILE: '3'
+      # Whom the client's address is believed from (0.10.0, S123): Slandr's web container alone, by its name
+      TRUST_PROXY: web
+      RATE_LIMITS: 'on'
+      API_REQUESTS_PER_ADDRESS: '600'
+      # The sign-up check's outside provider (k4d): hcaptcha, or empty for none; not offered in 0.10.0 (accepted and ignored); the web
+      # container below takes the same value
+      SIGN_UP_CHECK_PROVIDER: ''
+      # New live connections a minute from one address (0.10.0): the web container below takes this same value (0.10.2,
+      # its nginx refuses handshakes past twice it); once installed, CasaOS keeps each service's settings apart, so a
+      # change goes in both
+      SOCKET_CONNECTS_PER_MINUTE: &socket_connects '120'
+      # OpenID Connect issuers on a private network a sign-in provider may use (0.10.0): host names, comma-separated
+      OIDC_PRIVATE_ISSUERS: ''
+      # Earlier values of BETTER_AUTH_SECRET while a rotation is under way (0.10.0): none here
+      BETTER_AUTH_PREVIOUS_SECRETS: ''
+      BETTER_AUTH_ROTATED_AT: ''
+      LIVEKIT_HOST: http://172.17.0.1:7880
+      LIVEKIT_URL: ''
+      LIVEKIT_UDP_PORT: '7882'
+      LIVEKIT_PORT_RANGE_START: '40000'
+      LIVEKIT_PORT_RANGE_END: '49999'
+      TURN: 'false'
+      TURN_DOMAIN: ''
+      CALL_PEOPLE_PER_SERVER: ''
+      CALL_CAMERAS_PER_SERVER: ''
+      CALL_SCREENS_PER_SERVER: ''
+      CALL_PEOPLE: ''
+      CALL_CAMERAS: ''
+      CALL_SCREENS: ''
+      CALL_TALKING: ''
+      CALL_CHANNEL_PEOPLE: ''
+      CALL_SIZED_CORES: ''
+      CAMERA_QUALITY: ''
+      SCREEN_QUALITY: ''
+      VOICE_QUALITY: ''
+    volumes:
+      - /DATA/AppData/$AppID/uploads:/data/uploads
+      - /DATA/AppData/$AppID/secrets:/run/slandr:ro
+      - server_tmp:/tmp
+      # The work volume it shares with the video service (0.10.0)
+      - video_work:/video
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      video: { condition: service_started }
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    networks: [default, data]
+    pids_limit: 512
+    # The most memory it may use, written in: CasaOS doesn't fill in ${SERVER_MEMORY:-768m}, the other templates'
+    # setting (0.10.2)
+    mem_limit: 768m
+    x-casaos:
+      envs:
+        - container: BETTER_AUTH_URL
+          description:
+            en_US: The https address people open (your tunnel's or proxy's); the only setting to change
+
+  # The video service (0.10.0): ffmpeg and ffprobe for the server's videos, as a user of their own, with no network, no
+  # secrets and only the work volume it shares with the server (deploy/compose.yml says more)
+  video:
+    image: ghcr.io/slandrhq/slandr-video:1.0.0
+    restart: unless-stopped
+    logging: *logging
+    network_mode: none
+    environment:
+      VIDEO_MEMORY_MB: ${VIDEO_MEMORY_MB:-1536}
+    volumes:
+      - video_work:/video
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    pids_limit: 256
+    mem_limit: 768m
+
+  backup:
+    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    restart: unless-stopped
+    logging: *logging
+    # No deploy/.env on CasaOS: the server's secret (which it checks the server's jobs with) and the database's password
+    # from the secrets folder, then the image's own command
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        export BETTER_AUTH_SECRET="$(cat /run/slandr/better_auth_secret)"
+        DATABASE_URL="postgresql://slandr:$(cat /run/slandr/postgres_password)@postgres:5432/slandr"
+        && exec slandr-backup run
+    environment:
+      STORAGE_DRIVER: disk
+      BETTER_AUTH_PREVIOUS_SECRETS: ''
+      BETTER_AUTH_ROTATED_AT: ''
+      SLANDR_TAG: 1.0.0
+      TZ: UTC
+    volumes:
+      - /DATA/AppData/$AppID/uploads:/uploads:ro
+      - /DATA/AppData/$AppID/backups:/backups
+      - /DATA/AppData/$AppID/backup-state:/state
+      - /DATA/AppData/$AppID/secrets:/run/slandr:ro
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    networks: [default, data]
+    pids_limit: 128
+    mem_limit: 256m
+
+  web:
+    image: ghcr.io/slandrhq/slandr-web:1.0.0
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      LIVEKIT_CSP: ''
+      LIVEKIT_UPSTREAM: 172.17.0.1:7880
+      DESKTOP_DOWNLOADS: signed-in
+      SOCKETS_PER_ADDRESS: '1000'
+      # The server's own value, above (0.10.2): change both together
+      SOCKET_CONNECTS_PER_MINUTE: *socket_connects
+      # hcaptcha: not offered in 0.10.0, accepted and ignored (k4d's frame page for its widget, k4e); empty, none
+      SIGN_UP_CHECK_PROVIDER: ''
+      REAL_IP_FROM: ''
+    # The website on this machine's port 8780, for the tunnel or proxy that gives it HTTPS (and to look from the LAN)
+    ports:
+      - target: 80
+        published: '8780'
+        protocol: tcp
+    depends_on:
+      server: { condition: service_started }
+    volumes:
+      - web_cache:/var/cache/nginx
+      - web_logs:/var/log/nginx/slandr
+    # As nginx's own user, allowed port 80 without a capability (0.10.0)
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+      # Its connections to the server may reuse a local port still in TIME_WAIT (0.10.2): nginx opens one for each request
+      # it passes on, so one address's 1,447 requests a second used up its 28,232 ports in about 20 s, and every request
+      # then failed, everyone's (502)
+      net.ipv4.tcp_tw_reuse: 1
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/etc/nginx/generated:uid=101,gid=101', /tmp]
+    pids_limit: 64
+    mem_limit: 256m
+    x-casaos:
+      ports:
+        - container: '80'
+          description:
+            en_US: The website; a tunnel or proxy in front gives it HTTPS at PUBLIC_URL
+
+  # On the host network, as deploy/compose.yml runs it, reached by the server and nginx at the host's address on Docker's
+  # bridge, 172.17.0.1 unless Docker is set up otherwise (`ip -4 addr show docker0`; then change it here, in LIVEKIT_HOST
+  # and in LIVEKIT_UPSTREAM)
+  livekit:
+    image: ghcr.io/slandrhq/slandr-livekit:1.13.11-slandr.2
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: ['127.0.0.1', '172.17.0.1']
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          port_range_start: 40000
+          port_range_end: 49999
+          use_external_ip: true
+          congestion_control:
+            enabled: true
+            use_send_side_bwe: true
+        turn:
+          # On UDP, as the browsers' STUN server: this machine's own, not Google's or Twilio's (0.9.19). Its port is the
+          # LIVEKIT_TURN_UDP_PORT setting below (LiveKit reads it over this line): another program on UDP 3478 (coturn,
+          # Nextcloud Talk, a UniFi controller) means setting it to a free port, such as 3479
+          enabled: true
+          udp_port: 3478
+          # Its relay goes to nobody (0.10.0): anyone in a call gets its credentials, and TURN on 443, the one use for a
+          # relay here, needs Caddy, which this file leaves out
+          deny_peer_cidrs: [0.0.0.0/0, '::/0']
+        # The codecs calls carry (0.10.0, K7): Opus (with RED), VP8 and H.264, what the app sends. The server checks each
+        # video's size and layers against the call's step, and VP9 and AV1 carry their layers inside one stream, where
+        # that check can't read them (a LiveKit elsewhere should carry the same list: docs/self-hosting/voice.md)
+        room:
+          enabled_codecs: [{ mime: audio/opus }, { mime: audio/red }, { mime: video/vp8 }, { mime: video/h264 }]
+        # Its warnings and errors only (0.9.19): at info it logs each connection's addresses, which Docker keeps by size
+        # alone; the request logs are kept 30 days at most
+        logging:
+          level: warn
+          pion_level: error
+        key_file: /run/slandr/livekit-keys.yaml
+        webhook:
+          api_key: slandr
+          urls: ['http://127.0.0.1:8780/api/voice/webhook']
+      GOMEMLIMIT: 870MiB
+      # TURN's UDP port (its STUN server), read by LiveKit over its config's: a plain value, as CasaOS keeps settings
+      LIVEKIT_TURN_UDP_PORT: '3478'
+    volumes:
+      - /DATA/AppData/$AppID/secrets:/run/slandr:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    # As the secrets' owner, to read its key file (0.10.0; nobody's uid elsewhere), with no capability
+    user: '1000:1000'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    pids_limit: 512
+    mem_limit: 1g
+    x-casaos:
+      envs:
+        - container: LIVEKIT_TURN_UDP_PORT
+          description:
+            en_US: The UDP port for calls' STUN server (3478); set a free one, such as 3479, if another program (a UniFi controller, Nextcloud Talk, coturn) holds 3478
+
+  # The video meter (0.10.0, K11; deploy/compose.yml says what it does): beside LiveKit, on Slandr's network next to the
+  # server it tells, LiveKit's signalling on the host's address on Docker's bridge, as LIVEKIT_HOST is. Off unless
+  # VIDEO_METER=on in the server's settings (0.10.0): until then it joins no call and asks the server once a minute
+  # whether it's on. On, it takes down video sent past the call's limits within seconds and costs CPU in every call
+  # (docs/admins/call-limits.md).
+  meter:
+    restart: unless-stopped
+    logging: *logging
+    image: ghcr.io/slandrhq/slandr-meter:1.0.0
+    user: '1000:1000'
+    environment:
+      METER_API: http://server:3000
+      METER_LIVEKIT_URL: ws://172.17.0.1:7880
+      # Its secret from the secrets folder, as uid 1000 who owns it (mode 600), as LiveKit reads its key file
+      VIDEO_METER_SECRET_FILE: /run/slandr/video_meter_secret
+      METER_LOG: warn
+      GOMEMLIMIT: 200MiB
+    networks: [default]
+    depends_on:
+      server: { condition: service_healthy }
+      secrets: { condition: service_completed_successfully }
+    volumes:
+      - /DATA/AppData/$AppID/secrets:/run/slandr:ro
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    pids_limit: 128
+    mem_limit: 256m
+
+networks:
+  # Postgres and Redis (0.10.0): a network of their own with no way out, reached by the server and the backup service
+  data:
+    internal: true
+
+# Temporary files, nginx's cache and its logs (0.10.0): Docker's volumes, which start out owned by the images' users
+volumes:
+  server_tmp:
+  video_work:
+  web_cache:
+  web_logs:
+
+x-casaos:
+  id: dev.slandr.slandr
+  architectures: [amd64, arm64]
+  main: web
+  author: Candr Software LLC
+  developer: Candr Software LLC
+  category: Social
+  version: '1.0.0'
+  icon: https://slandr.dev/favicon.svg
+  tagline:
+    en_US: A community chat you run yourself
+  description:
+    en_US: >-
+      Servers, channels, voice and video calls and direct messages for your community, on your own machine. HTTPS
+      comes from a tunnel or proxy in front (the Cloudflared app works), and calls need UDP 7882 and TCP 7881
+      forwarded to this machine, or a LiveKit elsewhere. Set PUBLIC_URL; the secrets are made on the first start.
+  title:
+    en_US: Slandr
+  index: /
+  port_map: '8780'
+  scheme: http
+  website: https://slandr.dev
+  tips:
+    before_install:
+      en_US: >-
+        Set PUBLIC_URL to the https address your tunnel or proxy serves. The secrets are made on this machine at the
+        first start and kept in /DATA/AppData/slandr/secrets: back that folder up with the data. Then open the
+        address and finish first-run setup with the code from the server's log.

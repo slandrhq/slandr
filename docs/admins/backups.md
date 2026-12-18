@@ -1,0 +1,97 @@
+# Backups
+
+A backup holds everything needed to bring the instance back: the database (every message, account and setting), every upload, and `deploy/.env`, whose secrets unlock the rest. Since 0.9.18 a small service beside the server makes them, the **backup service**, and **Control panel → Backups** shows whether the instance can be recovered.
+
+**Who:** the Creator alone. A backup is the instance's every secret in one folder, so no other role opens this page, whatever it holds. Admins with **Manage storage** see how much room the backups take, on [Storage](storage.md), and nothing else of them.
+
+Open it from **Control panel → Backups** (on a phone, under **The instance**).
+
+## What the page shows
+
+- **The last backup**: when, how big and how long it took (and, when there was no `deploy/.env` for the service to put in it, that it's without your settings). Or, when the last one didn't happen, **The last backup failed** with why in plain words, and **Details** for its log. When it was room (a backup won't start unless twice the size of the last one is free, so it can't fill the disk halfway through), **Keep fewer on this machine** takes you to the number kept, and **Storage** to what else fills the disk. A new instance that has never been backed up says so.
+- **Back up now** makes one at once, with its steps as it goes (the database, then the uploads, then the settings, then the copy off the machine when one is set up) and how long the uploads have left. One backup runs at a time; the nightly one waits for it.
+- **Where they're kept:** in `deploy/backups` on the machine, how many and how big, and the room left there. **Keep** sets how many the machine keeps (14 at first, 1 to 90): after each new backup the oldest beyond that number are removed. Lowering it removes the oldest at once: the save bar says how many first, saving asks for your password again (or your 2FA code), and every Creator is emailed when email is on. The server signs what this page saves (0.10.0): when the schedule is changed some other way (written straight to the database), the backup service keeps at least 3 until it's saved here again, and every Creator is emailed ([Changed outside the Control panel](../self-hosting/backups.md#changed-outside-the-control-panel)). **Off the machine** says where copies go, how long they're kept and the last copy (when, and how much was sent), or that they aren't set up: see [Copies off the machine](#copies-off-the-machine).
+- **The nightly backup:** on or off, and its time, shown in your own time zone with the time on the machine (UTC) beside it. A new instance has it on from setup. Turning it off asks for your password again (or your 2FA code), and every Creator is emailed when email is on: a stolen session shouldn't quietly stop the instance being recoverable. If the backup service was down at the time (an update, a reboot), the backup runs when it's back within the hour, or the next night.
+- **Backups:** each one with when it was made and its size, and, once copies are set up, whether it was **Copied off**, the **Copy failed**, or it's **Only here** (made before copies were set up). **Restore…** gives the commands for the machine (see [Restoring](#restoring)).
+
+On the dashboard, the **Instance health** card tells the Creator **The last backup failed** (when, and "not enough room" when that was why), **The backup service stopped** (quiet for 10 minutes), **No backup in 3 days**, or **The last copy off the machine failed** (and "the server's key changed" when that was why), each opening this page; and, beside them, **Backups never leave this machine** while no copy off it is set up. The Control panel's menu marks **Backups** with a red dot for a failure, a stopped service or a failed copy, and an amber one for the three days.
+
+## The backup service
+
+It's one more container in `deploy/compose.yml`, `backup`, made from the Postgres image so its `pg_dump` always matches the database. It has no Docker socket and no way into the machine: the database over Compose's network, the uploads read-only, `deploy/backups` to write into, and `deploy/` read-only for `deploy/.env`. It runs with every Linux capability dropped but the three it needs to read your settings and the uploads and to give each backup to you, gains no more, and its own filesystem is read-only. It takes its work from the database (the page's **Back up now**, its own schedule), never from Redis, and tells the database every half minute that it's running.
+
+If it isn't running, the page says so: nothing can be backed up from the page, and the nightly backup doesn't run. On the machine, `deploy/slandr status` shows it, and `deploy/slandr update` (or `deploy/update.sh --no-pull`) starts it. A backup asked for while it's down fails after five minutes, saying the service isn't running.
+
+`deploy/backup.sh` (and `deploy/slandr backup`) hands the work to the service while it runs and prints its log as it goes (a backup already running, the nightly one say, is waited for, half an hour at most), so a backup from the command line, the one `deploy/update.sh` makes before an update, the nightly one and the page's all land in the same place, the same way, and the page lists them all. `KEEP=30 deploy/backup.sh` keeps 30 that time only; the page's number is the service's own. `deploy/backup.sh --schedule` and `--unschedule` turn the service's nightly backup on (at 3:15, the machine's time) and off. A backup into another folder (`deploy/backup.sh /mnt/usb`) is still made by the script itself, and its nightly one still uses cron.
+
+Each backup is a folder in `deploy/backups` named by when it was made, in UTC (`2026-10-17T031500Z`), holding `database.dump`, `uploads.tar.gz` (when the uploads are on the disk; with an S3 bucket, back that up with your provider's tools), `env` and `VERSION`. It's written into `<name>.partial`, given to the user who owns `deploy/backups` (readable by nobody else), and renamed when whole. Twice the last backup's size must be free before one starts (for the first, the database's and the uploads' size), and one that fills the disk anyway keeps nothing and says so. A `deploy/.env` the service can't read fails the backup; with none there at all, the backup is made without it and the page says so. The database leaves out two lists that are the machine's running state rather than the community's: the instance's jobs, and the list of backups (listed again from the folder).
+
+## Restoring
+
+Restoring puts everything back as it was when the backup was made: whatever was written since is lost. Slandr stops while it runs, so it's done on the machine, never from the page. **Restore…** on a backup gives its commands:
+
+```bash
+cd ~/slandr
+deploy/slandr restore deploy/backups/2026-10-17T031500Z
+```
+
+It asks you to type `restore`, stops the server, the website and the backup service, replaces the database and the uploads, and starts everything again. [Restoring](../self-hosting/backups.md#restoring) on the machine says what happens when `deploy/.env`'s secret differs from the backup's. The instance keeps its id, so its storage is still its own; a copy restored to try something on another machine takes an id of its own first ([Whose storage it is](storage.md#whose-storage-it-is)).
+
+**If the machine itself is gone**, only a copy kept somewhere else can help: on a new machine, install Slandr ([Requirements and sizing](../self-hosting/requirements.md#preparing-it) and [Get Slandr](../self-hosting/setup.md#get-slandr)), put the backup's folder in `deploy/backups` and its `env` file at `deploy/.env`, then run the command above. With a copy off the machine set up, see [Restoring from the copy off the machine](#restoring-from-the-copy-off-the-machine). [Moving to another machine](../self-hosting/moving.md) is the same steps.
+
+## Copies off the machine
+
+A backup on the same disk is lost with the disk. Set up a copy off the machine and, after each backup, the backup service sends one with [restic](https://restic.net): to an S3-compatible bucket (Backblaze B2, Cloudflare R2, Wasabi, Amazon S3, a MinIO of your own…) or to another server over SSH (a NAS at home, a second VPS). Each copy is encrypted before it leaves, with a key only you are shown, and only what changed since the last copy is sent: the database each time, but of the uploads only the files that are new. The backup on the machine is whole whatever happens to the copy.
+
+**Setting it up.** Under **Where they're kept**, **Off the machine** → **Set up** (or **Change**):
+
+- **A bucket (S3):** the bucket's address as your provider gives it for the bucket's own region (`https://s3.us-west-004.backblazeb2.com`, `https://s3.eu-central-1.amazonaws.com`; it must be https, and a copy goes to that host and nothing else), the bucket, a folder in it (`slandr`), and a key's ID and secret. Make the bucket and a key that can use it at your provider first. On a change, leave the secret empty to keep the one already saved (for the same address and key ID).
+- **A server over SSH:** the server, the user Slandr signs in as and the port, and the folder copies go into (from the server's root, `/volume1/slandr-backups`, or from the user's home, `slandr-backups`; make it first). The page shows **Slandr's key for that server**: the backup service made it, and its private half never leaves the service. Add it to `~/.ssh/authorized_keys` for that user on the server. Then **Check the server's key**: the page shows the key the server says it has (`ED25519 SHA256:…`). On the server itself, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints its real one; when they match, **It matches: keep it** pins it. Copies then go only to a server with that key: if its key ever changes, copies stop, the dashboard says so and every Creator is emailed. If the server was reinstalled, set the copy up again and check its new key; if it wasn't, someone may be between your machine and it, so don't keep the new key until you know why.
+- **Keep copies for:** how many days copies are kept there (30 at first, 1 to 3,650). Once a day, after a copy, restic checks that what's there reads back, then removes the copies older than that (`restic forget --keep-within <days>d --prune`). The newest copy is never removed, however old.
+- **This address is on my own network:** off, a copy goes only to an address on the public internet. Turn it on for a NAS at home, a machine on your Tailscale or anything else at a private address (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, fc00::/7, and names like `nas`, `nas.local` or `nas.home.arpa`). Some addresses are never allowed, whatever the switch says: this machine itself (127.x, `localhost`, and from 0.10.0 its own addresses on your network and the internet, which the machine's scripts write down: [The machine's own addresses](../self-hosting/backups.md#the-machines-own-addresses)), link-local addresses where clouds keep their metadata service (169.254.169.254), the backup service's own network on the machine and Slandr's own services on it (`postgres`, `redis`, `server`…), multicast and reserved ranges. The page judges the address you type, and the backup service judges it again every time it connects, with the address the name resolves to then: a name that pointed at a public address when it was saved and at 127.0.0.1 later is refused later.
+
+**Save and test** asks for your password again (or your 2FA code), then the backup service tests before anything is kept: it makes the restic repository there if there's none yet, writes a small file, reads it back and removes it. If anything fails (the address refused, the bucket refusing the key, the server refusing Slandr's key, a host key that isn't the one you checked), the page says why in plain words, nothing is saved, what was set up before stays set up, and what you typed is still in the form. When it passes, every Creator is emailed where copies now go. A server over SSH that closes the connection before Slandr can sign in is usually holding this address off for a while after failed tries (OpenSSH's `MaxStartups` and `PerSourcePenalties`, fail2ban): the page says so, and waiting a minute before trying again is the answer, not a new address.
+
+**The key, shown once.** A copy to a new place gets a new key (`slandr-` and six groups of four letters and digits). The page shows it once, in a dialog that closes only when you've ticked that you kept it (and leaving the page while it's showing asks first: closing the tab, and in the desktop app **Quit** and an update's **Restart now**). Every copy there is encrypted with it: without it nobody can read them, not you, not your provider, not Slandr. Keep it off the machine, in a password manager or on paper with the instance's other papers. If the machine is lost, the key and your bucket's (or server's) credentials are what bring the copies back. A change to the same place (how long copies are kept, a new secret for the same key ID) keeps the same key and shows nothing; so does going back to a place this instance copied to before (after **Stop copying**, or after copying somewhere else for a while), whose copies open with the key they had. The audit log records each step (from 0.10.0 also **Check the server's key**, with the server and each key's fingerprint, and ticking that you kept the key, with where copies go): never a key itself.
+
+If the page never heard that you kept the key (the answer was lost, or the tab closed before **Done**), **Off the machine** says so and offers **Make a new key**, which is also under **Change** for a key you've lost since: the copies get a new key, shown once, and the old one stops opening them. It asks for your password again and emails every Creator.
+
+**On a new machine, copying where the old one did** (after restoring it, say), tick **I already have this repository's key** and give the key you kept: the copies already there are opened with it, and nothing new is made.
+
+**Where each secret lives.** The bucket's secret key is sealed to the backup service before the server stores anything (X25519, then HKDF and AES-GCM, bound to that one job: only the service's own key, in its `backup_state` volume, opens it), and the service keeps it, the repository's key (every place's it has had) and its SSH key in that volume, readable by nobody else. The server and the service both read `BETTER_AUTH_SECRET` from `deploy/.env` and derive a key for the link between them: the server signs each job it gives the service, and the service signs the key it publishes. So someone who can write to the database, but hasn't `deploy/.env`, can't send the copies somewhere of their own, nor swap in a key of their own for the Creator's secret to be sealed to: an unsigned job is refused and logged, and an unsigned key isn't sealed to (the page says the service's key can't be checked). Someone who has `deploy/.env` too has the database's password and every other secret anyway. The service must see the same `deploy/.env` as the server (`deploy/compose.yml` mounts it); without it, backups still run, but copies off the machine can't be set up. Postgres holds none of them, sealed or not, once a setup is saved: a database dump, or a backup of it, can't be used to reach your copies. The page never shows a secret again; the bucket's key ID (which names the key, as a user name does) is shown on **Change**. The service's volume isn't in the backups; that's why the key is shown to you instead.
+
+**When a copy fails,** the backup itself is still made and kept. The job's log says why (under Details), the backup's row says **Copy failed**, **Off the machine** shows the reason with a **Test** button, and the dashboard says **The last copy off the machine failed**. The next backup tries again; nothing else is needed once the cause is fixed.
+
+**Turning it off:** **Change** → **Stop copying**. It asks for your password again and emails every Creator; the copies already there are left as they are.
+
+### Keys that can't delete
+
+A key that can write but not delete is safer: someone who steals it can't remove your copies. Copies work with one (tried against a bucket that refuses every delete): restic says it couldn't remove its own small lock file after each run and goes on. But removing copies older than the days kept (`forget --prune`) deletes, and the lock files left behind would keep restic's check and prune from running anyway, so with such a key old copies stay until you remove them yourself, and the page says so after the test ("this key can't delete") and once a day in the backup's log. Two ways to have both, where your provider offers them:
+
+- **Object lock** (versioning with a retention period: Backblaze B2's Object Lock, Amazon S3's Object Lock, Wasabi's compliance mode, Cloudflare R2's bucket locks): Slandr's key keeps delete rights, but a deleted file is only hidden until its retention ends, so nothing a stolen key does can't be undone within that time. Set the retention longer than **Keep copies for**.
+- **A separate key for removing old copies:** give Slandr a key without delete rights, and now and then, from another machine, run `restic -r s3:<address>/<bucket>/<folder> unlock` (the lock files Slandr's key couldn't remove) and then `restic -r s3:<address>/<bucket>/<folder> forget --keep-within 30d --prune --group-by host` with a key that can delete.
+
+## Restoring from the copy off the machine
+
+When the machine itself is gone, the copy is a plain restic repository: anyone with the key and the bucket's (or server's) access can restore it with restic alone, without Slandr. On a new machine, install Slandr ([Requirements and sizing](../self-hosting/requirements.md#preparing-it) and [Get Slandr](../self-hosting/setup.md#get-slandr)), then, from the Slandr folder, bring back the newest copy with restic's own image (any machine with Docker will do):
+
+```bash
+mkdir -p ~/restored
+docker run --rm -v ~/restored:/restored \
+  -e AWS_ACCESS_KEY_ID='<key ID>' -e AWS_SECRET_ACCESS_KEY='<secret>' -e RESTIC_PASSWORD='<the key you kept>' \
+  restic/restic:0.18.1 -r s3:https://s3.us-west-004.backblazeb2.com/kestrel-backups/slandr \
+  restore latest --tag slandr --target /restored
+```
+
+(`restic snapshots --tag slandr` in place of `restore …` lists the copies; restore an older one by its ID in place of `latest`.) For a server over SSH, run restic where the copies are, on that server, with `-v /volume1/slandr-backups:/repo:ro` and `-r /repo --no-lock` in place of the bucket's address and keys (`--no-lock`: restic can't write its lock file into a folder mounted read-only, and would keep trying), then move `~/restored` to the new machine.
+
+`~/restored` then holds `backups/<time>/` (with `database.dump`, `env` and `VERSION`) and `uploads/`, every upload as a file rather than packed. restic ran as root and kept the files' original owners, so make them yours first, then put the uploads beside the database and restore as usual:
+
+```bash
+sudo chown -R "$(id -u):$(id -g)" ~/restored
+mv ~/restored/uploads ~/restored/backups/2026-10-17T031500Z/uploads
+cp ~/restored/backups/2026-10-17T031500Z/env deploy/.env && chmod 600 deploy/.env
+deploy/slandr restore ~/restored/backups/2026-10-17T031500Z
+```
+
+`deploy/restore.sh` takes an `uploads/` folder where a backup on the machine has `uploads.tar.gz`. Backups hold password hashes, messages and the instance's secrets, so delete `~/restored` once Slandr is running again.

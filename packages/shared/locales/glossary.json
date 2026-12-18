@@ -1,0 +1,3771 @@
+{
+  "about": "Slandr’s own terms and their one fixed word in each language (GLOSSARY.md is made from this file). pnpm i18n:translate --glossary <lang> proposes a language’s words; the user reads review/<lang>-glossary.md, changes any word here, and approves them with --approve-glossary <lang> before the rest is translated. scripts/i18n/check.mjs rule 6 reads it: a name kept as it is (kind keep or name) must stay in a translation, and once a language is approved, a term in the English needs one of its forms in the translation (check false: the translator is told the word, check.mjs doesn’t look for it). sameAsEnglish lists, for each language, the short phrases that read the same as the English there on purpose.",
+  "languages": {
+    "es": {
+      "status": "proposed",
+      "proposedAt": "2026-11-18",
+      "model": "claude-sonnet-5-5"
+    },
+    "pt-BR": {
+      "status": "empty"
+    },
+    "fr": {
+      "status": "empty"
+    },
+    "ja": {
+      "status": "empty"
+    }
+  },
+  "terms": [
+    {
+      "term": "Slandr",
+      "en": [
+        "Slandr"
+      ],
+      "meaning": "The product. Never translated, never lower-cased in a sentence.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "Candr",
+      "en": [
+        "Candr"
+      ],
+      "meaning": "The company’s edition of Slandr for organizations. Never translated.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "Candr Pay",
+      "en": [
+        "Candr Pay"
+      ],
+      "meaning": "Candr’s payments. Never translated.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "Discord",
+      "en": [
+        "Discord"
+      ],
+      "meaning": "Another company’s app. Its name stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "Google",
+      "en": [
+        "Google"
+      ],
+      "meaning": "Another company’s name. It stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "GitHub",
+      "en": [
+        "GitHub"
+      ],
+      "meaning": "Another company’s name. It stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "Klipy",
+      "en": [
+        "Klipy"
+      ],
+      "meaning": "The GIF search service. Its name stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "LiveKit",
+      "en": [
+        "LiveKit"
+      ],
+      "meaning": "The voice and video server. Its name stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "Stripe",
+      "en": [
+        "Stripe"
+      ],
+      "meaning": "The payments company. Its name stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "OpenID Connect",
+      "en": [
+        "OpenID Connect"
+      ],
+      "meaning": "A sign-in standard. Its name stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "WebRTC",
+      "en": [
+        "WebRTC"
+      ],
+      "meaning": "A protocol’s name. It stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "SMTP",
+      "en": [
+        "SMTP"
+      ],
+      "meaning": "A protocol’s name (email). It stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "DNS",
+      "en": [
+        "DNS"
+      ],
+      "meaning": "A protocol’s name (addresses). It stays.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "@everyone",
+      "en": [
+        "@everyone"
+      ],
+      "meaning": "What people type to mention a whole server. It stays exactly as typed.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "@here",
+      "en": [
+        "@here"
+      ],
+      "meaning": "What people type to mention who is online. It stays exactly as typed.",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "GIF",
+      "en": [
+        "GIF",
+        "GIFs"
+      ],
+      "meaning": "An animated picture. \"GIF\" stays GIF (a plural may follow the language’s way).",
+      "kind": "keep",
+      "case": true
+    },
+    {
+      "term": "from:, in:, has:",
+      "en": [
+        "from:",
+        "in:",
+        "has:"
+      ],
+      "meaning": "Search words people type in the search box. They stay as typed.",
+      "kind": "keep",
+      "case": true,
+      "check": false
+    },
+    {
+      "term": "Midnight",
+      "en": [
+        "Midnight"
+      ],
+      "meaning": "A built-in theme’s name (beside Light and Dark, which are words and are translated). It stays a name.",
+      "kind": "name",
+      "case": true
+    },
+    {
+      "term": "Daybreak",
+      "en": [
+        "Daybreak"
+      ],
+      "meaning": "A theme’s name in a theme pack. It stays a name.",
+      "kind": "name",
+      "case": true
+    },
+    {
+      "term": "Vice",
+      "en": [
+        "Vice"
+      ],
+      "meaning": "A theme’s name in a theme pack. It stays a name.",
+      "kind": "name",
+      "case": true
+    },
+    {
+      "term": "Paper Set",
+      "en": [
+        "Paper Set"
+      ],
+      "meaning": "A theme pack’s name. It stays a name.",
+      "kind": "name",
+      "case": true
+    },
+    {
+      "term": "Developer Set",
+      "en": [
+        "Developer Set"
+      ],
+      "meaning": "A theme pack’s name. It stays a name.",
+      "kind": "name",
+      "case": true
+    },
+    {
+      "term": "instance",
+      "en": [
+        "instance",
+        "instances"
+      ],
+      "meaning": "One installation of Slandr at one address, with its own accounts (Mastodon’s sense; not a cloud computing “instance”).",
+      "kind": "translate",
+      "es": {
+        "word": "instancia",
+        "forms": [
+          "instancia",
+          "instancias"
+        ],
+        "reason": "Mastodon's Spanish word for the same idea; servidor would clash with server."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "server",
+      "en": [
+        "server",
+        "servers"
+      ],
+      "meaning": "A community inside an instance, with channels and roles (Discord’s sense; not the computer).",
+      "kind": "translate",
+      "es": {
+        "word": "servidor",
+        "forms": [
+          "servidor",
+          "servidores"
+        ],
+        "reason": "Discord's word for a community; machine gets a different word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "machine",
+      "en": [
+        "machine",
+        "machines",
+        "host machine"
+      ],
+      "meaning": "The computer the instance runs on, where “server” would be ambiguous.",
+      "kind": "translate",
+      "es": {
+        "word": "máquina",
+        "forms": [
+          "máquina",
+          "máquinas"
+        ],
+        "reason": "Clearly the computer, so it can't be mixed up with servidor; passed over equipo as too vague."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "channel",
+      "en": [
+        "channel",
+        "channels"
+      ],
+      "meaning": "A place in a server where people talk.",
+      "kind": "translate",
+      "es": {
+        "word": "canal",
+        "forms": [
+          "canal",
+          "canales"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "text channel",
+      "en": [
+        "text channel",
+        "text channels"
+      ],
+      "meaning": "A channel of messages.",
+      "kind": "translate",
+      "es": {
+        "word": "canal de texto",
+        "forms": [
+          "canal de texto",
+          "canales de texto"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "voice channel",
+      "en": [
+        "voice channel",
+        "voice channels"
+      ],
+      "meaning": "A channel people join for a call.",
+      "kind": "translate",
+      "es": {
+        "word": "canal de voz",
+        "forms": [
+          "canal de voz",
+          "canales de voz"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "forum",
+      "en": [
+        "forum",
+        "forums"
+      ],
+      "meaning": "A channel of posts, each with a title, tags and replies.",
+      "kind": "translate",
+      "es": {
+        "word": "foro",
+        "forms": [
+          "foro",
+          "foros"
+        ],
+        "reason": "Plain Spanish word, same as Discord."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "forum post",
+      "en": [
+        "forum post",
+        "forum posts"
+      ],
+      "meaning": "One topic in a forum, with its title and tags.",
+      "kind": "translate",
+      "es": {
+        "word": "publicación de foro",
+        "forms": [
+          "publicación de foro",
+          "publicaciones de foro",
+          "publicación del foro",
+          "publicaciones del foro",
+          "publicación",
+          "publicaciones"
+        ],
+        "reason": "Discord calls forum topics publicaciones; passed over tema, which clashes with theme."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "gallery",
+      "en": [
+        "gallery",
+        "galleries"
+      ],
+      "meaning": "A forum shown by its pictures.",
+      "kind": "translate",
+      "es": {
+        "word": "galería",
+        "forms": [
+          "galería",
+          "galerías"
+        ],
+        "reason": "Plain, direct word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "stage",
+      "en": [
+        "stage",
+        "stages"
+      ],
+      "meaning": "A call with an audience: a few speak, the rest listen and may raise a hand.",
+      "kind": "translate",
+      "es": {
+        "word": "escenario",
+        "forms": [
+          "escenario",
+          "escenarios"
+        ],
+        "reason": "Discord's Spanish word for Stage channels."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "on stage",
+      "en": [
+        "on stage"
+      ],
+      "meaning": "Speaking in a stage.",
+      "kind": "translate",
+      "es": {
+        "word": "en el escenario",
+        "forms": [
+          "en el escenario",
+          "en escenario",
+          "al escenario",
+          "del escenario",
+          "subir al escenario"
+        ],
+        "reason": "Follows escenario for stage."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "raise a hand",
+      "en": [
+        "raise a hand",
+        "raise your hand",
+        "raised hand",
+        "raised hands",
+        "hand raised"
+      ],
+      "meaning": "Asking to speak in a stage.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "levantar la mano",
+        "forms": [
+          "levantar la mano",
+          "levanta la mano",
+          "levantas la mano",
+          "levantaste la mano",
+          "levantó la mano",
+          "levantan la mano",
+          "levantar una mano",
+          "mano levantada",
+          "manos levantadas"
+        ],
+        "reason": "Discord's wording for requesting to speak."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "pages channel",
+      "en": [
+        "pages channel",
+        "pages channels"
+      ],
+      "meaning": "A channel of written pages (a wiki).",
+      "kind": "translate",
+      "es": {
+        "word": "canal de páginas",
+        "forms": [
+          "canal de páginas",
+          "canales de páginas"
+        ],
+        "reason": "Built from canal plus páginas, easy to read."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "category",
+      "en": [
+        "category",
+        "categories"
+      ],
+      "meaning": "A group of channels in a server’s channel list.",
+      "kind": "translate",
+      "es": {
+        "word": "categoría",
+        "forms": [
+          "categoría",
+          "categorías"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "thread",
+      "en": [
+        "thread",
+        "threads"
+      ],
+      "meaning": "Replies gathered under one message.",
+      "kind": "translate",
+      "es": {
+        "word": "hilo",
+        "forms": [
+          "hilo",
+          "hilos"
+        ],
+        "reason": "Discord's Spanish word for threads."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Following",
+      "en": [
+        "Following"
+      ],
+      "meaning": "The list of threads you follow.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Siguiendo",
+        "forms": [
+          "Siguiendo",
+          "siguiendo"
+        ],
+        "reason": "Short list label, like the platforms' Siguiendo; also fits the reduce-motion sentence."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "call",
+      "en": [
+        "call",
+        "calls"
+      ],
+      "meaning": "Voice or video in a channel or a direct message.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "llamada",
+        "forms": [
+          "llamada",
+          "llamadas"
+        ],
+        "reason": "Discord's word for voice or video calls."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "screen share",
+      "en": [
+        "screen share",
+        "share your screen",
+        "sharing your screen"
+      ],
+      "meaning": "Showing your screen in a call.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "pantalla compartida",
+        "forms": [
+          "pantalla compartida",
+          "pantallas compartidas",
+          "compartir pantalla",
+          "compartir tu pantalla",
+          "compartes tu pantalla",
+          "compartiendo tu pantalla",
+          "compartiendo pantalla",
+          "compartió su pantalla",
+          "compartir la pantalla"
+        ],
+        "reason": "Discord's Pantalla compartida; the verb forms are listed so any sentence is found."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "watch",
+      "en": [
+        "watch"
+      ],
+      "meaning": "Choosing to see someone’s screen share in a call.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "ver",
+        "forms": [
+          "ver",
+          "ves",
+          "ve",
+          "ven",
+          "viendo",
+          "verla"
+        ],
+        "reason": "Plain verb, like Discord's Ver."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "direct message",
+      "en": [
+        "direct message",
+        "direct messages",
+        "DM",
+        "DMs"
+      ],
+      "meaning": "A private conversation between two people (DM for short).",
+      "kind": "translate",
+      "es": {
+        "word": "mensaje directo",
+        "forms": [
+          "mensaje directo",
+          "mensajes directos",
+          "MD",
+          "MDs"
+        ],
+        "reason": "Discord's term, with MD as the short form; passed over mensaje privado."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "group",
+      "en": [
+        "group DM",
+        "group DMs",
+        "group conversation"
+      ],
+      "meaning": "A private conversation with several people.",
+      "kind": "translate",
+      "es": {
+        "word": "MD grupal",
+        "forms": [
+          "MD grupal",
+          "MD grupales",
+          "mensaje directo grupal",
+          "mensajes directos grupales",
+          "conversación grupal",
+          "conversaciones grupales",
+          "grupo",
+          "grupos"
+        ],
+        "reason": "Matches MD; a bare grupo would be too vague."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "dashboard",
+      "en": [
+        "dashboard",
+        "Dashboard"
+      ],
+      "meaning": "The page at /home, made of cards (“Dashboard” as its page name).",
+      "kind": "translate",
+      "es": {
+        "word": "panel",
+        "forms": [
+          "panel",
+          "paneles",
+          "panel de control",
+          "Panel"
+        ],
+        "reason": "Short and plain; panel de control is too long for a page name."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "card",
+      "en": [
+        "card",
+        "cards"
+      ],
+      "meaning": "One block on the dashboard.",
+      "kind": "translate",
+      "es": {
+        "word": "tarjeta",
+        "forms": [
+          "tarjeta",
+          "tarjetas"
+        ],
+        "reason": "Plain word for a block; passed over bloque."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "front page",
+      "en": [
+        "front page",
+        "Front page"
+      ],
+      "meaning": "The instance’s public page at its address (/about), with its welcome, rules, terms and news.",
+      "kind": "translate",
+      "es": {
+        "word": "portada",
+        "forms": [
+          "portada",
+          "portadas",
+          "Portada"
+        ],
+        "reason": "Short and clear for the public front page; passed over página de inicio, which sounds like the dashboard."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "public server",
+      "en": [
+        "public server",
+        "public servers"
+      ],
+      "meaning": "A server anyone on the instance can find and join without an invite.",
+      "kind": "translate",
+      "es": {
+        "word": "servidor público",
+        "forms": [
+          "servidor público",
+          "servidores públicos",
+          "servidora pública"
+        ],
+        "reason": "Servidor plus público, straightforward."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Control panel",
+      "en": [
+        "Control panel"
+      ],
+      "meaning": "The instance’s settings area (a page name, capitalized as in English).",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Panel de control",
+        "forms": [
+          "Panel de control",
+          "panel de control"
+        ],
+        "reason": "The word Windows and most Spanish software use for a settings area."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Server settings",
+      "en": [
+        "Server settings"
+      ],
+      "meaning": "A server’s settings area (a page name).",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Configuración del servidor",
+        "forms": [
+          "Configuración del servidor",
+          "configuración del servidor"
+        ],
+        "reason": "Standard Discord wording."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Account settings",
+      "en": [
+        "Account settings"
+      ],
+      "meaning": "A person’s own settings area (a page name).",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Configuración de la cuenta",
+        "forms": [
+          "Configuración de la cuenta",
+          "configuración de la cuenta"
+        ],
+        "reason": "Parallel to Configuración del servidor."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "account",
+      "en": [
+        "account",
+        "accounts"
+      ],
+      "meaning": "A person’s sign-in on the instance.",
+      "kind": "translate",
+      "es": {
+        "word": "cuenta",
+        "forms": [
+          "cuenta",
+          "cuentas"
+        ],
+        "reason": "Standard word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "sign in",
+      "en": [
+        "sign in",
+        "sign-in",
+        "signed in",
+        "signing in"
+      ],
+      "meaning": "Entering your account (and “sign out”, leaving it).",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "iniciar sesión",
+        "forms": [
+          "iniciar sesión",
+          "inicia sesión",
+          "iniciaste sesión",
+          "iniciando sesión",
+          "inicio de sesión",
+          "sesión iniciada",
+          "cerrar sesión",
+          "cierra sesión",
+          "sesión cerrada",
+          "iniciado sesión",
+          "inicié sesión"
+        ],
+        "reason": "Standard Spanish word on Discord and elsewhere; cerrar sesión covers sign out."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Creator",
+      "en": [
+        "Creator",
+        "Creators"
+      ],
+      "meaning": "The person who set the instance up; holds every instance permission. A rank: one fixed word, capitalized.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Creador",
+        "forms": [
+          "Creador",
+          "Creadores",
+          "Creadora",
+          "Creadoras",
+          "creador",
+          "creadores",
+          "creadora",
+          "creadoras"
+        ],
+        "reason": "Direct rank word for the person who set things up."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Admin",
+      "en": [
+        "Admin",
+        "Admins"
+      ],
+      "meaning": "An instance role: runs the instance.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Admin",
+        "forms": [
+          "Admin",
+          "Admins",
+          "admin",
+          "admins"
+        ],
+        "reason": "The same for everyone (el admin, la admin), short like the English, and widely used in Latin American Spanish; the page name stays Administración de la instancia."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Host",
+      "en": [
+        "Host",
+        "Hosts"
+      ],
+      "meaning": "An instance role: may own servers.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Anfitrión",
+        "forms": [
+          "Anfitrión",
+          "Anfitriones",
+          "Anfitriona",
+          "Anfitrionas",
+          "anfitrión",
+          "anfitriones",
+          "anfitriona",
+          "anfitrionas"
+        ],
+        "reason": "Anfitrión is the natural Spanish word for someone who hosts; passed over the English Host."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "User",
+      "en": [
+        "User",
+        "Users"
+      ],
+      "meaning": "The instance role everyone starts with.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Usuario",
+        "forms": [
+          "Usuario",
+          "Usuarios",
+          "Usuaria",
+          "Usuarias",
+          "usuario",
+          "usuarios",
+          "usuaria",
+          "usuarias"
+        ],
+        "reason": "Standard word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Principal",
+      "en": [
+        "Principal",
+        "Principals"
+      ],
+      "meaning": "A server’s owner (a rank, not a role). A server may give its Principal another title. The Master until 0.9.21: a server that typed “Master” as its title by hand keeps it.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "",
+        "forms": [],
+        "reason": "Proposed again by the glossary step in 0.10.3, keeping the collegiate theme (decided 2026-10-28): not Dueño, Ministrador and Moderador."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Provost",
+      "en": [
+        "Provost",
+        "Provosts"
+      ],
+      "meaning": "The seeded server role just under the Principal (the Ministrator until 0.9.21). Provost, Principal and Proctor alliterate in English: a language may keep a theme of its own (collegiate ranks) rather than the letter.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "",
+        "forms": [],
+        "reason": "Proposed again by the glossary step in 0.10.3, keeping the collegiate theme (decided 2026-10-28): not Dueño, Ministrador and Moderador."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Moderator",
+      "en": [
+        "Moderator",
+        "Moderators"
+      ],
+      "meaning": "Someone who keeps order in a server: the everyday word, as in Discord, and an instance Admin’s Moderator view. Not the seeded role’s name (that is Proctor).",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Moderador",
+        "forms": [
+          "Moderador",
+          "Moderadores",
+          "Moderadora",
+          "Moderadoras",
+          "moderador",
+          "moderadores",
+          "moderadora",
+          "moderadoras"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Proctor",
+      "en": [
+        "Proctor",
+        "Proctors"
+      ],
+      "meaning": "The seeded server role that keeps order, just under the Provost (the Moderator until 0.9.21).",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "",
+        "forms": [],
+        "reason": "Proposed again by the glossary step in 0.10.3, keeping the collegiate theme (decided 2026-10-28): not Dueño, Ministrador and Moderador."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "role",
+      "en": [
+        "role",
+        "roles"
+      ],
+      "meaning": "A set of permissions given to people in a server or on the instance (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "rol",
+        "forms": [
+          "rol",
+          "roles"
+        ],
+        "reason": "Discord's word; passed over cargo."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "permission",
+      "en": [
+        "permission",
+        "permissions"
+      ],
+      "meaning": "One thing a role allows (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "permiso",
+        "forms": [
+          "permiso",
+          "permisos"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "member",
+      "en": [
+        "member",
+        "members"
+      ],
+      "meaning": "Someone in a server (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "miembro",
+        "forms": [
+          "miembro",
+          "miembros"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "nickname",
+      "en": [
+        "nickname",
+        "nicknames"
+      ],
+      "meaning": "A name someone uses in one server (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "apodo",
+        "forms": [
+          "apodo",
+          "apodos"
+        ],
+        "reason": "Discord's Spanish word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "profile",
+      "en": [
+        "profile",
+        "profiles"
+      ],
+      "meaning": "What others see of someone: name, picture, about (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "perfil",
+        "forms": [
+          "perfil",
+          "perfiles"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "banner",
+      "en": [
+        "banner",
+        "banners"
+      ],
+      "meaning": "The wide picture at the top of a profile or server (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "banner",
+        "forms": [
+          "banner",
+          "banners"
+        ],
+        "reason": "Discord keeps banner in Spanish; passed over pancarta."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "status",
+      "en": [
+        "status"
+      ],
+      "meaning": "Online, away, busy, or a line someone sets (as in Discord).",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "estado",
+        "forms": [
+          "estado",
+          "estados"
+        ],
+        "reason": "Discord's word for a person's status."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "badge",
+      "en": [
+        "badge",
+        "badges"
+      ],
+      "meaning": "A small mark a server or the instance gives a person.",
+      "kind": "translate",
+      "es": {
+        "word": "insignia",
+        "forms": [
+          "insignia",
+          "insignias"
+        ],
+        "reason": "Discord's Spanish word for badges."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "demo",
+      "en": [
+        "demo",
+        "demos"
+      ],
+      "meaning": "Demo accounts and servers, made to show Slandr; the Demo tag marks them.",
+      "kind": "translate",
+      "es": {
+        "word": "demo",
+        "forms": [
+          "demo",
+          "demos",
+          "demostración",
+          "demostraciones"
+        ],
+        "reason": "Short, widely understood in Spanish, and fits the Demo tag."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "showcase",
+      "en": [
+        "showcase"
+      ],
+      "meaning": "The instance’s sample server, filled to show what Slandr does.",
+      "kind": "translate",
+      "es": {
+        "word": "ejemplo",
+        "forms": [
+          "ejemplo",
+          "ejemplos",
+          "de ejemplo",
+          "de muestra",
+          "muestra"
+        ],
+        "reason": "Plain word for a sample server (servidor de ejemplo); passed over escaparate and demostración, which would clash with demo."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "tour",
+      "en": [
+        "tour",
+        "tours"
+      ],
+      "meaning": "A server’s short video on its public page.",
+      "kind": "translate",
+      "es": {
+        "word": "recorrido",
+        "forms": [
+          "recorrido",
+          "recorridos",
+          "tour",
+          "tours"
+        ],
+        "reason": "Plain Spanish for a guided look around; passed over the English tour."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "invite",
+      "en": [
+        "invite",
+        "invites"
+      ],
+      "meaning": "A link to join a server (and to invite, to make one).",
+      "kind": "translate",
+      "es": {
+        "word": "invitación",
+        "forms": [
+          "invitación",
+          "invitaciones",
+          "invitar",
+          "invita",
+          "invitas",
+          "invitó",
+          "invitado",
+          "invitada",
+          "invitados",
+          "invitadas"
+        ],
+        "reason": "Discord's word; verb forms are included."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "host invite",
+      "en": [
+        "host invite",
+        "host invites"
+      ],
+      "meaning": "An invite that also makes the person a Host.",
+      "kind": "translate",
+      "es": {
+        "word": "invitación de anfitrión",
+        "forms": [
+          "invitación de anfitrión",
+          "invitaciones de anfitrión",
+          "invitación de Anfitrión",
+          "invitaciones de Anfitrión",
+          "invitación de anfitriones",
+          "invitaciones de anfitriones"
+        ],
+        "reason": "Built from invitación and Anfitrión."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "emoji",
+      "en": [
+        "emoji",
+        "emojis"
+      ],
+      "meaning": "As in Discord, a server’s own included.",
+      "kind": "translate",
+      "es": {
+        "word": "emoji",
+        "forms": [
+          "emoji",
+          "emojis"
+        ],
+        "reason": "Same as Discord."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "sound",
+      "en": [
+        "sound",
+        "sounds"
+      ],
+      "meaning": "A short clip for the soundboard; also the app’s own sounds.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "sonido",
+        "forms": [
+          "sonido",
+          "sonidos"
+        ],
+        "reason": "Plain word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "soundboard",
+      "en": [
+        "soundboard"
+      ],
+      "meaning": "Short sounds people play in a call.",
+      "kind": "translate",
+      "es": {
+        "word": "tablero de sonidos",
+        "forms": [
+          "tablero de sonidos",
+          "tableros de sonidos",
+          "tablero de sonido",
+          "Tablero de sonidos"
+        ],
+        "reason": "Describes it plainly; keeps sonido as the base word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "mention",
+      "en": [
+        "mention",
+        "mentions",
+        "mentioned"
+      ],
+      "meaning": "@name in a message, which tells that person (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "mención",
+        "forms": [
+          "mención",
+          "menciones",
+          "mencionar",
+          "menciona",
+          "mencionan",
+          "mencionó",
+          "mencionado",
+          "mencionada",
+          "mencionados",
+          "mencionadas"
+        ],
+        "reason": "Discord's word; verb forms included."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "reaction",
+      "en": [
+        "reaction",
+        "reactions"
+      ],
+      "meaning": "An emoji added under a message (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "reacción",
+        "forms": [
+          "reacción",
+          "reacciones"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "pin",
+      "en": [
+        "pin",
+        "pins",
+        "pinned"
+      ],
+      "meaning": "Keeping a message at hand in a channel (as in Discord).",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "fijar",
+        "forms": [
+          "fijar",
+          "fija",
+          "fijas",
+          "fijó",
+          "fijaste",
+          "fijan",
+          "fijado",
+          "fijada",
+          "fijados",
+          "fijadas"
+        ],
+        "reason": "Discord's wording: fijar mensajes, mensajes fijados."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "forward",
+      "en": [
+        "forward",
+        "forwarded"
+      ],
+      "meaning": "Sending a message on to another place (as in Discord).",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "reenviar",
+        "forms": [
+          "reenviar",
+          "reenvía",
+          "reenvías",
+          "reenvió",
+          "reenviaste",
+          "reenviado",
+          "reenviada",
+          "reenviados",
+          "reenviadas"
+        ],
+        "reason": "Discord's word for forwarding."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "spoiler",
+      "en": [
+        "spoiler",
+        "spoilers"
+      ],
+      "meaning": "Text or a picture hidden until clicked (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "spoiler",
+        "forms": [
+          "spoiler",
+          "spoilers"
+        ],
+        "reason": "Discord keeps spoiler in Spanish."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "alt text",
+      "en": [
+        "alt text"
+      ],
+      "meaning": "A picture’s description for screen readers.",
+      "kind": "translate",
+      "es": {
+        "word": "texto alternativo",
+        "forms": [
+          "texto alternativo",
+          "textos alternativos"
+        ],
+        "reason": "Standard accessibility term in Spanish."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "link preview",
+      "en": [
+        "link preview",
+        "link previews"
+      ],
+      "meaning": "The card under a message that shows what a link is.",
+      "kind": "translate",
+      "es": {
+        "word": "vista previa de enlace",
+        "forms": [
+          "vista previa de enlace",
+          "vistas previas de enlaces",
+          "vista previa del enlace",
+          "vistas previas de los enlaces",
+          "vista previa de enlaces",
+          "vista previa de los enlaces"
+        ],
+        "reason": "Common wording for a preview card."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "event",
+      "en": [
+        "event",
+        "events"
+      ],
+      "meaning": "Something scheduled in a server.",
+      "kind": "translate",
+      "es": {
+        "word": "evento",
+        "forms": [
+          "evento",
+          "eventos"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Interested",
+      "en": [
+        "Interested"
+      ],
+      "meaning": "Marking that you want to hear when an event starts.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Me interesa",
+        "forms": [
+          "Me interesa",
+          "me interesa",
+          "te interesa",
+          "le interesa",
+          "les interesa",
+          "Interesado",
+          "interesado",
+          "interesada",
+          "interesados",
+          "interesadas"
+        ],
+        "reason": "A button reading Me interesa avoids gender problems; Discord says Interesado."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "poll",
+      "en": [
+        "poll",
+        "polls"
+      ],
+      "meaning": "A question with choices people vote on.",
+      "kind": "translate",
+      "es": {
+        "word": "encuesta",
+        "forms": [
+          "encuesta",
+          "encuestas"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "timeout",
+      "en": [
+        "timeout",
+        "timeouts",
+        "time out",
+        "timed out"
+      ],
+      "meaning": "A safety tool: someone can’t post or talk for a while.",
+      "kind": "translate",
+      "es": {
+        "word": "aislamiento temporal",
+        "forms": [
+          "aislamiento temporal",
+          "aislamientos temporales",
+          "aislar temporalmente",
+          "aísla temporalmente",
+          "aislado temporalmente",
+          "aislada temporalmente",
+          "aislados temporalmente",
+          "aisladas temporalmente",
+          "aislaste temporalmente"
+        ],
+        "reason": "Discord's Spanish wording (aislar temporalmente); passed over suspender."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "ban",
+      "en": [
+        "ban",
+        "bans",
+        "banned"
+      ],
+      "meaning": "A safety tool: someone is put out of a server and can’t come back.",
+      "kind": "translate",
+      "es": {
+        "word": "banear",
+        "forms": [
+          "banear",
+          "banea",
+          "baneas",
+          "baneó",
+          "baneaste",
+          "baneado",
+          "baneada",
+          "baneados",
+          "baneadas",
+          "baneo",
+          "baneos",
+          "ban",
+          "bans"
+        ],
+        "reason": "Common in Latin American Spanish and on Discord; passed over vetar."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "remove",
+      "en": [
+        "remove"
+      ],
+      "meaning": "Taking someone out of a server (they may come back with an invite), or taking a thing away.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "quitar",
+        "forms": [
+          "quitar",
+          "quita",
+          "quitas",
+          "quitó",
+          "quitaste",
+          "quitan",
+          "quitado",
+          "quitada",
+          "quitados",
+          "quitadas",
+          "quité"
+        ],
+        "reason": "Plain, works for a person or a thing, like Discord's Quitar."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "held message",
+      "en": [
+        "held message",
+        "held messages"
+      ],
+      "meaning": "A message a filter held back until a moderator looks at it.",
+      "kind": "translate",
+      "es": {
+        "word": "mensaje retenido",
+        "forms": [
+          "mensaje retenido",
+          "mensajes retenidos"
+        ],
+        "reason": "Retenido says a message is held back; passed over pendiente."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "filter",
+      "en": [
+        "filter",
+        "filters",
+        "word filter",
+        "word filters"
+      ],
+      "meaning": "A list of words or patterns a server or the instance doesn’t allow.",
+      "kind": "translate",
+      "es": {
+        "word": "filtro",
+        "forms": [
+          "filtro",
+          "filtros",
+          "filtro de palabras",
+          "filtros de palabras"
+        ],
+        "reason": "Plain word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "link rules",
+      "en": [
+        "link rules"
+      ],
+      "meaning": "Which links a server allows.",
+      "kind": "translate",
+      "es": {
+        "word": "reglas de enlaces",
+        "forms": [
+          "reglas de enlaces",
+          "reglas de los enlaces",
+          "regla de enlaces"
+        ],
+        "reason": "Short and direct."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "slow mode",
+      "en": [
+        "slow mode"
+      ],
+      "meaning": "A wait between one person’s messages in a channel.",
+      "kind": "translate",
+      "es": {
+        "word": "modo lento",
+        "forms": [
+          "modo lento",
+          "Modo lento"
+        ],
+        "reason": "Discord's Spanish word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "new-member wait",
+      "en": [
+        "new-member wait"
+      ],
+      "meaning": "A time new members wait before they can post.",
+      "kind": "translate",
+      "es": {
+        "word": "espera para miembros nuevos",
+        "forms": [
+          "espera para miembros nuevos",
+          "espera de miembros nuevos",
+          "espera de los miembros nuevos",
+          "espera para nuevos miembros",
+          "espera de nuevos miembros",
+          "tiempo de espera"
+        ],
+        "reason": "Says what it is in plain words."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "lockdown",
+      "en": [
+        "lockdown",
+        "lockdowns"
+      ],
+      "meaning": "A server paused for everyone but its moderators.",
+      "kind": "translate",
+      "es": {
+        "word": "cierre",
+        "forms": [
+          "cierre",
+          "cierres",
+          "cerrado",
+          "cerrada",
+          "cerrados",
+          "cerradas",
+          "cerrar",
+          "cierra",
+          "cerró"
+        ],
+        "reason": "Chosen over bloqueo, which Spanish uses for blocking a person (bloquear)."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "block",
+      "en": [
+        "block",
+        "blocks",
+        "blocked",
+        "blocking"
+      ],
+      "meaning": "Hiding someone’s messages and stopping their DMs (as in Discord); not a server’s lockdown.",
+      "kind": "translate",
+      "es": {
+        "word": "bloquear",
+        "forms": [
+          "bloquear",
+          "bloquea",
+          "bloqueas",
+          "bloqueó",
+          "bloqueaste",
+          "bloqueado",
+          "bloqueada",
+          "bloqueados",
+          "bloqueadas",
+          "bloqueo",
+          "bloqueos"
+        ],
+        "reason": "Discord’s Spanish word for blocking someone; added beside lockdown so the two stay apart."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "raid",
+      "en": [
+        "raid",
+        "raids"
+      ],
+      "meaning": "Many new accounts joining at once to disrupt a server.",
+      "kind": "translate",
+      "es": {
+        "word": "raid",
+        "forms": [
+          "raid",
+          "raids"
+        ],
+        "reason": "Discord keeps raid in Spanish."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "18 and over",
+      "en": [
+        "18 and over"
+      ],
+      "meaning": "The age mark on a channel.",
+      "kind": "translate",
+      "es": {
+        "word": "mayores de 18",
+        "forms": [
+          "mayores de 18",
+          "mayor de 18",
+          "mayores de 18 años",
+          "mayor de 18 años",
+          "18 o más",
+          "18 años o más",
+          "+18"
+        ],
+        "reason": "Plain and common wording for an age mark."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "age-restricted",
+      "en": [
+        "age-restricted"
+      ],
+      "meaning": "A channel only people 18 and over may open.",
+      "kind": "translate",
+      "es": {
+        "word": "con restricción de edad",
+        "forms": [
+          "con restricción de edad",
+          "restricción de edad",
+          "con restricciones de edad",
+          "restricciones de edad",
+          "restringido por edad",
+          "restringida por edad",
+          "restringidos por edad",
+          "restringidas por edad"
+        ],
+        "reason": "Discord's wording for age-restricted channels."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Sensitive",
+      "en": [
+        "Sensitive"
+      ],
+      "meaning": "The mark on a picture hidden until clicked.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Sensible",
+        "forms": [
+          "Sensible",
+          "Sensibles",
+          "sensible",
+          "sensibles",
+          "contenido sensible"
+        ],
+        "reason": "Common label for sensitive media."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "report",
+      "en": [
+        "report",
+        "reports"
+      ],
+      "meaning": "A person telling moderators about a message or someone.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "reporte",
+        "forms": [
+          "reporte",
+          "reportes",
+          "reportar",
+          "reporta",
+          "reportas",
+          "reportó",
+          "reportaste",
+          "reportado",
+          "reportada",
+          "reportados",
+          "reportadas"
+        ],
+        "reason": "Used on Discord in Latin America; passed over denuncia."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "problem report",
+      "en": [
+        "problem report",
+        "problem reports"
+      ],
+      "meaning": "A person telling the instance’s Admins that something in Slandr went wrong.",
+      "kind": "translate",
+      "es": {
+        "word": "reporte de problema",
+        "forms": [
+          "reporte de problema",
+          "reportes de problemas",
+          "reporte de un problema",
+          "reporte de problemas"
+        ],
+        "reason": "Built from reporte."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "call report",
+      "en": [
+        "call report",
+        "call reports"
+      ],
+      "meaning": "The record of how a call went, for fixing call problems.",
+      "kind": "translate",
+      "es": {
+        "word": "reporte de llamada",
+        "forms": [
+          "reporte de llamada",
+          "reportes de llamadas",
+          "reporte de la llamada",
+          "reportes de la llamada"
+        ],
+        "reason": "Built from reporte and llamada."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "reset request",
+      "en": [
+        "reset request",
+        "reset requests"
+      ],
+      "meaning": "Asking an Admin to reset a sign-in someone can’t get into.",
+      "kind": "translate",
+      "es": {
+        "word": "solicitud de restablecimiento",
+        "forms": [
+          "solicitud de restablecimiento",
+          "solicitudes de restablecimiento",
+          "solicitud de restablecimiento de contraseña",
+          "solicitudes de restablecimiento de contraseña",
+          "solicitud de reinicio",
+          "solicitudes de reinicio"
+        ],
+        "reason": "Clear wording; restablecer is the standard verb for resetting."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "audit log",
+      "en": [
+        "audit log",
+        "Audit log"
+      ],
+      "meaning": "The record of who changed what.",
+      "kind": "translate",
+      "es": {
+        "word": "registro de auditoría",
+        "forms": [
+          "registro de auditoría",
+          "registros de auditoría"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "two-step sign-in",
+      "en": [
+        "two-step sign-in",
+        "two-factor",
+        "2FA"
+      ],
+      "meaning": "A second step at sign-in: a code from an app.",
+      "kind": "translate",
+      "es": {
+        "word": "verificación en dos pasos",
+        "forms": [
+          "verificación en dos pasos",
+          "autenticación en dos pasos",
+          "autenticación de dos factores",
+          "inicio de sesión en dos pasos",
+          "2FA"
+        ],
+        "reason": "Matches the English's two steps and is a widely known phrase; 2FA kept as in the English."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "passkey",
+      "en": [
+        "passkey",
+        "passkeys"
+      ],
+      "meaning": "Signing in with the device’s own lock. Use each platform’s standard word: clave de acceso, chave de acesso, clé d’accès, パスキー.",
+      "kind": "translate",
+      "es": {
+        "word": "clave de acceso",
+        "forms": [
+          "clave de acceso",
+          "claves de acceso"
+        ],
+        "reason": "The platforms' standard Spanish word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "recovery key",
+      "en": [
+        "recovery key",
+        "recovery keys"
+      ],
+      "meaning": "The key that brings back encrypted messages on a new device.",
+      "kind": "translate",
+      "es": {
+        "word": "clave de recuperación",
+        "forms": [
+          "clave de recuperación",
+          "claves de recuperación"
+        ],
+        "reason": "Clave matches clave de acceso; recuperación is the plain word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "safety number",
+      "en": [
+        "safety number",
+        "safety numbers"
+      ],
+      "meaning": "What two people compare to check an encrypted conversation.",
+      "kind": "translate",
+      "es": {
+        "word": "número de seguridad",
+        "forms": [
+          "número de seguridad",
+          "números de seguridad"
+        ],
+        "reason": "Standard wording in Spanish encrypted apps."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Experimental",
+      "en": [
+        "Experimental"
+      ],
+      "meaning": "The label encryption must carry. Never stronger words: not “secure”, not “protected”.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Experimental",
+        "forms": [
+          "Experimental",
+          "Experimentales",
+          "experimental",
+          "experimentales"
+        ],
+        "reason": "Same word and just as mild as the English."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "theme",
+      "en": [
+        "theme",
+        "themes"
+      ],
+      "meaning": "How Slandr looks: its colors and fonts.",
+      "kind": "translate",
+      "es": {
+        "word": "tema",
+        "forms": [
+          "tema",
+          "temas"
+        ],
+        "reason": "Discord's word."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "theme pack",
+      "en": [
+        "theme pack",
+        "theme packs"
+      ],
+      "meaning": "A set of themes added together.",
+      "kind": "translate",
+      "es": {
+        "word": "paquete de temas",
+        "forms": [
+          "paquete de temas",
+          "paquetes de temas"
+        ],
+        "reason": "Plain; the Theme package label also uses paquete."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "server theme",
+      "en": [
+        "server theme",
+        "server themes"
+      ],
+      "meaning": "A theme a server gives itself.",
+      "kind": "translate",
+      "es": {
+        "word": "tema del servidor",
+        "forms": [
+          "tema del servidor",
+          "temas del servidor",
+          "tema de servidor",
+          "temas de servidor"
+        ],
+        "reason": "Built from tema and servidor."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "accent",
+      "en": [
+        "accent",
+        "accents"
+      ],
+      "meaning": "The one color buttons, links and selections take.",
+      "kind": "translate",
+      "es": {
+        "word": "acento",
+        "forms": [
+          "acento",
+          "acentos",
+          "color de acento",
+          "colores de acento"
+        ],
+        "reason": "Short enough for a label; color de acento is the full form."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Motion",
+      "en": [
+        "Motion"
+      ],
+      "meaning": "The setting for how much the app moves (Full, Calm, Off).",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Movimiento",
+        "forms": [
+          "Movimiento",
+          "movimiento",
+          "movimientos"
+        ],
+        "reason": "Plain word for how much the app moves."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "compact",
+      "en": [
+        "compact",
+        "Compact"
+      ],
+      "meaning": "The denser way of showing messages.",
+      "kind": "translate",
+      "check": false,
+      "es": {
+        "word": "compacto",
+        "forms": [
+          "compacto",
+          "compacta",
+          "compactos",
+          "compactas",
+          "Compacto",
+          "modo compacto"
+        ],
+        "reason": "Direct word, as on Discord."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Storage",
+      "en": [
+        "Storage"
+      ],
+      "meaning": "A Control panel page: the disk and what fills it.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Almacenamiento",
+        "forms": [
+          "Almacenamiento",
+          "almacenamiento"
+        ],
+        "reason": "Standard word for disk storage."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Backups",
+      "en": [
+        "Backups"
+      ],
+      "meaning": "A Control panel page: copies of the instance.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Copias de seguridad",
+        "forms": [
+          "Copias de seguridad",
+          "copias de seguridad",
+          "copia de seguridad",
+          "Copia de seguridad"
+        ],
+        "reason": "Clear to everyone; passed over respaldo, which is regional."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Health",
+      "en": [
+        "Health"
+      ],
+      "meaning": "A Control panel page: how the instance’s services are running.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Salud",
+        "forms": [
+          "Salud",
+          "salud"
+        ],
+        "reason": "Short page name; estado would clash with status."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Safety",
+      "en": [
+        "Safety"
+      ],
+      "meaning": "A settings page: filters, raids and the other safety tools.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Seguridad",
+        "forms": [
+          "Seguridad",
+          "seguridad"
+        ],
+        "reason": "Covers safety tools in Spanish and matches número de seguridad."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Guide",
+      "en": [
+        "Guide"
+      ],
+      "meaning": "The in-app Guide, which shows newcomers around.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Guía",
+        "forms": [
+          "Guía",
+          "guía",
+          "Guías",
+          "guías"
+        ],
+        "reason": "Plain word for a guide."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "bot",
+      "en": [
+        "bot",
+        "bots"
+      ],
+      "meaning": "An account a program runs (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "bot",
+        "forms": [
+          "bot",
+          "bots"
+        ],
+        "reason": "Discord keeps bot."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "webhook",
+      "en": [
+        "webhook",
+        "webhooks"
+      ],
+      "meaning": "A link a program posts messages through (as in Discord).",
+      "kind": "translate",
+      "es": {
+        "word": "webhook",
+        "forms": [
+          "webhook",
+          "webhooks"
+        ],
+        "reason": "Discord keeps webhook."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "token",
+      "en": [
+        "token",
+        "tokens"
+      ],
+      "meaning": "A secret a bot or program signs in with.",
+      "kind": "translate",
+      "es": {
+        "word": "token",
+        "forms": [
+          "token",
+          "tokens"
+        ],
+        "reason": "Discord keeps token."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    },
+    {
+      "term": "Beta",
+      "en": [
+        "Beta"
+      ],
+      "meaning": "The mark on a language nobody fluent has read yet.",
+      "kind": "translate",
+      "case": true,
+      "es": {
+        "word": "Beta",
+        "forms": [
+          "Beta",
+          "beta"
+        ],
+        "reason": "Same word in Spanish."
+      },
+      "pt-BR": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "fr": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      },
+      "ja": {
+        "word": "",
+        "forms": [],
+        "reason": ""
+      }
+    }
+  ],
+  "sameAsEnglish": {
+    "es": [],
+    "pt-BR": [],
+    "fr": [],
+    "ja": []
+  }
+}

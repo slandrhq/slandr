@@ -1,0 +1,11 @@
+# TURN_DOMAIN's certificate lives here. Its TLS on 443 never reaches this
+# block (the listener wrapper takes it), so the certificate comes by the
+# HTTP challenge on port 80, not TLS-ALPN on 443.
+{$TURN_DOMAIN} {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	respond "This address carries Slandr's calls." 404
+}

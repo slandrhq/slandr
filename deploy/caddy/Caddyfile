@@ -1,0 +1,52 @@
+# Caddy in front of Slandr (COMPOSE_PROFILES=caddy): certificates for DOMAIN
+# from Let's Encrypt, renewed automatically, and plain http redirected to https.
+# It passes the client's address and scheme on to nginx (X-Forwarded-*).
+#
+# Calls through strict networks (TURN=true in deploy/.env, 0.5.0): TLS for
+# TURN_DOMAIN on port 443 goes to LiveKit's TURN server instead, split off
+# before the website sees it (turn-true-*.caddy). TURN=false (the default)
+# leaves everything as it was (turn-false-*.caddy, empty).
+{
+	import turn-{$TURN:false}-global.caddy
+	# Certificates on P-384 keys (0.10.2): Caddy 2.11's default is P-256, one of the curves NSA's 2026-12-02 advisory
+	# flags ("elliptic curves other than P-384 or P-521"); Let's Encrypt's ECDSA chain above it is P-384 already. Every
+	# certificate here takes it (this name's, MOVED_FROM's, TURN_DOMAIN's); one already issued keeps its key until renewal.
+	key_type p384
+	# Warnings and errors only (0.9.19): it logs no request, and at this level no visitor's address (the request logs,
+	# nginx's, are kept 30 days at most; Docker keeps this log by size alone)
+	log {
+		level WARN
+	}
+}
+
+# HSTS from Caddy too (0.10.0 K6): it knows the visitor came in on https. On what nginx answers, deferred (">"), so
+# Caddy's copy replaces nginx's rather than adding a second; on Caddy's own answers (its 502 while web is down) through
+# handle_errors, which otherwise sends the status alone, as before. A year, and only this name: no includeSubDomains
+# and no preload, since your other subdomains aren't Slandr's to bind.
+{$DOMAIN} {
+	header >Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:80
+	handle_errors {
+		header Strict-Transport-Security "max-age=31536000"
+		respond "" {err.status_code}
+	}
+}
+
+# The temporary address an instance moved from (0.9.18, Instance admin's Use your own domain, MOVED_FROM in
+# deploy/.env): its visitors and old links forwarded to the new address; and /moved.json saying where, which the page
+# that asked for the move reads to learn it's done (its security policy lets it ask its own address only). Unset, a
+# name nothing is served for (plain http, so no certificate is asked for).
+{$MOVED_FROM:http://moved-from.invalid} {
+	# (on https; a browser ignores it on the unset name's plain http)
+	header Strict-Transport-Security "max-age=31536000"
+	handle /moved.json {
+		header Content-Type application/json
+		header Cache-Control no-store
+		respond `{"movedTo":"{$DOMAIN}"}` 200
+	}
+	handle {
+		redir https://{$DOMAIN}{uri} 308
+	}
+}
+
+import turn-{$TURN:false}-site.caddy

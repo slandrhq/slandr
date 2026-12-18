@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where’s your Slandr?</title>
+<link rel="stylesheet" href="/welcome.css">
+</head>
+<body>
+<main class="card">
+<svg class="mark" viewBox="14 14 172 172" role="img" aria-label="Slandr"><defs><mask id="mark" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><g transform="translate(100 78) scale(0.5) translate(-100 -82)" fill="#000"><path d="M154 30 H100 C78 30 64 42 64 56 C64 74 82 79 100 82 C118 85 136 90 136 108 C136 124 122 134 100 134 H46" fill="none" stroke="#000" stroke-width="36" stroke-linejoin="round"></path><polygon points="154,48 100,48 100,12 118,12 154,-24"></polygon><polygon points="46,116 100,116 100,152 82,152 46,188"></polygon></g></mask></defs><path d="M52 18 H148 A34 34 0 0 1 182 52 V104 A34 34 0 0 1 148 138 H97 L52 183 V138 A34 34 0 0 1 18 104 V52 A34 34 0 0 1 52 18 Z" fill="currentColor" mask="url(#mark)"/></svg>
+<h1>Where’s your Slandr?</h1>
+<p class="sub">The address you open in your browser. Ask whoever runs your community if you’re not sure.</p>
+<form id="form" novalidate>
+<label for="address">Instance address</label>
+<div class="row">
+<input id="address" type="text" placeholder="chat.example.com" autocomplete="off" spellcheck="false" autofocus>
+<button id="continue" type="submit" class="b">Continue</button>
+<button id="back" type="button" class="b2" hidden>Cancel</button>
+</div>
+</form>
+<p id="checking" class="status" hidden><svg class="ic spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg><span>Looking for <span class="host"></span>…</span></p>
+<div id="found" class="found" hidden>
+<span class="tile" aria-hidden="true"></span>
+<span class="grow"><span class="name"></span><span class="sm detail"></span></span>
+<button id="signin" type="button" class="b">Sign in</button>
+</div>
+<p id="found-note" class="sm" hidden>You’ll sign in on <span class="host"></span>’s own page, inside this window.</p>
+<p id="not-slandr" class="note e" role="alert" hidden><strong>That address answers, but it isn’t a Slandr instance.</strong> Check it for a typo, or ask the person who gave it to you.</p>
+<p id="unreachable" class="note e" role="alert" hidden><strong>Nothing answers at <span class="host"></span>.</strong> If it’s on a home network, you may need to be on it, or on its VPN.</p>
+<p id="http-only" class="note e" role="alert" hidden><strong><span class="host"></span> answers only over http, without encryption.</strong> <span>Anyone on the network in between could read and change what you send, your password included. To add it anyway, type http://<span class="host"></span>.</span></p>
+<p id="bad-address" class="note e" role="alert" hidden><strong>That doesn’t look like an address.</strong> Something like chat.example.com, or https://chat.example.com.</p>
+<p id="too-old" class="note" role="alert" hidden><strong><span class="host"></span> runs Slandr <span class="version"></span>; this app needs <span class="oldest"></span> or newer.</strong> Ask its admin to update, or open it in your browser for now.</p>
+<p class="foot sm">No instance yet? <a href="https://slandr.dev/self-hosting" target="_blank" rel="noreferrer">Read how to run one</a></p>
+</main>
+<script src="/welcome.js"></script>
+</body>
+</html>

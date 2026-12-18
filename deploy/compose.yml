@@ -1,0 +1,562 @@
+# Slandr in production: one machine (a Raspberry Pi 5 or a small VPS).
+#   deploy/setup.sh                      # writes deploy/.env and starts it
+#   deploy/update.sh                     # later: the newest release
+# Slandr's images (server, web, backup, video, caddy, livekit, meter) are each release's from GitHub's
+# registry when deploy/update.sh can pull them, or built here (lib.sh).
+# TLS: with COMPOSE_PROFILES=caddy, Caddy answers on 80 and 443 with automatic
+# certificates for DOMAIN; otherwise the web container (HTTP_PORT) sits behind
+# a proxy or tunnel you run; COMPOSE_PROFILES=tunnel runs a Cloudflare Tunnel
+# here (deploy/tunnel.sh). Voice channels: add voice to COMPOSE_PROFILES and
+# set LIVEKIT_API_KEY / LIVEKIT_API_SECRET, or use a LiveKit elsewhere
+# (deploy/voice.sh elsewhere). See docs/self-hosting.
+name: slandr
+
+x-restart: &restart
+  restart: unless-stopped
+
+# Docker's logs, rotated (0.9.18): each service keeps at most LOG_MAX_FILE files
+# of LOG_MAX_SIZE (3 × 10 MB by default), where they used to grow until the
+# disk was full. Set both in deploy/.env to change them.
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: ${LOG_MAX_SIZE:-10m}
+      max-file: '${LOG_MAX_FILE:-3}'
+
+# Each service with the least it needs (0.10.0): none of Linux's capabilities (the backup service adds back its three),
+# no gaining more through a setuid program, and a read-only filesystem but the folders it writes, listed with it (a
+# volume, or a tmpfs in memory). Each runs as a user of its own, never root (the backup service, which reads deploy/.env,
+# as root without root's powers), and pids_limit caps the processes and threads it may start, about four times its
+# busiest measured. LiveKit, on the host's network, gets none of the capabilities (NET_RAW among them) it once had there.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  read_only: true
+
+services:
+  postgres:
+    <<: [*restart, *logging, *hardened]
+    image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    # As Postgres's own user (uid 70, who owns its data since the first start), not root first: its socket and lock
+    # file go in a tmpfs it owns
+    user: postgres
+    tmpfs: ['/var/run/postgresql:uid=70,gid=70', /tmp]
+    # On the stores' network only: nothing on the website's side (nginx, Caddy, the tunnel, the bot) reaches it
+    networks: [data]
+    pids_limit: 200
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-slandr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-slandr}
+      # Timestamps are stored as UTC
+      TZ: UTC
+      PGTZ: UTC
+    # Nothing from the repository mounted (0.9.18): what docker/postgres/init.sql did for a new database (the uuid-ossp
+    # extension, UTC) the server's migration 0111 does, so the images-only Compose files in deploy/templates match this
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-slandr} -d ${POSTGRES_DB:-slandr}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+  redis:
+    <<: [*restart, *logging, *hardened]
+    image: redis:7.4.12-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    # As Redis's own user (the image's entrypoint drops to it only for a bare redis-server command). Its password
+    # (0.10.0): handed to Redis on standard input (the "-"), never on its command line, where any process on the machine
+    # could read it; redis-cli (the health check, docker compose exec redis redis-cli) reads REDISCLI_AUTH by itself.
+    user: redis
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in deploy/.env (deploy/update.sh --no-pull writes one)}
+    # Sockets, presence and rate limits live here; never evict them. exec: Redis is the container's first process, so
+    # Docker's stop reaches it and it closes its append-only file.
+    command:
+      - sh
+      - -c
+      - |
+        exec redis-server - --appendonly yes --maxmemory ${REDIS_MAXMEMORY:-192mb} --maxmemory-policy noeviction <<EOF
+        requirepass $$REDISCLI_AUTH
+        EOF
+    tmpfs: [/tmp]
+    networks: [data]
+    pids_limit: 64
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      # PONG only with the password (redis-cli exits 0 on NOAUTH too)
+      test: ['CMD-SHELL', 'redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  server:
+    <<: [*restart, *logging, *hardened]
+    build: { context: .., target: server }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-server:${SLANDR_TAG:-local}
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      # deploy/.env's secrets the server never reads, blanked here (0.10.0, S57; a setting here wins over env_file): an
+      # Anthropic key and a bot's token, for a bot run beside Slandr, stay out of the server's container, the tunnel's
+      # token is cloudflared's alone, and Postgres's passwords are only inside DATABASE_URL (Compose fills that in from
+      # deploy/.env itself)
+      ANTHROPIC_API_KEY: ''
+      CLAUDE_BOT_TOKEN: ''
+      CLOUDFLARE_TUNNEL_TOKEN: ''
+      POSTGRES_PASSWORD: ''
+      POSTGRES_APP_PASSWORD: ''
+      # What each start writes to deploy/.env after the server is up, which the server never reads, blanked too: through
+      # env_file it would change the server's settings once written, so the next start (the web container's own restart
+      # for REAL_IP_FROM among them, as web depends on the server) made the server again (0.10.0 f8e)
+      REAL_IP_FROM: ''
+      HOST_ADDRESSES: ''
+      LIVEKIT_PROXY_TRUSTED: ''
+      # …and what the last start found of the firewall's rule for LiveKit (0.10.0, S95; lib.sh, firewall_mark)
+      LIVEKIT_FIREWALL: ''
+      # As Slandr's own database role (0.10.0, S92: it owns the database but isn't Postgres's superuser; lib.sh,
+      # ensure_db_app_role, makes it); with none in deploy/.env, as the superuser, as before
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-${POSTGRES_USER:-slandr}}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/${POSTGRES_DB:-slandr}
+      # What the scripts' last start made of that role: failed (it couldn't be checked, so the server is it with the
+      # password it had) or superuser (never made yet, so the superuser this time); Control panel → Health says so
+      SLANDR_DB_ROLE_STEP: ${SLANDR_DB_ROLE_STEP:-}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      BETTER_AUTH_URL: ${PUBLIC_URL:?Set PUBLIC_URL in deploy/.env}
+      CLIENT_URL: ${PUBLIC_URL}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
+      UPLOADS_DIR: /data/uploads
+      # How much Docker's logs may take (0.9.18), for Control panel → Storage
+      LOG_MAX_SIZE: ${LOG_MAX_SIZE:-10m}
+      LOG_MAX_FILE: ${LOG_MAX_FILE:-3}
+      # Whom the client's address (X-Forwarded-For) is believed from (0.10.0, S123): the web container alone, by its name,
+      # looked up again when it's made again with a new address. Caddy, a tunnel, the bot or a program on the machine
+      # that goes to the server directly is counted as itself.
+      TRUST_PROXY: web
+      RATE_LIMITS: ${RATE_LIMITS:-on}
+      API_REQUESTS_PER_ADDRESS: ${API_REQUESTS_PER_ADDRESS:-600}
+      SOCKET_CONNECTS_PER_MINUTE: ${SOCKET_CONNECTS_PER_MINUTE:-120}
+      # This machine's LiveKit (on the host network, 0.9.0: reached through the
+      # host's address on Docker's bridge, LIVEKIT_BIND), or one elsewhere
+      # (deploy/voice.sh elsewhere, 0.7.4): LIVEKIT_HOST is its API,
+      # LIVEKIT_URL where browsers connect (empty: /livekit here).
+      LIVEKIT_HOST: ${LIVEKIT_HOST:-http://${LIVEKIT_BIND:-172.17.0.1}:7880}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      TURN: ${TURN:-false}
+      TURN_DOMAIN: ${TURN_DOMAIN:-}
+      # The starting call limits and video quality (0.9.0), from setup's
+      # sizing (deploy/.env): the instance's settings until it's set up, and
+      # again when deploy/voice.sh size applies a new size.
+      CALL_PEOPLE_PER_SERVER: ${CALL_PEOPLE_PER_SERVER:-}
+      CALL_CAMERAS_PER_SERVER: ${CALL_CAMERAS_PER_SERVER:-}
+      CALL_SCREENS_PER_SERVER: ${CALL_SCREENS_PER_SERVER:-}
+      CALL_PEOPLE: ${CALL_PEOPLE:-}
+      CALL_CAMERAS: ${CALL_CAMERAS:-}
+      CALL_SCREENS: ${CALL_SCREENS:-}
+      CALL_TALKING: ${CALL_TALKING:-}
+      CALL_CHANNEL_PEOPLE: ${CALL_CHANNEL_PEOPLE:-}
+      CALL_SIZED_CORES: ${CALL_SIZED_CORES:-}
+      CAMERA_QUALITY: ${CAMERA_QUALITY:-}
+      SCREEN_QUALITY: ${SCREEN_QUALITY:-}
+      VOICE_QUALITY: ${VOICE_QUALITY:-}
+      # The host helper's folders (0.9.18), mounted below
+      HELPER_DIR: /helper
+    volumes:
+      - uploads:/data/uploads
+      # The host helper (0.9.18, deploy/helper.sh, installed with deploy/slandr helper install): the server writes its
+      # signed requests into the inbox, the only service that can, and reads the answers from the outbox, which it
+      # can't write. Nothing else here mounts either.
+      - ./helper/inbox:/helper/inbox
+      - ./helper/outbox:/helper/outbox:ro
+      # Its temporary files (0.10.0): data downloads, server archives and media zips can take gigabytes, so on disk, not
+      # in memory (a tmpfs counts against mem_limit); fontconfig's caches too (the image's HOME is /tmp)
+      - server_tmp:/tmp
+      # The work volume it shares with the video service (0.10.0, the image's VIDEO_SERVICE_DIR), and nothing else does
+      - video_work:/video
+    # The stores' network and the website's (nginx reaches it there; it reaches out for link previews, push, mail), and
+    # the tunnel's, where Health asks cloudflared whether it's ready (the server alone there without the tunnel)
+    networks: [default, data, tunnel]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      video: { condition: service_started }
+    pids_limit: 512
+    # The most memory it may use (0.10.2): SERVER_MEMORY in deploy/.env, 768m without it; then deploy/update.sh
+    # --no-pull (which refuses under 512m, or anything but a number with m or g). Node sizes its heap from it (432 MB
+    # at 768m, 560 MB at 1g); the rest is image work and what the system's allocator keeps, which the image's
+    # MALLOC_ARENA_MAX and VIPS_CONCURRENCY hold down (the Dockerfile; a line in deploy/.env overrides either).
+    # Health warns over 90% of it. Setup doesn't size it.
+    mem_limit: ${SERVER_MEMORY:-768m}
+
+  # The video service (0.10.0, S104; the Dockerfile's video stage, docker/video/runner.c): ffmpeg and ffprobe for the
+  # server's videos, run with their limits as a user of their own (uid 990). No network at all, nothing from deploy/.env
+  # (no env_file: no secrets), no capabilities, a read-only filesystem, and one volume, the work folder it shares with the
+  # server: not the uploads, not the server's processes or its /tmp. A video's original is copied there while it's worked
+  # on, and nowhere else. Stopped or not answering, videos are refused and Health says so. Its cap on processes and
+  # threads: ffmpeg starts a thread for each core, and 59 were measured at once with the video suites on 20 cores.
+  video:
+    <<: [*restart, *logging, *hardened]
+    build: { context: .., target: video }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-video:${SLANDR_TAG:-local}
+    network_mode: none
+    environment:
+      # Each run's address space, as the server's was before (docs/admins/storage.md)
+      VIDEO_MEMORY_MB: ${VIDEO_MEMORY_MB:-1536}
+    volumes:
+      - video_work:/video
+    pids_limit: 256
+    mem_limit: 768m
+
+  # The backup service (0.9.18): backs up the database, the uploads and deploy/.env into deploy/backups, the same
+  # folders deploy/backup.sh made (backup.sh hands the work to it while it runs, and deploy/restore.sh reads them), on
+  # its own nightly schedule and when Control panel → Backups asks. It takes its work from the jobs table in Postgres,
+  # never from Redis, and has no Docker socket and no way into the host: the database, the uploads read-only,
+  # deploy/backups, and deploy/ read-only for its .env (the folder, so a rewritten .env is seen). Its state volume is
+  # its own (copies off the machine will keep their keys there).
+  backup:
+    <<: [*restart, *logging, *hardened]
+    build: { context: .., target: backup }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-backup:${SLANDR_TAG:-local}
+    environment:
+      # As Slandr's own database role, like the server (0.10.0): it owns everything the service reads, writes and dumps,
+      # so the superuser runs nothing there its triggers could act on; the superuser only when the role was never made
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-${POSTGRES_USER:-slandr}}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/${POSTGRES_DB:-slandr}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
+      SLANDR_TAG: ${SLANDR_TAG:-local}
+      TZ: UTC
+    volumes:
+      - uploads:/uploads:ro
+      - ./backups:/backups
+      - .:/deploy:ro
+      # Its own, never in a backup and never in Postgres: that it's alive, its keys (the one the server seals a bucket's
+      # secret to, its SSH key), where copies off the machine go with their credentials and password, restic's cache
+      - backup_state:/state
+    # Only what it needs: root's way past file modes to read deploy/.env and the uploads (DAC_OVERRIDE), and to give
+    # each backup to the owner of deploy/backups (CHOWN, and FOWNER, without which copying .env fails); nothing else,
+    # no gaining more, and a read-only filesystem but its own folders (x-hardened)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    # …and the host helper's folders (deploy/helper, 0.9.18) covered by an empty one it can't write to: this container
+    # sees neither the requests, the answers nor the helper's own state, and couldn't leave a request there
+    tmpfs: [/tmp, '/deploy/helper:ro,size=4k,mode=0500']
+    # The database, and the website's network for copies off the machine
+    networks: [default, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    pids_limit: 128
+    mem_limit: 256m
+
+  web:
+    <<: [*restart, *logging, *hardened]
+    build: { context: .., target: web }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-web:${SLANDR_TAG:-local}
+    ports:
+      - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'
+    environment:
+      # A LiveKit elsewhere (0.7.4): its addresses, allowed in the security policy
+      LIVEKIT_CSP: ${LIVEKIT_CSP:-}
+      # This machine's LiveKit for /livekit (0.9.0): on the host network, at
+      # the host's address on Docker's bridge
+      LIVEKIT_UPSTREAM: ${LIVEKIT_BIND:-172.17.0.1}:7880
+      # Who may fetch the desktop app's packages at /desktop/ (0.9.21): signed-in accounts only, or open to anyone
+      DESKTOP_DOWNLOADS: ${DESKTOP_DOWNLOADS:-signed-in}
+      # Live connections one address may hold open at once (0.10.0): a campus or an office on one address needs more
+      SOCKETS_PER_ADDRESS: ${SOCKETS_PER_ADDRESS:-1000}
+      # …and how many it may start a minute (0.10.2): nginx refuses a flood past twice what the server takes
+      SOCKET_CONNECTS_PER_MINUTE: ${SOCKET_CONNECTS_PER_MINUTE:-120}
+      # The sign-up check's outside provider (k4d): hcaptcha, not offered in 0.10.0 (accepted and ignored; k4e brings the frame
+      # page its widget runs in); empty, none (the server reads the same line from .env)
+      SIGN_UP_CHECK_PROVIDER: ${SIGN_UP_CHECK_PROVIDER:-}
+      # Whom nginx believes X-Forwarded-For from (0.10.0, S94): setup and each start write it for Caddy, a tunnel or a
+      # proxy on this machine (lib.sh, web_trusts_network); a proxy elsewhere is yours to name. Empty, every private address
+      REAL_IP_FROM: ${REAL_IP_FROM:-}
+    volumes:
+      # The desktop app's packages, when this instance hands them out (0.9.7):
+      # served at /desktop/. Empty unless you put them there (docs: admins).
+      - ./desktop:/srv/desktop:ro
+      # How an update is going (0.9.18): update.sh writes update-status.json here (the step and the two versions, no
+      # secret), which the page shown while the server restarts reads (/updating.html)
+      - ./helper/public:/srv/helper-public:ro
+      # nginx's /media/ cache (up to 512 MB) and its logs (0.10.0): kept across updates, where they went with the container
+      - web_cache:/var/cache/nginx
+      - web_logs:/var/log/nginx/slandr
+    # As nginx's own user (uid 101, the image's since 0.10.0), allowed port 80 inside its container without a capability
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+      # Its connections to the server may reuse a local port still in TIME_WAIT (0.10.2): nginx opens one for each request
+      # it passes on, so one address's 1,447 requests a second used up its 28,232 ports in about 20 s, and every request
+      # then failed, everyone's (502)
+      net.ipv4.tcp_tw_reuse: 1
+    # The settings it writes as it starts (its entrypoint's scripts), and its process id
+    tmpfs: ['/etc/nginx/generated:uid=101,gid=101', /tmp]
+    pids_limit: 64
+    # Started as soon as the server is (0.9.18), not once it's healthy: while a new server starts (an update's
+    # migrations, a restart) nginx is already up to answer with the page that says so, where the site used to refuse
+    # every connection until the server was ready
+    depends_on:
+      server: { condition: service_started }
+    # (256 MB since 0.10.0: about 32 kB for each open live connection, and nginx holds up to about 4000)
+    mem_limit: 256m
+
+  # A Cloudflare Tunnel (COMPOSE_PROFILES=tunnel, 0.7.4): for homes that can't
+  # forward ports 80 and 443. It reaches out to Cloudflare, which sends the
+  # site's visitors back through it to the web container. Set the tunnel's
+  # public hostname to http://web:80 in Cloudflare; deploy/tunnel.sh on asks
+  # only for its token. Voice's audio can't go through it: use a LiveKit
+  # elsewhere, or forward the voice ports.
+  cloudflared:
+    <<: [*restart, *logging, *hardened]
+    image: cloudflare/cloudflared:2026.9.3@sha256:072c067d25ccbe61d46e18f0d0723255f2bb5304f7317caa95b27031520ff92c
+    profiles: [tunnel]
+    # Warnings and errors only (0.9.19), so its log holds no visitor's address past Docker's size cap. Its metrics
+    # (readiness, and its connections to Cloudflare) on the tunnel's network only, at its name there (1.0.0): its health
+    # check asks there, and so does Health from the server, the only other container on it (0.10.0 had them on its own
+    # loopback, which the server couldn't reach). One cloudflared only: the alias is its address, and a second one (say
+    # with --scale) gets both addresses for the name, often binds the first's and exits. It runs as the image's user
+    # (65532), writing nothing
+    command: ['tunnel', '--no-autoupdate', '--loglevel', 'warn', '--metrics', 'cloudflared-metrics:2000', 'run']
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    # The website's network, to reach Cloudflare and send visitors to web:80; the tunnel's, for its metrics
+    networks:
+      default:
+      tunnel:
+        aliases: [cloudflared-metrics]
+    healthcheck:
+      test: ['CMD', 'cloudflared', 'tunnel', '--metrics', 'cloudflared-metrics:2000', 'ready']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      web: { condition: service_healthy }
+    pids_limit: 64
+    mem_limit: 128m
+
+  # HTTPS with automatic certificates (COMPOSE_PROFILES=caddy). Caddy with the
+  # layer-4 plugin (docker/caddy/Dockerfile): with TURN=true it also carries
+  # calls through strict networks on 443, to LiveKit's TURN (0.5.0).
+  caddy:
+    <<: [*restart, *logging, *hardened]
+    build: { context: ../docker/caddy }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-caddy:${SLANDR_TAG:-local}
+    profiles: [caddy]
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:-}
+      # The temporary address it moved from (0.9.18), forwarded to DOMAIN; a name never served when there's none
+      MOVED_FROM: ${MOVED_FROM:-http://moved-from.invalid}
+      TURN: ${TURN:-false}
+      TURN_DOMAIN: ${TURN_DOMAIN:-}
+      # LiveKit's TURN port on the host network (0.9.0)
+      LIVEKIT_TURN: ${LIVEKIT_BIND:-172.17.0.1}:7883
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    # As a user of its own (uid 1001, the image's since 0.10.0: the certificates' volumes were root's before, and
+    # deploy/lib.sh gives them to it once), allowed ports 80 and 443 without a capability
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    tmpfs: [/tmp]
+    depends_on:
+      web: { condition: service_healthy }
+    pids_limit: 128
+    mem_limit: 256m
+
+  # Voice channels (COMPOSE_PROFILES=voice): LiveKit forwards the audio.
+  # Browsers reach its signaling through nginx at /livekit; the audio comes
+  # straight here on UDP 7882 (TCP 7881 as a fallback), so both ports must be
+  # open, and forwarded to this machine at home. It finds its public address
+  # with STUN. Its webhooks tell the server who joined and left. With TURN=true
+  # its TURN server also takes calls that can't reach those ports: Caddy ends
+  # the TLS for TURN_DOMAIN on 443 and passes them to LiveKit's TURN port
+  # (7883, with a PROXY header saying who they are).
+  #
+  # The STUN server browsers are given (0.9.19): this machine's own. Left to
+  # itself, LiveKit names Google's and Twilio's public STUN servers to every
+  # browser in a call (they then see its address), unless it runs a TURN server
+  # on UDP. So its TURN server is always on, on UDP 3478
+  # (LIVEKIT_TURN_UDP_PORT), and browsers are given only that: a STUN server
+  # (and a relay) of this machine's. Open UDP 3478 for it to help; closed,
+  # calls still connect as before. LiveKit itself still asks a public STUN
+  # server for this machine's own public address as it starts (no browser's).
+  #
+  # On the host network (0.9.0): Docker's port mapping capped LiveKit at about
+  # 45,000 packets a second on a Pi, half of what it does on the host network
+  # (measured on a Pi 5), as LiveKit's docs recommend. So it has no
+  # container address: the server, nginx and Caddy reach it at the host's
+  # address on Docker's bridge (LIVEKIT_BIND, 172.17.0.1 unless Docker is set
+  # up otherwise; deploy/voice.sh keeps it right), which is also the only
+  # address its signaling port (7880) listens on besides 127.0.0.1. Its TURN
+  # port for 443 (7883) listens on every address (LiveKit has no setting for
+  # it), and believes the PROXY header saying who a connection is from only
+  # from Slandr's own network (LIVEKIT_PROXY_TRUSTED, the range Docker gave it,
+  # which deploy/lib.sh reads after each start), where Caddy is; a host
+  # firewall rule lets that range, and only it, reach 7880 and 7883 (0.10.0).
+  # Its webhooks go in through nginx on this machine. A range of UDP ports
+  # instead of one (deploy/voice.sh ports range) gives a socket to each
+  # connection, for more people in calls.
+  #
+  # Whom its TURN relays to (0.10.0): anyone in a call gets its credentials, so
+  # left open it relayed to any address, Tailscale's 100.64/10 included. With
+  # TURN on 443 off it relays to nobody (it's only the browsers' STUN server);
+  # with it on, only to this machine's own public IPv4 addresses
+  # (LIVEKIT_TURN_PEER), where the calls it carries end: TURN_DOMAIN's, and the
+  # one LiveKit finds for itself over STUN and offers, when that differs (a
+  # Reserved IP). deploy/lib.sh writes them at each start, with
+  # LIVEKIT_TURN_DENY, every other IPv4 address as prefixes.
+  livekit:
+    <<: [*restart, *logging, *hardened]
+    # Slandr's LiveKit (0.10.0, K11): LiveKit 1.13.11 with one change, for the video meter (docker/livekit/PATCHES.md):
+    # the meter's hidden listeners make no camera send a layer for them alone, and ask for no keyframe of their own
+    # Tagged by LiveKit's version and Slandr's patch (docker/livekit/TAG, 0.10.0), not Slandr's version: an update
+    # makes LiveKit's container again, cutting calls in progress for about half a minute, only when this tag changes
+    build: { context: ../docker/livekit }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-livekit:1.13.11-slandr.2
+    profiles: [voice]
+    network_mode: host
+    # Not root (0.10.0): nobody's uid, with no capability (every port it opens is above 1024), so on the host's network
+    # it can't capture or forge packets (NET_RAW) as Docker's defaults let it
+    user: '65534:65534'
+    tmpfs: [/tmp]
+    pids_limit: 512
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: ['127.0.0.1', '${LIVEKIT_BIND:-172.17.0.1}']
+        rtc:
+          tcp_port: 7881
+          udp_port: ${LIVEKIT_UDP_PORT-7882}
+          port_range_start: ${LIVEKIT_PORT_RANGE_START:-40000}
+          port_range_end: ${LIVEKIT_PORT_RANGE_END:-49999}
+          use_external_ip: true
+          # With TURN on 443 (TURN_DOMAIN set), a participant LiveKit moves to TLS only loses the UDP TURN address, and
+          # LiveKit would add Google's and Twilio's STUN in its place: this entry, this machine's own TURN on UDP by its
+          # name (the username and password only fill the form browsers need; it's used as STUN), keeps them out (0.9.19)
+          turn_servers: [${TURN_DOMAIN:+{host: '${TURN_DOMAIN}', port: ${LIVEKIT_TURN_UDP_PORT:-3478}, protocol: udp, username: slandr-stun, credential: slandr-stun}}]
+          # Send-side bandwidth estimation (0.9.16): with LiveKit's default, someone whose network had a bad patch
+          # (delay, a capped upload) kept receiving others' video at half its frames for good after it cleared; with
+          # it the picture comes back at full rate (the bad-network suite, apps/server/test/calls).
+          congestion_control:
+            enabled: true
+            use_send_side_bwe: true
+        turn:
+          # On UDP always (the browsers' STUN server, above); on 443 through Caddy too with TURN=true, which is when
+          # TURN_DOMAIN is set (deploy/voice.sh clears it when TURN is off)
+          enabled: true
+          udp_port: ${LIVEKIT_TURN_UDP_PORT:-3478}
+          domain: ${TURN_DOMAIN:-}
+          tls_port: ${TURN_DOMAIN:+7883}
+          external_tls: true
+          proxy_protocol: true
+          proxy_protocol_trusted_cidrs: ['${LIVEKIT_PROXY_TRUSTED:-172.16.0.0/12}']
+          # Relays to nobody, or with TURN on 443 only to this machine (above); never to IPv6 (calls are on IPv4)
+          deny_peer_cidrs: [${LIVEKIT_TURN_DENY:-0.0.0.0/0}, '::/0']
+        # The codecs calls carry (0.10.0, K7): Opus (with RED), VP8 and H.264, what the app sends. The server checks each
+        # video's size and layers against the call's step, and VP9 and AV1 carry their layers inside one stream, where
+        # that check can't read them (a LiveKit elsewhere should carry the same list: docs/self-hosting/voice.md)
+        room:
+          enabled_codecs: [{ mime: audio/opus }, { mime: audio/red }, { mime: video/vp8 }, { mime: video/h264 }]
+        # Its warnings and errors only (0.9.19): at info it logs each connection's addresses, which Docker keeps by size
+        # alone; the request logs are kept 30 days at most
+        logging:
+          level: warn
+          pion_level: error
+        keys:
+          ${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:-}
+          urls: ['http://127.0.0.1:${HTTP_PORT:-80}/api/voice/webhook']
+      # Go frees memory lazily, so without a target LiveKit grows toward the
+      # cap during a big call and is killed there, ending every call. The
+      # target (85% of the cap) makes it clean up first.
+      GOMEMLIMIT: ${LIVEKIT_GOMEMLIMIT:-870MiB}
+    # About 2.5 MB per person in a voice channel, 5 MB with video (load
+    # tests, 0.5.1 and 0.9.0). Change both with deploy/voice.sh memory <size>;
+    # setup sizes them to the machine.
+    mem_limit: ${LIVEKIT_MEMORY:-1g}
+
+  # The video meter (0.10.0, K11, apps/meter): a hidden listener in each call that counts what each camera, screen and
+  # sound really sends, as LiveKit forwards it, and tells the server, which takes down what's past the call's limits
+  # (docs/admins/call-limits.md). It reads only sizes and counts, never what's said or shown, and keeps nothing. Off
+  # unless turned on (0.10.0): deploy/voice.sh meter on adds the meter profile and sets VIDEO_METER=on, beside this
+  # machine's LiveKit or one elsewhere; it costs CPU in every call it's in (docs/self-hosting/voice.md#the-video-meter).
+  # Its cost is close to fixed, so beside this machine's LiveKit, meter on takes 20 camera places off the instance and
+  # the same share off one server's (deploy/sizing.sh, METER_CAMERA_CUT): a Small VPS 5/25 → 1/5, measured; a Medium
+  # machine 10/50 → 6/30 and a Large one 20/100 → 16/80, worked out from that cost, not measured. A one-click platform
+  # lowers them by hand in Control panel → Voice and video: from the defaults, 1 and 5 (docs/admins/call-limits.md).
+  # On Slandr's network, beside the server it tells (signed with VIDEO_METER_SECRET, which the scripts make ahead so
+  # turning it on is one step), joining calls where the server does: LiveKit's signalling on the host's address on
+  # Docker's bridge (LIVEKIT_BIND), its media over UDP as anyone's (LiveKit's checks reach the meter's own address, so
+  # no hairpin is needed). As nobody (65534) from an image with nothing but the program.
+  meter:
+    <<: [*restart, *logging, *hardened]
+    build: { context: .., target: meter }
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-meter:${SLANDR_TAG:-local}
+    profiles: [meter]
+    user: '65534:65534'
+    environment:
+      METER_API: http://server:3000
+      METER_LIVEKIT_URL: ${LIVEKIT_URL:-ws://${LIVEKIT_BIND:-172.17.0.1}:7880}
+      VIDEO_METER_SECRET: ${VIDEO_METER_SECRET:?Set VIDEO_METER_SECRET (deploy/ scripts make one)}
+      METER_LOG: ${METER_LOG:-warn}
+      # Go's own target below the cap (as LiveKit's)
+      GOMEMLIMIT: 200MiB
+    networks: [default]
+    depends_on:
+      server: { condition: service_healthy }
+    # 15 MB in one call; about 80 MB in 25 calls with video, 134 MB settled (153 at its peak) with this room, where the
+    # old 100 MiB target held it at 91-95 MB and cost it 33-76% of a core; a third of a core in 25 calls (0.10.0's load test)
+    pids_limit: 128
+    mem_limit: 256m
+
+# IPv6 for the website (0.9.0): with it on, visitors over IPv6 reach Caddy
+# and nginx with their own address, so each phone or home gets its own rate
+# limits (the server keys IPv6 by its /64). Off, Docker still accepts IPv6 on
+# 80 and 443 but hands it over IPv4, and every IPv6 visitor arrives as one
+# address. Docker 28, Slandr's floor, gives the network its own range. Calls
+# stay on IPv4: LiveKit advertises its IPv4 address.
+networks:
+  default:
+    enable_ipv6: true
+  # Postgres and Redis (0.10.0): a network of their own with no way out, reached only by the server and the backup
+  # service, and (1.0.0) with Docker 28's isolated gateway, so it has no address on the machine either: a program or
+  # user on the machine, and LiveKit (network_mode: host), get no answer at Postgres's or Redis's address. Both
+  # families: a Docker set to give every new network IPv6 (daemon.json's default-network-opts) would otherwise put the
+  # machine on it over IPv6. Scripts reach Postgres through docker compose exec, never over a network. An install made
+  # before gets it made again once, alone (lib.sh's recreate_network, whenever these options differ from the
+  # network's), and the website stays up meanwhile.
+  data:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  # cloudflared's metrics (1.0.0): a network with no way out that only the server and cloudflared join, so Health
+  # reaches them and nginx, Caddy, the backup service, the meter and a container joined to the default network don't.
+  # The isolated gateway (Docker 28, Slandr's floor from 1.0.0; lib.sh's docker_version_refusal) gives the network no
+  # address on the machine either, so a program or user on the machine, and LiveKit (network_mode: host), get no answer
+  # at cloudflared's address, over IPv4 or (on a Docker that gives new networks IPv6) IPv6. Docker 27 refuses to make the
+  # network with it, and 26 ignores it. Without the tunnel the server is alone on it. (After data: lib.sh reads
+  # default's enable_ipv6 as the first one under networks.)
+  tunnel:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:
+  backup_state:
+  caddy_data:
+  caddy_config:
+  server_tmp:
+  video_work:
+  web_cache:
+  web_logs:

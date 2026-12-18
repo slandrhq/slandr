@@ -1,0 +1,9 @@
+{
+  "name": "@slandr/sites",
+  "private": true,
+  "description": "What deploys docs.slandr.dev and get.slandr.dev: wrangler, at one exact version, from this folder's own npm lockfile (sites/README.md)",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

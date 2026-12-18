@@ -1,0 +1,13 @@
+{
+  "id": "slandr",
+  "name": "Slandr",
+  "version": "1.0.0",
+  "description": "A community chat you run yourself: servers, channels, voice and video calls, direct messages, and data that stays on your machine.",
+  "logo": "slandr.svg",
+  "links": {
+    "github": "https://github.com/slandrhq/slandr",
+    "website": "https://slandr.dev",
+    "docs": "https://docs.slandr.dev/self-hosting"
+  },
+  "tags": ["chat", "community", "voice", "video", "discord-alternative"]
+}

@@ -1,0 +1,828 @@
+name: Release images
+
+# Each release's images (0.7.6), for deploy/update.sh to pull instead of
+# building: server, web, backup (0.9.18), video (0.10.0), caddy, livekit (0.10.0, docker/livekit) and meter
+# (0.10.0, apps/meter), for amd64
+# and arm64, tagged with the version (v0.7.6 → 0.7.6) and latest. They're in
+# GitHub's registry as ghcr.io/<owner>/slandr-<name>, with the repository's
+# own visibility.
+# And the sources of what the server image builds from others' releases (0.9.18): FFmpeg's, dav1d's and zlib's exact
+# tarballs, the versions and checksums the Dockerfile's ffmpeg stage pins, attached to the GitHub release (a draft
+# one made for the tag if there's none yet), so whoever gets an image gets the sources from the same place.
+# And the desktop app's packages (0.9.7): an AppImage and a .deb from a
+# Linux runner, the installer from a Windows runner, kept as the run's
+# artifacts. apps/desktop/scripts/upload.mjs (`gh run download` fetches them
+# first) signs the update files: from 1.0.0 the app looks at slandr.dev/desktop,
+# whose files name the packages on this tag's GitHub release (the desktop-release job attaches them from the run's
+# artifacts, and never replaces one there with other bytes); slandr.app's
+# folder, where upload.mjs also puts the packages, is 0.10.x apps' way to 1.0.0. With them (1.0.0), the staged npm lockfile of what the app ships (desktop-lock/), and the
+# source job's archive (scripts/source/archive.mjs: the web client and the desktop app at the tag, with the Linux leg's
+# lockfile in it), kept as the run's source artifact and attached to the release; upload.mjs puts it in the
+# instance's desktop/source/, which anyone may fetch.
+# And docs.slandr.dev (0.10.2, the docs job): the site built from docs/ at the tag and checked (pnpm check:docs), kept
+# as the run's docs-site-<tag> artifact, with the two Workers of sites/ built and sent nowhere. Then (1.0.0, the sites
+# job) the site goes online at docs.slandr.dev and the tag's deploy/get.sh at get.slandr.dev, through Cloudflare, from
+# Slandr's own repository's newest release only, never on a dry run (sites/README.md).
+# And, once the images are pushed, a build elsewhere that starts from them (0.9.19, the downstream job), if one is named.
+# Before any image is pushed, each is built for amd64 and scanned with Trivy (0.10.0 K6, the scan job): a fixable High
+# or Critical, or a secret, that .trivyignore.yaml doesn't name stops the release with nothing pushed. Each pushed image
+# carries its build's provenance (mode=max: the build args hold no secret) and an SBOM, and the release lists each
+# image's digest in IMAGES-<tag>.txt (the digests job). A dry run (Run workflow with dry_run ticked, on a branch or for a
+# tag) builds and scans every image for both platforms with the same provenance and SBOM, and pushes nothing, attaches
+# nothing and starts nothing downstream: how a change here is tried before a tag, and a scan's surprise found early.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'A release tag to publish again, such as v0.7.6 (with dry_run, empty tries the branch it runs on)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Dry run: build and scan every image, push nothing, attach nothing, start nothing downstream'
+        type: boolean
+        default: false
+
+# Every action is named by its full commit, with the release it is in the comment beside it, so a tag moved to other
+# code runs nothing new here (0.10.0 K6, S54). A new or bumped action is written the same way.
+# Nothing by default: each job names what it needs, so only the images job can push to the registry and no job
+# that runs build-time dependencies holds that token (0.10.0's walk, W12-2)
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  # Each image built for amd64 and scanned before any is pushed (0.10.0 K6). Its token reads packages only: the release's
+  # build cache (ghcr.io/<owner>/slandr-buildcache) is private, so it logs in to read it, and can't write anything.
+  scan:
+    name: scan ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: server
+            context: .
+            target: server
+          - image: web
+            context: .
+            target: web
+          - image: backup
+            context: .
+            target: backup
+          - image: caddy
+            context: docker/caddy
+            target: ''
+          - image: livekit
+            context: docker/livekit
+            target: ''
+          - image: meter
+            context: .
+            target: meter
+    steps:
+      # A dispatched tag is typed by a person, so it's read from the environment, never pasted into a script, and
+      # anything but v<n>.<n>.<n> stops here; a dry run with no tag tries the branch it was started on
+      - name: The tag
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          GIVEN: ${{ github.event.inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if printf '%s' "$TAG" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+'; then exit 0; fi
+          if [ "$DRY_RUN" = true ] && [ -z "$GIVEN" ]; then echo "A dry run of the branch this was started on."; exit 0; fi
+          echo "::error::That isn't a release tag (v<n>.<n>.<n>)"; exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Version and names
+        id: meta
+        env:
+          GIVEN: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_NAME: ${{ matrix.image }}
+        run: |
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
+          if [ -n "$GIVEN" ]; then [ "v$version" = "$GIVEN" ] || { echo "package.json says $version, the tag is $GIVEN"; exit 1; }; fi
+          owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "cache=ghcr.io/$owner/slandr-buildcache:$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        if: inputs.dry_run == true
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Log in to read the release's build cache
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build for amd64, into the runner's Docker
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+          tags: slandr-${{ matrix.image }}:scan
+          cache-from: type=registry,ref=${{ steps.meta.outputs.cache }}
+      # The video meter's binary links none of LiveKit's Go SDK's end-to-end encryption code (1.0.0,
+      # apps/meter/patches/PATCHES.md; its build stops on it for each platform too, apps/meter/patches/check.sh)
+      - name: 'The video meter: no end-to-end encryption code (scripts/check-no-e2ee.mjs)'
+        if: matrix.image == 'meter'
+        run: |
+          id=$(docker create slandr-meter:scan) && docker cp -q "$id:/usr/local/bin/slandr-meter" "$RUNNER_TEMP/slandr-meter" && docker rm "$id" > /dev/null
+          node scripts/check-no-e2ee.mjs "$RUNNER_TEMP/slandr-meter"
+      - name: Trivy (a fixable High or Critical, or a secret, stops the release)
+        env:
+          IMAGE_NAME: ${{ matrix.image }}
+          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
+        run: scripts/scan-image.sh "slandr-$IMAGE_NAME:scan"
+      # A dry run builds both platforms with the release's provenance and SBOM, into a file on the runner, and checks
+      # each platform has both: what the images job would push, without pushing it
+      - name: 'Dry run: both platforms, with provenance and SBOM'
+        if: inputs.dry_run == true
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: false
+          provenance: mode=max
+          sbom: true
+          outputs: type=oci,dest=${{ runner.temp }}/dry-run.tar
+          cache-from: type=registry,ref=${{ steps.meta.outputs.cache }}
+      - name: 'Dry run: each platform has its provenance and SBOM'
+        if: inputs.dry_run == true
+        env:
+          LAYOUT: ${{ runner.temp }}/dry-run.tar
+        run: python3 scripts/check-attestations.py "$LAYOUT" linux/amd64 linux/arm64
+
+  images:
+    name: ${{ matrix.image }}
+    needs: scan
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: server
+            context: .
+            target: server
+          - image: web
+            context: .
+            target: web
+          - image: backup
+            context: .
+            target: backup
+          - image: video
+            context: .
+            target: video
+          - image: caddy
+            context: docker/caddy
+            target: ''
+          - image: livekit
+            context: docker/livekit
+            target: ''
+          - image: meter
+            context: .
+            target: meter
+    steps:
+      # Before anything else: a dispatched tag is typed by a person, so it's read from the environment, never pasted
+      # into a script, and anything but v<n>.<n>.<n> stops the job here (0.10.0's walk, W12 N1)
+      - name: The tag
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+'; then echo "::error::That isn't a release tag (v<n>.<n>.<n>)"; exit 1; fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Version and names
+        id: meta
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_NAME: ${{ matrix.image }}
+        run: |
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
+          tag="$TAG"
+          # (CONTRIBUTING.md's release checklist: the one-click templates name the same version, which CI's
+          # deploy/test/templates.test.sh checks)
+          [ "v$version" = "$tag" ] || { echo "package.json says $version, the tag is $tag"; exit 1; }
+          owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          # Slandr's LiveKit is tagged by its own version and patch (docker/livekit/TAG, 0.10.0 k11f), not Slandr's: an
+          # update makes LiveKit's container again only when that tag changes
+          if [ "$IMAGE_NAME" = livekit ]; then
+            version=$(sed -n 's/^tag=//p' docker/livekit/TAG)
+            printf '%s' "$version" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+-slandr\.[0-9]+' || { echo "::error::docker/livekit/TAG names no tag like 1.13.11-slandr.1"; exit 1; }
+          fi
+          {
+            echo "image=ghcr.io/$owner/slandr-$IMAGE_NAME"
+            echo "cache=ghcr.io/$owner/slandr-buildcache:$IMAGE_NAME"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Slandr's LiveKit is pushed once under each of its tags (0.10.0 k11f): a release that keeps the tag keeps the
+      # image (pushed again, its digest would change and every update would make LiveKit's container again). Only the
+      # registry's "not found" means it isn't there; any other failure (the network, a 5xx) stops the job, so a hiccup
+      # never pushes the tag again.
+      - name: Slandr's LiveKit under this tag already?
+        id: have
+        if: matrix.image == 'livekit'
+        env:
+          REF: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+        run: |
+          if out=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$REF" 2> "$RUNNER_TEMP/inspect.err"); then
+            digest=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])' <<< "$out")
+            echo "$REF is there already ($digest): kept, not built again"
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif grep -qiE 'not found|manifest unknown' "$RUNNER_TEMP/inspect.err"; then
+            echo "$REF isn't there yet: built and pushed"
+          else
+            echo "::error::Couldn't tell whether $REF is there already, so nothing is pushed: $(tail -n 3 "$RUNNER_TEMP/inspect.err")"
+            exit 1
+          fi
+      - name: Build and push
+        id: push
+        if: steps.have.outputs.digest == ''
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+            ${{ steps.meta.outputs.image }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.title=slandr-${{ matrix.image }}
+          # The release's own cache, one per image (both platforms in it), in the registry as a private package
+          # (ghcr.io/<owner>/slandr-buildcache): only this job, the one holding packages: write, writes it, and nothing
+          # CI writes is read here. CI's GitHub Actions caches (ci.yml) are written by any run on main, and a tag's run
+          # could read only those, never an earlier release's (0.10.0 K6, S100). An image's first release after this
+          # change builds from nothing.
+          cache-from: type=registry,ref=${{ steps.meta.outputs.cache }}
+          cache-to: type=registry,ref=${{ steps.meta.outputs.cache }},mode=max,image-manifest=true,oci-mediatypes=true
+          # The build's provenance (its source commit, this workflow, the build args: none is a secret) and an SBOM of
+          # each platform's packages, as attestations beside the image (0.10.0 K6, S102). Signing waits for 1.0.0's
+          # public repository.
+          provenance: mode=max
+          sbom: true
+      # The pushed index's digest, for IMAGES-<tag>.txt (the digests job): the image an instance can pull by digest
+      - name: The image's digest
+        env:
+          NAME: ${{ steps.meta.outputs.image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          DIGEST: ${{ steps.have.outputs.digest || steps.push.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.image }}
+        run: |
+          printf '%s' "$DIGEST" | grep -qxE 'sha256:[0-9a-f]{64}' || { echo "::error::No digest from the push ($DIGEST)"; exit 1; }
+          printf '%s:%s@%s\n' "$NAME" "$VERSION" "$DIGEST" > "digest-$IMAGE_NAME.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.image }}
+          path: digest-${{ matrix.image }}.txt
+          retention-days: 7
+          if-no-files-found: error
+
+  # Each pushed image's digest, one line each, attached to the release as IMAGES-<tag>.txt (0.10.0 K6, S102): what the
+  # registry's tags pointed at when the release was made. The images job hands them over as artifacts, so it keeps
+  # packages: write only and this job, which writes the release, never holds it.
+  digests:
+    name: the images' digests
+    needs: images
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag="$TAG"
+          printf '%s' "$tag" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+' || { echo "::error::That isn't a release tag (v<n>.<n>.<n>)"; exit 1; }
+          cat digests/digest-*.txt | sort > "IMAGES-$tag.txt"
+          if grep -vxE "ghcr\.io/[a-z0-9._-]+/slandr-([a-z-]+:${tag#v}|livekit:[0-9]+\.[0-9]+\.[0-9]+-slandr\.[0-9]+)@sha256:[0-9a-f]{64}" "IMAGES-$tag.txt"; then echo "::error::A line above isn't an image's digest"; exit 1; fi
+          cat "IMAGES-$tag.txt"
+          gh release view "$tag" --repo "$REPO" >/dev/null 2>&1 || gh release create "$tag" --repo "$REPO" --draft --verify-tag --title "$tag" --notes "Slandr $tag" || gh release view "$tag" --repo "$REPO" >/dev/null
+          gh release upload "$tag" "IMAGES-$tag.txt" --repo "$REPO" --clobber
+
+  sources:
+    name: ffmpeg's sources
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Fetch and check them, as the Dockerfile does
+        run: |
+          # Read from the checkout by its full path: the downloads below run inside sources/
+          arg() { sed -n "s/^ARG $1=//p" "$GITHUB_WORKSPACE/Dockerfile"; }
+          ffmpeg=$(arg FFMPEG_VERSION); dav1d=$(arg DAV1D_VERSION); zlib=$(arg ZLIB_VERSION)
+          mkdir sources && cd sources
+          curl -fsSLO --retry 4 --retry-all-errors --connect-timeout 30 "https://ffmpeg.org/releases/ffmpeg-$ffmpeg.tar.xz"
+          curl -fsSLO --retry 4 --retry-all-errors --connect-timeout 30 "https://download.videolan.org/pub/videolan/dav1d/$dav1d/dav1d-$dav1d.tar.xz"
+          curl -fsSLO --retry 4 --retry-all-errors --connect-timeout 30 "https://github.com/madler/zlib/releases/download/v$zlib/zlib-$zlib.tar.gz"
+          printf '%s  %s\n' "$(arg FFMPEG_SHA256)" "ffmpeg-$ffmpeg.tar.xz" "$(arg DAV1D_SHA256)" "dav1d-$dav1d.tar.xz" "$(arg ZLIB_SHA256)" "zlib-$zlib.tar.gz" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Attach them to the release
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          tag="$TAG"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --verify-tag --title "$tag" --notes "Slandr $tag"
+          gh release upload "$tag" sources/* --clobber
+          # The release's Public Interface manifest (0.9.21): what it designates, as the tag carries it
+          cp "$GITHUB_WORKSPACE/interface/manifest.json" "PUBLIC-INTERFACE-$tag.json"
+          gh release upload "$tag" "PUBLIC-INTERFACE-$tag.json" --clobber
+      # The deployers' server (0.9.18): the release's notes name its invite on a line GitHub doesn't show, which
+      # instances read with their check for a newer Slandr (apps/server/src/lib/versionCheck.ts) and deploy/setup.sh
+      # prints. From the repository's DEPLOYERS_INVITE variable (Settings → Secrets and variables → Actions →
+      # Variables): an https invite address (https://<host>/i/<code>), or `none` once there's no server. Unset (no
+      # invite yet) or not in that shape, the notes are left as they are and the release goes on.
+      - name: Name the deployers' server in the notes
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never pasted into the script
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          INVITE: ${{ vars.DEPLOYERS_INVITE }}
+        run: |
+          tag="$TAG"
+          if [ -z "$INVITE" ]; then echo "No DEPLOYERS_INVITE set: the notes name no deployers' server."; exit 0; fi
+          if ! printf '%s' "$INVITE" | grep -qxE 'none|https://[a-z0-9.-]+/i/[A-Za-z0-9-]{3,64}'; then
+            echo "::warning::DEPLOYERS_INVITE isn't an https invite address (https://<host>/i/<code>) or none; the notes were left as they are."
+            exit 0
+          fi
+          gh release view "$tag" --json body -q .body > notes.md
+          # One line, the newest: an earlier one (a publish again, a changed invite) is replaced
+          grep -v 'slandr-deployers-server:' notes.md > notes.new || true
+          printf '\n<!-- slandr-deployers-server: %s -->\n' "$INVITE" >> notes.new
+          gh release edit "$tag" --notes-file notes.new
+
+  # A build that starts from this release's images (0.9.19): an edition's, made in another repository from each release.
+  # When the repository's DOWNSTREAM_WORKFLOW variable names a workflow (owner/repo/workflow.yml), it's started once every
+  # image is pushed, with the tag as its slandr_tag input, using the DOWNSTREAM_TOKEN secret (a token that may run that
+  # repository's workflows: Actions read and write on it alone). Unset, nothing happens.
+  downstream:
+    name: downstream build
+    needs: images
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Start it
+        env:
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          WORKFLOW: ${{ vars.DOWNSTREAM_WORKFLOW }}
+          GH_TOKEN: ${{ secrets.DOWNSTREAM_TOKEN }}
+        run: |
+          if [ -z "$WORKFLOW" ]; then echo "No DOWNSTREAM_WORKFLOW set: nothing to start."; exit 0; fi
+          if ! printf '%s' "$WORKFLOW" | grep -qxE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.ya?ml'; then
+            echo "::error::DOWNSTREAM_WORKFLOW should be owner/repo/workflow.yml"; exit 1
+          fi
+          if ! printf '%s' "$TAG" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+'; then echo "::error::$TAG isn't a release tag"; exit 1; fi
+          if [ -z "$GH_TOKEN" ]; then echo "::error::DOWNSTREAM_WORKFLOW is set but the DOWNSTREAM_TOKEN secret isn't"; exit 1; fi
+          repo=${WORKFLOW%/*} file=${WORKFLOW##*/}
+          gh workflow run "$file" --repo "$repo" -f slandr_tag="$TAG"
+          echo "Started $file in $repo for $TAG."
+
+  desktop:
+    name: desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.30.3
+      # No pnpm store from a cache: the one there is CI's, written by any run on main. The packages come from the
+      # lockfile, checked by their hashes (0.10.0 K6, S100).
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - name: The web client the app carries
+        run: pnpm --filter shared build && pnpm --filter client build
+      - name: Package
+        # Unsigned until a certificate is set up (apps/desktop/README.md).
+        run: node apps/desktop/scripts/package.mjs ${{ runner.os == 'Windows' && '--win' || '--linux' }}
+      # Electron's fuses (0.10.0 DA, S90), read back from the packaged binary: each of the seven as electron-builder.yml
+      # says, or the release stops before anything is kept
+      - name: The fuses, read back
+        run: node apps/desktop/scripts/fuses.mjs apps/dist
+      # 1.0.0 ships without encrypted messages: the package's app.asar and its copy of the web client
+      # (resources/client) carry none of their code, nor LiveKit's frame encryption (scripts/check-no-e2ee.mjs)
+      - name: No encrypted-messages code in the package
+        shell: bash
+        run: node scripts/check-no-e2ee.mjs --desktop apps/dist/${{ runner.os == 'Windows' && 'win-unpacked' || 'linux-unpacked' }}
+      # The share's sound helper for Windows 10 (0.10.2, apps/desktop/windows/share-sound): in the package, and it answers
+      # with this release's version (no capture: a runner has no sound)
+      - name: The share's sound helper, in the Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = 'apps/dist/win-unpacked/resources/share-sound/slandr-share-sound.exe'
+          if (-not (Test-Path $exe)) { throw "$exe is not in the package" }
+          $want = "slandr-share-sound $((Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version) protocol 1"
+          $said = (& $exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $said -ne $want) { throw "the helper says '$said' (exit $LASTEXITCODE), not '$want'" }
+          Write-Host $said
+      # The advisories in what the app ships (0.10.2): the staging install's own npm lockfile, read by OSV-Scanner
+      # against osv-scanner.toml as CI reads pnpm-lock.yaml. Once, on Linux: npm's lockfile names every platform's
+      # optional packages, so it reads for the Windows build too.
+      - name: The packaged app's advisories (OSV-Scanner)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/osv"
+          OSV_CACHE="$RUNNER_TEMP/osv" apps/desktop/scripts/scan-staged.sh apps/dist/desktop-lock/package-lock.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            apps/dist/*.AppImage
+            apps/dist/*.deb
+            apps/dist/*.exe
+            apps/dist/*.blockmap
+            apps/dist/latest*.yml
+            apps/dist/desktop-lock/package-lock.json
+          if-no-files-found: error
+
+  # The source of what this release hands out (1.0.0): the web client and the desktop app as they are at the tag, from
+  # the commit's objects (scripts/source/archive.mjs, scripts/source/paths.json's list), with the Linux leg's staged
+  # npm lockfile as apps/desktop/desktop-lock.json (the exact dependencies the packages carry). Kept as the run's
+  # source artifact for upload.mjs, and attached to the release beside ffmpeg's sources. A dry run makes and keeps it
+  # and attaches nothing.
+  source:
+    name: the source archive
+    needs: desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-*
+          path: desktop
+      - name: Make it
+        env:
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          set -euo pipefail
+          lock=desktop/desktop-ubuntu-latest/desktop-lock/package-lock.json
+          [ -f "$lock" ] || { echo "::error::The Linux leg kept no desktop-lock/package-lock.json"; exit 1; }
+          # The Windows leg ran its own npm install: the same lockfile, or said (the archive holds the Linux one)
+          win=desktop/desktop-windows-latest/desktop-lock/package-lock.json
+          if [ -f "$win" ] && ! cmp -s "$lock" "$win"; then echo "::warning title=Two desktop lockfiles::The Windows leg's staged lockfile differs from the Linux leg's; the source archive holds the Linux one"; fi
+          # A release's tag; a dry run on a branch takes its commit and package.json's version
+          if printf '%s' "$TAG" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+' && git rev-parse -q --verify "refs/tags/$TAG^{commit}" > /dev/null; then ref="$TAG"
+          elif [ "$DRY_RUN" = true ]; then ref=HEAD
+          else echo "::error::The tag $TAG isn't in the checkout"; exit 1; fi
+          node scripts/source/archive.mjs --ref "$ref" --out "$RUNNER_TEMP/source" --lock "$lock"
+          # (its first members, read whole: a head here would end tar early, which pipefail calls a failure)
+          cd "$RUNNER_TEMP/source" && sha256sum -c ./*.sha256 && tar -tzf ./*-source.tar.gz | sed -n '1,3p'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: source
+          path: ${{ runner.temp }}/source/
+          if-no-files-found: error
+      - name: Attach it to the release
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          tag="$TAG"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --verify-tag --title "$tag" --notes "Slandr $tag" || gh release view "$tag" >/dev/null
+          gh release upload "$tag" "$RUNNER_TEMP"/source/*-source.tar.gz "$RUNNER_TEMP"/source/*-source.tar.gz.sha256 --clobber
+
+  # The desktop packages on the release (1.0.0): the four that slandr.dev's signed update files name there (the
+  # installer, its .blockmap, the AppImage and the .deb), from this run's artifacts, on this repository's release of the
+  # tag (a draft made if there's none). After both legs, so a failed one attaches nothing. One there with other bytes
+  # (a run that built again) is never replaced: the run ends with a notice, and its packages are its artifacts only
+  # (apps/desktop/scripts/attach-release.sh says each case). Not the update files, which upload.mjs signs. It holds a
+  # write token, as digests, sources and source do, so it runs only its own script, from the workflow's commit, with
+  # gh: nothing installed, no build-time dependency. A dry run attaches nothing.
+  desktop-release:
+    name: the desktop packages on the release
+    needs: desktop
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/desktop/scripts/attach-release.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-*
+          path: desktop
+      - name: Attach them
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: apps/desktop/scripts/attach-release.sh "$TAG" "$REPO" desktop
+
+  # docs.slandr.dev, built from docs/ at the tag (0.10.2): the same build and check docs.yml runs on a PR, then the plain
+  # files kept as the run's artifact. It needs no image, and on a dry run it builds and checks the same.
+  docs:
+    name: docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # For the sites job: whether the site is at this tag, and the artifact it's in
+    outputs:
+      present: ${{ steps.site.outputs.present }}
+      artifact: ${{ steps.name.outputs.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      # A tag from before the site (0.10.2) has no docs package: publishing such a tag again (the tag input) skips the
+      # rest of this job with a notice, rather than failing it
+      - name: Is the site at this tag
+        id: site
+        run: |
+          if [ -f docs/package.json ]; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=No docs site at this tag::docs/package.json isn't at this tag (the site came with 0.10.2), so the docs job builds nothing"
+            echo 'present=false' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: steps.site.outputs.present == 'true'
+        with:
+          version: 10.30.3
+      # No pnpm store from a cache, as in the desktop job: the packages come from the lockfile, checked by their hashes
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.site.outputs.present == 'true'
+        with:
+          node-version: '24'
+      # VitePress and what it brings, nothing of the app's
+      - name: Install the docs package
+        if: steps.site.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile --filter @slandr/docs
+      - name: The check's tests, and the headings' ids
+        if: steps.site.outputs.present == 'true'
+        run: node --test scripts/check-docs.test.mjs docs/.vitepress/slug.test.mjs
+      - name: Build the site
+        if: steps.site.outputs.present == 'true'
+        run: pnpm docs:build
+      # The app's links, the anchors, the pages, and the output's _headers (its CSP covers each inline script) and
+      # _redirects
+      - name: Check the links, the anchors, the pages and the headers
+        if: steps.site.outputs.present == 'true'
+        run: pnpm check:docs
+      # An artifact's name can't hold a "/": a dry run on a branch such as feature/x keeps docs-site-feature-x
+      - name: The artifact's name
+        if: steps.site.outputs.present == 'true'
+        id: name
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: printf 'name=docs-site-%s\n' "${TAG//\//-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.site.outputs.present == 'true'
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: docs/.vitepress/dist
+          if-no-files-found: error
+      # The two Workers (sites/README.md) built as wrangler would send them, and sent nowhere: this job holds no
+      # Cloudflare token, on a dry run or a real one. get.slandr.dev's answers are tested first. A tag from before the
+      # sites (1.0.0) has no sites/: the step is skipped
+      - name: The sites' Workers, built and not sent
+        if: steps.site.outputs.present == 'true' && hashFiles('sites/package-lock.json') != ''
+        working-directory: sites
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test get/answer.test.mjs
+          for site in docs get; do
+            npx --no-install wrangler deploy -c "$site/wrangler.jsonc" --dry-run --outdir "$RUNNER_TEMP/wrangler-$site"
+          done
+      # The sites job deploys from a tag alone (the docs environment lets only v* tags in): a tag published again from
+      # a branch says so here and how to run it, rather than failing at the environment's gate
+      - name: The sites deploy from a tag
+        if: inputs.dry_run != true && github.ref_type != 'tag' && github.repository == 'slandrhq/slandr' && steps.site.outputs.present == 'true'
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: echo "::notice title=Sites not deployed::This run started from a branch, not a tag, so docs.slandr.dev and get.slandr.dev stay as they are. To deploy them for $TAG, run it from the tag itself - gh workflow run release.yml --ref $TAG -f tag=$TAG"
+
+  # docs.slandr.dev and get.slandr.dev online (1.0.0): the docs job's site as Cloudflare Workers static assets (the
+  # slandr-docs Worker), and the tag's deploy/get.sh as the slandr-get Worker, each on its own custom domain, with
+  # wrangler at the exact version sites/package-lock.json holds (scripts/check-pins.mjs, rule 7). sites/README.md
+  # says what each answers and how to undo a deploy.
+  #   - Only from Slandr's own repository, the one the job's if names: a fork's run, or a copy's anywhere else, builds
+  #     and checks the site above and deploys nothing, and has no docs environment to deploy with.
+  #   - Only the newest release: a tag published again after a newer one (the tag input), or a pre-release, deploys
+  #     nothing and says so, so the sites never go back to an older release. One deploy at a time (a third run queued
+  #     behind two is cancelled by GitHub: run it again). Only once the images are pushed and their digests attached to
+  #     the release (needs digests), and only from a tag. To mend a failed sites run: gh run rerun <run-id> --failed
+  #     (or --job <id>) first; only when it can't be re-run, gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z,
+  #     which re-runs the whole release (scan, desktop, sources re-attached; from a branch, the docs job's notice says so).
+  #   - Never on a dry run, as the images, digests and downstream jobs.
+  #   - environment: docs holds the CLOUDFLARE_API_TOKEN secret (it edits Workers anywhere in the account, and routes
+  #     on slandr.dev: sites/README.md says which permissions) and the CLOUDFLARE_ACCOUNT_ID variable, and lets only
+  #     tags starting with v deploy. The token is in the two deploy steps' environment alone, never in the install's.
+  #   - Each site is fetched back after its deploy: get.slandr.dev's bytes must be deploy/get.sh's (SHA-256) as
+  #     text/plain; charset=utf-8, and docs.slandr.dev must answer the site's own index.html and its quick-path page
+  #     byte for byte (that page prints get.sh's SHA-256 and holds an email-like address, so a zone feature that
+  #     rewrites HTML fails it), or Cloudflare Access's sign-in while Access still closes it (a notice, not a failure).
+  sites:
+    name: docs.slandr.dev and get.slandr.dev
+    needs: [docs, digests]
+    if: inputs.dry_run != true && github.repository == 'slandrhq/slandr' && github.ref_type == 'tag' && needs.docs.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: docs
+    permissions:
+      contents: read
+    concurrency:
+      group: sites
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Is this the newest release
+        id: newest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never pasted into the script: a dispatched tag is typed by a person
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          # The tag the docs environment let in is the tag deployed: run it from the tag it publishes
+          if [ "$TAG" != "$GITHUB_REF_NAME" ]; then
+            echo "::notice title=Not this run's tag::This run is from $GITHUB_REF_NAME but publishes $TAG, so docs.slandr.dev and get.slandr.dev stay as they are: gh workflow run release.yml --ref $TAG -f tag=$TAG"
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ ! -f sites/package-lock.json ]; then
+            echo "::notice title=No sites at this tag::sites/ isn't at $TAG (it came with 1.0.0), so nothing is deployed"
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref')
+          newest=$(printf '%s\n' "$refs" | sed 's|^refs/tags/||' | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
+          if [ -n "$newest" ] && [ "$TAG" = "$newest" ]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Not the newest release::$TAG isn't the newest release (${newest:-none found}), so docs.slandr.dev and get.slandr.dev stay as they are"
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.newest.outputs.deploy == 'true'
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: steps.newest.outputs.deploy == 'true'
+        with:
+          name: ${{ needs.docs.outputs.artifact }}
+          path: docs/.vitepress/dist
+      # wrangler and what it brings, from sites/package-lock.json by their hashes, with no install scripts and no token
+      - name: Install wrangler
+        if: steps.newest.outputs.deploy == 'true'
+        working-directory: sites
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Deploy docs.slandr.dev
+        if: steps.newest.outputs.deploy == 'true'
+        working-directory: sites
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: npx --no-install wrangler deploy -c docs/wrangler.jsonc --tag "$TAG" --message "Slandr $TAG"
+      - name: Deploy get.slandr.dev
+        if: steps.newest.outputs.deploy == 'true'
+        working-directory: sites
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: npx --no-install wrangler deploy -c get/wrangler.jsonc --tag "$TAG" --message "Slandr $TAG"
+      # A new custom domain can take a few minutes for its certificate: up to 10 minutes of tries
+      - name: get.slandr.dev is deploy/get.sh
+        if: steps.newest.outputs.deploy == 'true'
+        run: |
+          want=$(sha256sum deploy/get.sh | cut -d' ' -f1)
+          for try in $(seq 1 30); do
+            got='' type=''
+            if curl -fsS --proto '=https' --max-time 20 -D "$RUNNER_TEMP/get.headers" -o "$RUNNER_TEMP/get.sh" https://get.slandr.dev/; then
+              got=$(sha256sum "$RUNNER_TEMP/get.sh" | cut -d' ' -f1)
+              type=$(tr -d '\r' < "$RUNNER_TEMP/get.headers" | grep -i '^content-type:' | tail -n 1 | cut -d' ' -f2-)
+              if [ "$got" = "$want" ] && [ "$type" = 'text/plain; charset=utf-8' ]; then
+                echo "get.slandr.dev serves deploy/get.sh: SHA-256 $got, $type"
+                exit 0
+              fi
+            fi
+            echo "Try $try: ${got:-no answer} ${type:+($type)}, want $want (text/plain; charset=utf-8)"
+            sleep 20
+          done
+          echo "::error title=get.slandr.dev::get.slandr.dev doesn't serve this tag's deploy/get.sh (SHA-256 $want) as text/plain; charset=utf-8 after 30 tries: sites/README.md says how to look and how to undo"
+          exit 1
+      # At 200 (Access off), two pages byte for byte: index.html, and the quick path's page, which prints get.sh's
+      # SHA-256 and holds git@github.com, so Cloudflare rewriting HTML (Email Address Obfuscation, Rocket Loader, Web
+      # Analytics' beacon, Zaraz) or a site from another build fails it
+      - name: docs.slandr.dev is the site
+        if: steps.newest.outputs.deploy == 'true'
+        run: |
+          index=docs/.vitepress/dist/index.html page=docs/.vitepress/dist/self-hosting/quick-path.html
+          want=$(sha256sum "$index" | cut -d' ' -f1)
+          wantpage=$(sha256sum "$page" | cut -d' ' -f1)
+          script=$(sha256sum deploy/get.sh | cut -d' ' -f1)
+          if ! grep -qF "$script" "$page"; then
+            echo "::error title=docs.slandr.dev::The built quick-path page doesn't print deploy/get.sh's SHA-256 ($script)"
+            exit 1
+          fi
+          for try in $(seq 1 30); do
+            got='' gotpage='' answer=''
+            answer=$(curl -sS --proto '=https' --max-time 20 -o "$RUNNER_TEMP/index.html" -w '%{http_code} %{redirect_url}' https://docs.slandr.dev/ || true)
+            code=${answer%% *} to=${answer#* }
+            if [ "$code" = 200 ]; then
+              got=$(sha256sum "$RUNNER_TEMP/index.html" | cut -d' ' -f1)
+              if [ "$got" = "$want" ] && curl -fsS --proto '=https' --max-time 20 -o "$RUNNER_TEMP/quick-path.html" https://docs.slandr.dev/self-hosting/quick-path; then
+                gotpage=$(sha256sum "$RUNNER_TEMP/quick-path.html" | cut -d' ' -f1)
+                if [ "$gotpage" = "$wantpage" ] && grep -qF "$script" "$RUNNER_TEMP/quick-path.html"; then
+                  echo "docs.slandr.dev serves this tag's site, open to anyone (index.html SHA-256 $got; /self-hosting/quick-path $gotpage, printing get.sh's $script)"
+                  exit 0
+                fi
+              fi
+            elif [ "${code#3}" != "$code" ] && printf '%s' "$to" | grep -qE '^https://[a-z0-9-]+\.cloudflareaccess\.com/'; then
+              echo "::notice title=docs.slandr.dev is closed::Cloudflare Access still closes docs.slandr.dev (it answered $code to its sign-in), so only its people see this deploy. At launch, remove Access from docs.slandr.dev, then run this job again so it checks the pages (sites/README.md)"
+              exit 0
+            fi
+            echo "Try $try: ${answer:-no answer} ${got:+(index.html $got)} ${gotpage:+(quick-path $gotpage)}, want 200 with index.html $want and quick-path $wantpage, or Access's sign-in"
+            sleep 20
+          done
+          echo "::error title=docs.slandr.dev::docs.slandr.dev answers neither this tag's site nor Access's sign-in after 30 tries. If index.html matched and the quick path didn't, Cloudflare is rewriting the pages (Email Address Obfuscation, Rocket Loader, Web Analytics, Zaraz: turn them off for docs.slandr.dev). sites/README.md says how to look and how to undo"
+          exit 1

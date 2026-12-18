@@ -1,0 +1,27 @@
+{
+  "slandrTheme": 4,
+  "name": "Arcade",
+  "author": "Candr",
+  "base": "midnight",
+  "tokens": {
+    "paper": "6 10 22", "sidebar": "9 14 30", "panel": "12 18 38", "surface": "18 26 52",
+    "ink": "232 240 255", "ink-soft": "190 204 235", "muted": "130 146 190",
+    "line": "26 36 72", "edge": "38 52 100", "faint": "60 78 140",
+    "selected": "27 40 88", "hover": "20 30 64", "track": "50 66 120",
+    "accent": "190 255 60", "accent-dark": "210 255 120", "accent-soft": "40 56 8",
+    "accent-ink": "200 255 100", "on-accent": "12 20 0", "wordmark": "60 220 255",
+    "danger": "255 92 108", "danger-soft": "48 16 34", "danger-ink": "255 179 187",
+    "danger-line": "104 38 62", "danger-muted": "230 138 149", "leave": "224 80 94",
+    "pin": "255 208 64", "mark": "60 56 120", "ok": "70 240 170", "warn": "255 208 64",
+    "font-display": "'Press Start 2P', ui-monospace, monospace"
+  },
+  "corners": { "control": 0, "card": 0, "pill": 0, "avatar": 0 },
+  "backdrop": {
+    "layers": [{ "type": "grid", "color": "60 220 255", "strength": 7, "size": 64, "angle": 45, "motion": { "type": "scroll", "speed": 57 } }],
+    "paper": 60, "sidebar": 100, "panel": 100, "header": 100
+  },
+  "glow": { "color": "190 255 60", "strength": 60 },
+  "display": { "size": 62, "weight": 400 },
+  "depth": "shadow",
+  "fonts": [{ "family": "Press Start 2P", "file": "fonts/press-start-2p.woff2", "weight": 400 }]
+}

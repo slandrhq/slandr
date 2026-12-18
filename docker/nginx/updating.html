@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- The page nginx shows while Slandr's server is down (0.9.18): an update replacing it, or a restart. Static, with
+     its script beside it (/updating.js; the security policy allows only scripts from here). It reads how an update
+     is going from /update-status.json (deploy/update.sh writes it: the step and the two versions, nothing else) and
+     comes back by itself when the server answers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Slandr is restarting</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: 'Newsreader'; font-weight: 200 800; font-display: swap; src: url(/fonts/newsreader-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Public Sans'; font-weight: 100 900; font-display: swap; src: url(/fonts/public-sans-latin.woff2) format('woff2'); }
+:root { color-scheme: light; --paper: #f6f3ec; --ink: #23211d; --muted: #605a4e; --track: #d9d2c1; --accent: #7b1b4e; --code: #fffdf8; --line: #e0d9ca; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --paper: #1f1f1f; --ink: #dcdcdc; --muted: #a6a6a6; --track: #484848; --accent: #da92bd; --code: #2d2d2d; --line: #3c3c3c; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font: 15px/1.5 'Public Sans', system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 22vh 16px 48px; text-align: center; }
+svg { width: 56px; height: 56px; display: block; margin: 0 auto; }
+h1 { margin: 20px 0 0; font: 600 30px/1.2 'Newsreader', Georgia, serif; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.lead { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
+.bar { margin: 22px auto 0; width: min(320px, 100%); height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .4s ease; }
+.note { margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+code { display: inline-block; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--code); font: 13px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; text-align: left; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="17 17.5 166 166" role="img" aria-label="Slandr"><defs><mask id="s-mark" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><g transform="rotate(-90 100 78) translate(100 78) scale(1.12) translate(-100 -78) translate(100 78) scale(0.5) translate(-100 -82)" fill="#000"><path d="M154 30 H100 C78 30 64 42 64 56 C64 74 82 79 100 82 C118 85 136 90 136 108 C136 124 122 134 100 134 H46" fill="none" stroke="#000" stroke-width="36" stroke-linejoin="round"/><polygon points="154,48 100,48 100,12 118,12 154,-24"/><polygon points="46,116 100,116 100,152 82,152 46,188"/></g></mask></defs><path d="M52 18 H148 A34 34 0 0 1 182 52 V104 A34 34 0 0 1 148 138 H97 L52 183 V138 A34 34 0 0 1 18 104 V52 A34 34 0 0 1 52 18 Z" style="fill: var(--accent)" mask="url(#s-mark)"/></svg>
+  <div role="status" aria-live="polite">
+    <h1 id="title">Slandr is restarting</h1>
+    <p class="lead" id="line">It’s back in a moment.</p>
+    <div class="bar" id="bar" hidden><span></span></div>
+  </div>
+  <p class="note" id="note">This page checks every few seconds and takes you back when it’s done. Usually about a minute.</p>
+  <div id="stuck" hidden>
+    <p class="note">If that’s you: on the machine, run</p>
+    <code>deploy/slandr helper status</code>
+    <p class="note" style="margin-top:10px">It prints what happened and the commands for going back.</p>
+  </div>
+</main>
+<script src="/updating.js"></script>
+</body>
+</html>

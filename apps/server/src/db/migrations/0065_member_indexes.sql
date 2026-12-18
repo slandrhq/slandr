@@ -1,0 +1,2 @@
+CREATE INDEX "member_roles_server_idx" ON "member_roles" USING btree ("server_id","user_id");--> statement-breakpoint
+CREATE INDEX "server_members_server_idx" ON "server_members" USING btree ("server_id");

@@ -1,0 +1,149 @@
+--- a/pkg/rtc/mediatracksubscriptions.go
++++ b/pkg/rtc/mediatracksubscriptions.go
+@@ -17,6 +17,7 @@
+ import (
+ 	"errors"
+ 	"slices"
++	"strings"
+ 	"sync"
+ 
+ 	"github.com/livekit/protocol/codecs/mime"
+@@ -90,6 +91,22 @@
+ 	return ok
+ }
+ 
++// Slandr (0.10.0, K11; docker/livekit/PATCHES.md): Slandr's video meter (apps/meter) is a hidden listener that measures
++// what each camera, screen and sound really sends. It must see every layer anyone receives, and must neither make a
++// sender send a layer nobody else receives (dynacast) nor ask a sender for a keyframe a sender could notice. Its token,
++// minted only by Slandr's server (POST /api/voice/meter), carries all of: the hidden grant, no publishing, an identity
++// starting slandr-meter- and the token attribute slandr.meter=1. No one else's token is minted with that attribute.
++const slandrMeterAttribute = "slandr.meter"
++
++// IsSlandrMeter says whether a participant is one of Slandr's video meter's listeners (by its token's grants).
++func IsSlandrMeter(p types.LocalParticipant) bool {
++	if p == nil || !p.Hidden() || !strings.HasPrefix(string(p.Identity()), "slandr-meter-") {
++		return false
++	}
++	g := p.ClaimGrants()
++	return g != nil && g.Video != nil && !g.Video.GetCanPublish() && g.Attributes[slandrMeterAttribute] == "1"
++}
++
+ // AddSubscriber subscribes sub to current mediaTrack
+ func (t *MediaTrackSubscriptions) AddSubscriber(sub types.LocalParticipant, wr *WrappedReceiver) (types.SubscribedTrack, error) {
+ 	trackID := t.params.MediaTrack.ID()
+@@ -103,6 +120,12 @@
+ 	}
+ 	t.subscribedTracksMu.Unlock()
+ 
++	// Slandr: the meter's listeners never decide which layers a sender sends; they receive the layers others ask for
++	onMaxQuality := t.onSubscriberMaxQualityChange
++	if IsSlandrMeter(sub) {
++		onMaxQuality = nil
++	}
++
+ 	subTrack, err := NewSubscribedTrack(SubscribedTrackParams{
+ 		ReceiverConfig:              t.params.ReceiverConfig,
+ 		SubscriberConfig:            t.params.SubscriberConfig,
+@@ -119,7 +142,7 @@
+ 			delete(t.subscribedTracks, subscriberID)
+ 			t.subscribedTracksMu.Unlock()
+ 		},
+-		OnSubscriberMaxQualityChange: t.onSubscriberMaxQualityChange,
++		OnSubscriberMaxQualityChange: onMaxQuality,
+ 		OnSubscriberAudioCodecChange: t.onSubscriberAudioCodecChange,
+ 	})
+ 	if err != nil {
+--- a/pkg/rtc/subscribedtrack.go
++++ b/pkg/rtc/subscribedtrack.go
+@@ -148,6 +148,7 @@
+ 		Pacer:              params.Subscriber.GetPacer(),
+ 		Trailer:            trailer,
+ 		StripPacketTrailer: stripPacketTrailer,
++		SlandrMeter:        IsSlandrMeter(params.Subscriber),
+ 		Logger: LoggerWithTrack(
+ 			params.Subscriber.GetLogger().WithComponent(sutils.ComponentSub),
+ 			params.MediaTrack.ID(),
+--- a/pkg/sfu/downtrack.go
++++ b/pkg/sfu/downtrack.go
+@@ -251,8 +251,19 @@
+ 	EnableStartAtDesiredQuality    bool
+ 	RTXBudget                      RTXBudgetConfig
+ 	Listener                       DownTrackListener
++	// Slandr (docker/livekit/PATCHES.md): a downtrack of Slandr's video meter. It starts and switches layers on keyframes
++	// someone else causes, and asks for one itself only while it hasn't started on a layer the sender is sending, in its
++	// first SlandrMeterAskFor, at most once every SlandrMeterAskEvery: so a meter that joins a call already running (a
++	// restart) isn't blind until the next keyframe, and a sender never sees a meter's keyframe request at any other time
++	SlandrMeter bool
+ }
+ 
++// Slandr: the meter's capped keyframe requests (at most three a downtrack, all in its first 30 s, only until it starts)
++const (
++	SlandrMeterAskFor   = 30 * time.Second
++	SlandrMeterAskEvery = 10 * time.Second
++)
++
+ // DownTrack implements webrtc.TrackLocal, is the track used to write packets
+ // to SFU Subscriber, the track handle the packets for simple, simulcast
+ // and SVC Publisher.
+@@ -347,6 +358,7 @@
+ 	keyFrameRequesterCh       chan struct{}
+ 	keyFrameRequesterChClosed bool
+ 	keyFrameRequesterWakeups  atomic.Uint32
++	slandrMeterAskedAt        time.Time // Slandr: when the meter's downtrack last asked for a keyframe (keyFrameRequester's only)
+ 
+ 	retransmitChMu     sync.RWMutex
+ 	retransmitCh       chan struct{}
+@@ -951,6 +963,23 @@
+ 	d.keyFrameRequesterChMu.RUnlock()
+ }
+ 
++// slandrMeterMayAsk: any other downtrack may always ask; the meter's, only within its cap (DownTrackParams.SlandrMeter),
++// and only for a layer the sender is sending (one nobody receives isn't sent, and asking for it would only be seen)
++func (d *DownTrack) slandrMeterMayAsk(layer int32) bool {
++	if !d.params.SlandrMeter {
++		return true
++	}
++	if available, _ := d.Receiver().GetLayeredBitrate(); !slices.Contains(available, layer) {
++		return false
++	}
++	now := time.Now()
++	if now.Sub(time.Unix(0, d.createdAt)) > SlandrMeterAskFor || (!d.slandrMeterAskedAt.IsZero() && now.Sub(d.slandrMeterAskedAt) < SlandrMeterAskEvery) {
++		return false
++	}
++	d.slandrMeterAskedAt = now
++	return true
++}
++
+ func (d *DownTrack) keyFrameRequester() {
+ 	getInterval := func() time.Duration {
+ 		interval := min(max(2*d.rtpStats.GetRtt(), keyFrameIntervalMin), keyFrameIntervalMax)
+@@ -979,7 +1008,7 @@
+ 		d.keyFrameRequesterWakeups.Inc()
+ 
+ 		locked, layer := d.forwarder.CheckSync()
+-		if !locked && layer != buffer.InvalidLayerSpatial && d.writable.Load() {
++		if !locked && layer != buffer.InvalidLayerSpatial && d.writable.Load() && d.slandrMeterMayAsk(layer) {
+ 			d.params.Logger.Debugw("sending PLI for layer lock", "layer", layer)
+ 			d.Receiver().SendPLI(layer, false)
+ 			d.rtpStats.UpdateLayerLockPliAndTime(1)
+@@ -2083,7 +2112,8 @@
+ 	pliOnce := true
+ 	sendPliOnce := func() {
+ 		_, layer := d.forwarder.CheckSync()
+-		if pliOnce {
++		// Slandr: the meter's own RTCP never asks a sender for a keyframe
++		if pliOnce && !d.params.SlandrMeter {
+ 			if layer != buffer.InvalidLayerSpatial {
+ 				d.params.Logger.Debugw("sending PLI RTCP", "layer", layer)
+ 				d.Receiver().SendPLI(layer, false)
+--- a/pkg/service/roommanager.go
++++ b/pkg/service/roommanager.go
+@@ -159,6 +159,8 @@
+ 			AgentProtocol: agent.CurrentProtocol,
+ 			Region:        conf.Region,
+ 			NodeId:        string(currentNode.NodeID()),
++			// Slandr: tells the video meter its listeners are left out of dynacast (docker/livekit/PATCHES.md)
++			DebugInfo: "slandr-meter-listener/1",
+ 		},
+ 	}
+ 

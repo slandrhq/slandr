@@ -1,0 +1,24 @@
+/* "Updating Slandr" (0.9.18): the app's own small window while an update
+   installs, in the page's colors like the screen share picker (share.css has
+   the full color board and where it comes from). Light values here, Dark
+   under [data-theme="dark"], and whatever the page reported set on the root
+   by updating.js over them. */
+:root {
+  --paper: #f6f3ec; --ink: #23211d; --muted: #605a4e; --edge: #d8d1c2; --accent: #7b1b4e;
+}
+:root[data-theme="dark"] {
+  --paper: #1f1f1f; --ink: #dcdcdc; --muted: #969696; --edge: #424242; --accent: #e3a8cb;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.45 'Public Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+/* No bar of the system's: the whole card is what it's dragged by, inside a hairline like the picker's. */
+.card { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 24px 28px; border: 1px solid var(--edge); text-align: center; -webkit-app-region: drag; }
+.mark { width: 44px; height: 44px; color: var(--accent); }
+h1 { margin: 14px 0 0; font: 600 20px/1.25 Newsreader, Georgia, serif; letter-spacing: -.01em; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.spin { width: 22px; height: 22px; margin-top: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; animation: spin 1s linear infinite; }
+/* While the shell takes the window's picture for the hand-over (Windows), the spinner steps out: the stand-in draws its own. */
+.spin.away { visibility: hidden; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }

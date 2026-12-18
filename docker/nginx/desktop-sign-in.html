@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- What nginx answers for the desktop app's packages to someone not signed in (0.9.21, DESKTOP_DOWNLOADS=signed-in):
+     the 401 page for /desktop/ (docker/nginx/nginx.conf's @desktop_sign_in). Static, no script. The installed app's
+     updater gets the same 401 and says "Sign in to … in the app to get updates" on This computer. Its last line (1.0.0)
+     is the source: /desktop/source/ answers anyone (nginx.conf), and Slandr builds 0.9.1 to 0.10.2 link a GitHub
+     address as their source that isn't public (0.8.0 and 0.9.0 link a page there; earlier ones name none). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign in to download Slandr</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: 'Newsreader'; font-weight: 200 800; font-display: swap; src: url(/fonts/newsreader-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Public Sans'; font-weight: 100 900; font-display: swap; src: url(/fonts/public-sans-latin.woff2) format('woff2'); }
+:root { color-scheme: light; --paper: #f6f3ec; --ink: #23211d; --muted: #605a4e; --accent: #7b1b4e; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --paper: #1f1f1f; --ink: #dcdcdc; --muted: #a6a6a6; --accent: #da92bd; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font: 15px/1.5 'Public Sans', system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 22vh 16px 48px; text-align: center; }
+svg { width: 56px; height: 56px; display: block; margin: 0 auto; }
+h1 { margin: 20px 0 0; font: 600 30px/1.2 'Newsreader', Georgia, serif; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.lead { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
+.note { margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+a.button { display: inline-flex; align-items: center; justify-content: center; margin-top: 22px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--accent); color: var(--paper); font-weight: 600; text-decoration: none; }
+a.button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.source { margin: 40px 0 0; padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); font-size: 14px; color: var(--muted); }
+.source a { color: var(--accent); font-weight: 600; text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="17 17.5 166 166" role="img" aria-label="Slandr"><defs><mask id="s-mark" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><g transform="rotate(-90 100 78) translate(100 78) scale(1.12) translate(-100 -78) translate(100 78) scale(0.5) translate(-100 -82)" fill="#000"><path d="M154 30 H100 C78 30 64 42 64 56 C64 74 82 79 100 82 C118 85 136 90 136 108 C136 124 122 134 100 134 H46" fill="none" stroke="#000" stroke-width="36" stroke-linejoin="round"/><polygon points="154,48 100,48 100,12 118,12 154,-24"/><polygon points="46,116 100,116 100,152 82,152 46,188"/></g></mask></defs><path d="M52 18 H148 A34 34 0 0 1 182 52 V104 A34 34 0 0 1 148 138 H97 L52 183 V138 A34 34 0 0 1 18 104 V52 A34 34 0 0 1 52 18 Z" style="fill: var(--accent)" mask="url(#s-mark)"/></svg>
+  <h1>Sign in to download Slandr</h1>
+  <p class="lead">The desktop app here is for people with an account on this instance.</p>
+  <a class="button" href="/login">Sign in</a>
+  <p class="note">Once you’re signed in, it’s in your settings under Install the app.</p>
+  <p class="source">The source code of every version of the desktop app and the web app handed out here is at <a href="/desktop/source/">/desktop/source/</a>, with no sign-in. Versions 0.9.1 to 0.10.2 link a GitHub address for it that isn’t public.</p>
+</main>
+</body>
+</html>

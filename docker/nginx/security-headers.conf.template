@@ -1,0 +1,40 @@
+# A template (0.7.4): the nginx image fills in ${LIVEKIT_CSP} as it starts,
+# with a LiveKit elsewhere's addresses (deploy/voice.sh elsewhere) or nothing.
+# nginx's own $variables are left alone.
+# frame-src: link previews' players (3.21; the two lists' sites, 0.9.15: shared's PLAYER_ORIGINS),
+# loaded only when someone presses play.
+# media-src: videos in messages (0.9.18) and tour videos (0.9.19) come from the API on this origin, served in ranges
+# (nginx passes Range through and the 206 back as they are; nothing here buffers or caches them). blob: (0.9.19) for
+# a file the app reads on this device before it's sent: a tour video's length (Server settings → Search and sharing)
+# and a sound's preview (Server settings → Emoji, GIFs and sounds), which nothing else allowed. As the desktop app's
+# own policy has had (apps/desktop/src/client.js).
+# connect-src (0.10.0 K6, H1): 'self' alone covers the app's socket, ws: on http and wss: on https, at the page's own
+# host and port (CSP Level 3). It named ws://$http_host and wss://$http_host before, built from the request's Host
+# header, which let a request write its own text into its own answer's policy; now the policy is the same bytes
+# whatever Host a request names. ${LIVEKIT_CSP} (a LiveKit elsewhere) stays.
+# Left as they are, each for its reason (SECURITY-FINDINGS.md, "Accepted, and why"): style-src 'unsafe-inline' (the
+# theme fonts' style elements, the server-rendered public pages' style attributes and the offline page need it;
+# scripts stay 'self' only); img-src https://*.klipy.com (a policy can't follow Instance admin's GIF switch); frame-src
+# the players' list (apps/desktop/src/client.js has the same; packages/shared/test/policies.test.mjs holds the two
+# together); script-src 'self' with no 'wasm-unsafe-eval' (nothing runs WebAssembly); worker-src 'self' (LiveKit's
+# encryption worker is a file of the build).
+# ${SIGN_UP_CHECK_FRAME} (0.10.0 k4d): " 'self'" at the end of frame-src while deploy/.env allows an outside provider
+# for the sign-up check, so the app can frame /sign-up-check.html (its own headers: 19-slandr-sign-up-check.envsh); empty
+# otherwise, and the policy is the same bytes as before.
+# Permissions-Policy (0.10.0 K6): the camera, the microphone and sharing the screen for this page alone; everything the
+# app never uses refused, in the page and in any frame. Left unset on purpose (their default, this page and what a
+# frame's allow attribute hands on): fullscreen, autoplay, picture-in-picture and encrypted-media, which the players
+# ask for (LinkPreviews.tsx) and a header naming them would take from them; clipboard-write (copying a link);
+# web-share; publickey-credentials-get (passkeys); speaker-selection (choosing a speaker in Account → Voice).
+# Included in every location (nginx drops server-level add_header in a
+# location that sets its own). "always": on errors too. packages/shared/test/policies.test.mjs checks that each
+# location includes this, and apps/server/test/security-headers.json lists what each path answers.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.klipy.com; media-src 'self' blob:; connect-src 'self' ${LIVEKIT_CSP}; manifest-src 'self'; worker-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://player.twitch.tv https://clips.twitch.tv https://www.tiktok.com https://embed.music.apple.com https://embed.podcasts.apple.com https://www.mixcloud.com https://www.dailymotion.com https://www.loom.com https://embed.figma.com https://assets.pinterest.com https://archive.org https://www.openstreetmap.org https://streamable.com${SIGN_UP_CHECK_FRAME}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), browsing-topics=(), local-fonts=()" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+# Only over https (otherwise empty, and nginx leaves it out): the request came in as https, or a proxy in front said so
+# with X-Forwarded-Proto. Behind Caddy, Caddy's own copy replaces this one (deploy/caddy/Caddyfile).
+add_header Strict-Transport-Security $hsts always;

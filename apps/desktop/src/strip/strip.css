@@ -1,0 +1,6 @@
+/* Windows: the thin strip above the header that is the title bar (0.9.7).
+   The app draws it, in the page's colors (views.js sets --bg and --line);
+   Windows overlays its own buttons at the right. Dragging it moves the window. */
+:root { --bg: #f6f3ec; --line: #e0d9ca; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { box-sizing: border-box; background: var(--bg); border-bottom: 1px solid var(--line); -webkit-app-region: drag; }

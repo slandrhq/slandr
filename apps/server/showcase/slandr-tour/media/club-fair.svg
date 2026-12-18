@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<rect width="1200" height="800" fill="#d9cdb4"/><rect y="496" width="1200" height="304" fill="#b9a47f"/><rect x="-20" y="40" width="110" height="238.7" rx="8" fill="#c2b18c"/><rect x="120" y="40" width="110" height="172.8" rx="8" fill="#c2b18c"/><rect x="260" y="40" width="110" height="249.8" rx="8" fill="#cdbf9f"/><rect x="400" y="40" width="110" height="233.9" rx="8" fill="#c2b18c"/><rect x="540" y="40" width="110" height="171.4" rx="8" fill="#c2b18c"/><rect x="680" y="40" width="110" height="276.1" rx="8" fill="#c8b896"/><rect x="820" y="40" width="110" height="234" rx="8" fill="#c8b896"/><rect x="960" y="40" width="110" height="245.2" rx="8" fill="#cdbf9f"/><rect x="1100" y="40" width="110" height="183.9" rx="8" fill="#c2b18c"/><rect x="200" y="300" width="800" height="40" fill="#2b2620"/><rect x="230" y="340" width="740" height="250" fill="#1d5f86"/><text x="600" y="430" text-anchor="middle" font-family="DejaVu Serif, Georgia, serif" font-weight="700" font-size="56" fill="#fbf6ea">Quillmoor Esports</text><text x="600" y="495" text-anchor="middle" font-family="DejaVu Sans, Verdana, sans-serif" font-size="30" fill="#fbf6ea">Join the club · all levels</text><rect x="470" y="150" width="260" height="150" rx="10" fill="#1c2430"/><rect x="484" y="164" width="232" height="122" fill="#2f6f8f"/><g>
+  <path d="M568.8 206 L578 186 L592 199.2 Z" fill="#fbf6ea"/>
+  <path d="M631.2 206 L622 186 L608 199.2 Z" fill="#fbf6ea"/>
+  <ellipse cx="600" cy="228" rx="34" ry="40" fill="#fbf6ea"/>
+  <circle cx="586.4" cy="219.2" r="12" fill="#1d5f86"/>
+  <circle cx="613.6" cy="219.2" r="12" fill="#1d5f86"/>
+  <circle cx="586.4" cy="220" r="5.2" fill="#2b2620"/>
+  <circle cx="613.6" cy="220" r="5.2" fill="#2b2620"/>
+  <path d="M600 227.2 L596 233.6 L604 233.6 Z" fill="#d9a441"/>
+  <ellipse cx="603.2" cy="250" rx="20" ry="5.2" fill="#1d5f86" transform="rotate(-38 603.2 250)"/>
+  <path d="M584.8 264.8 L618.4 237.6" stroke="#d9a441" stroke-width="2" stroke-linecap="round"/>
+</g><rect x="280" y="262" width="120" height="38" rx="19" fill="#3b3f46"/><circle cx="305" cy="281" r="9" fill="#e06c4c"/><circle cx="375" cy="281" r="9" fill="#8fbf5a"/><rect x="800" y="246" width="140" height="54" fill="#fbf6ea" stroke="#bfb08e"/><rect x="803" y="240" width="140" height="54" fill="#fbf6ea" stroke="#bfb08e"/><rect x="806" y="234" width="140" height="54" fill="#fbf6ea" stroke="#bfb08e"/><rect x="809" y="228" width="140" height="54" fill="#fbf6ea" stroke="#bfb08e"/><text x="872" y="230" text-anchor="middle" font-family="DejaVu Sans, Verdana, sans-serif" font-size="18" fill="#2b2620">SIGN-UPS</text>
+</svg>

@@ -1,0 +1,5025 @@
+{
+  "slandr": "0.10.2",
+  "released": "2026-12-08",
+  "pluginApi": "1.0.0",
+  "interface": "0.10.2",
+  "entryPoints": [
+    {
+      "name": "@slandr/plugin/server",
+      "license": "MIT",
+      "exports": [
+        {
+          "name": "API_MAJOR",
+          "kind": "const",
+          "signature": "1",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "API_VERSION",
+          "kind": "const",
+          "signature": "'1.0.0'",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AccountCreated",
+          "kind": "interface",
+          "signature": "interface AccountCreated extends PersonFlags { userId: string; via: 'email' | 'provider' | 'admin'; invite: { kind: InviteKind; serverId: string | null; } | null; from: SignUpFrom | null; }",
+          "members": {
+            "userId": {
+              "signature": "userId: string;"
+            },
+            "via": {
+              "signature": "via: 'email' | 'provider' | 'admin';"
+            },
+            "invite": {
+              "signature": "invite: { kind: InviteKind; serverId: string | null; } | null;"
+            },
+            "from": {
+              "signature": "from: SignUpFrom | null;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AccountGone",
+          "kind": "interface",
+          "signature": "interface AccountGone extends PersonFlags { userId: string; how: 'deleted' | 'deactivated'; }",
+          "members": {
+            "userId": {
+              "signature": "userId: string;"
+            },
+            "how": {
+              "signature": "how: 'deleted' | 'deactivated';"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AuditCategory",
+          "kind": "type",
+          "signature": "type AuditCategory = 'roles' | 'moderation' | 'servers' | 'access' | 'badges' | 'hosting';",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AuditEvent",
+          "kind": "interface",
+          "signature": "interface AuditEvent { id: string; category: string; action: string; actorId: string | null; serverId: string | null; targetId: string | null; details: Record<string, unknown>; at: Date; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "category": {
+              "signature": "category: string;"
+            },
+            "action": {
+              "signature": "action: string;"
+            },
+            "actorId": {
+              "signature": "actorId: string | null;"
+            },
+            "serverId": {
+              "signature": "serverId: string | null;"
+            },
+            "targetId": {
+              "signature": "targetId: string | null;"
+            },
+            "details": {
+              "signature": "details: Record<string, unknown>;"
+            },
+            "at": {
+              "signature": "at: Date;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AuditWrite",
+          "kind": "interface",
+          "signature": "interface AuditWrite { actorId: string | null; serverId?: string | null; category: AuditCategory | (string & {}); action: string; targetUserId?: string | null; details?: Record<string, unknown>; }",
+          "members": {
+            "actorId": {
+              "signature": "actorId: string | null;"
+            },
+            "serverId": {
+              "signature": "serverId?: string | null;"
+            },
+            "category": {
+              "signature": "category: AuditCategory | (string & {});"
+            },
+            "action": {
+              "signature": "action: string;"
+            },
+            "targetUserId": {
+              "signature": "targetUserId?: string | null;"
+            },
+            "details": {
+              "signature": "details?: Record<string, unknown>;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "CREDENTIAL_HEADERS",
+          "kind": "const",
+          "signature": "readonly string[]",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ChannelName",
+          "kind": "interface",
+          "signature": "interface ChannelName { id: string; name: string | null; type: ChannelType; serverId: string | null; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string | null;"
+            },
+            "type": {
+              "signature": "type: ChannelType;"
+            },
+            "serverId": {
+              "signature": "serverId: string | null;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Deletion",
+          "kind": "interface",
+          "signature": "interface Deletion { kind: DeletionKind; ids: string[]; serverId?: string | null; channelId?: string | null; actorId: string | null; reason: 'deleted' | 'deactivated' | 'swept' | 'left' | 'cleanup'; }",
+          "members": {
+            "kind": {
+              "signature": "kind: DeletionKind;"
+            },
+            "ids": {
+              "signature": "ids: string[];"
+            },
+            "serverId": {
+              "signature": "serverId?: string | null;"
+            },
+            "channelId": {
+              "signature": "channelId?: string | null;"
+            },
+            "actorId": {
+              "signature": "actorId: string | null;"
+            },
+            "reason": {
+              "signature": "reason: 'deleted' | 'deactivated' | 'swept' | 'left' | 'cleanup';"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "DeletionGuard",
+          "kind": "type",
+          "signature": "type DeletionGuard = (deletion: Deletion) => Promise<string | void | null | undefined> | string | void | null | undefined;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "DeletionKind",
+          "kind": "type",
+          "signature": "type DeletionKind = 'message' | 'channel' | 'server' | 'page' | 'attachment' | 'account' | 'bot' | 'group' | 'avatar' | 'audit' | 'report' | 'held';",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Entitlement",
+          "kind": "interface",
+          "signature": "interface Entitlement<T> { value: T; until: Date | null; source: string; }",
+          "members": {
+            "value": {
+              "signature": "value: T;"
+            },
+            "until": {
+              "signature": "until: Date | null;"
+            },
+            "source": {
+              "signature": "source: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "EntitlementKey",
+          "kind": "type",
+          "signature": "type EntitlementKey = keyof EntitlementValues;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "EntitlementProvider",
+          "kind": "type",
+          "signature": "type EntitlementProvider = <K extends EntitlementKey>(key: K, scope: EntitlementScope, current: Entitlement<EntitlementValues[K]>) => Promise<Partial<Entitlement<EntitlementValues[K]>> | null | undefined> | Partial<Entitlement<EntitlementValues[K]>> | null | undefined;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "EntitlementScope",
+          "kind": "interface",
+          "signature": "interface EntitlementScope { serverId?: string; userId?: string; }",
+          "members": {
+            "serverId": {
+              "signature": "serverId?: string;"
+            },
+            "userId": {
+              "signature": "userId?: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "EntitlementValues",
+          "kind": "interface",
+          "signature": "interface EntitlementValues { 'server.emoji': number; 'server.gifs': number; 'server.sounds': number; 'server.badges': number; 'server.attachmentMb': number; 'server.callPeople': number; 'server.callCameras': number; 'server.callScreens': number; 'server.cameraQuality': string; 'server.screenQuality': string; 'server.voiceQuality': string; 'server.vanityInvite': boolean; 'account.bots': number; 'account.serverSlots': number; }",
+          "members": {
+            "'server.emoji'": {
+              "signature": "'server.emoji': number;"
+            },
+            "'server.gifs'": {
+              "signature": "'server.gifs': number;"
+            },
+            "'server.sounds'": {
+              "signature": "'server.sounds': number;"
+            },
+            "'server.badges'": {
+              "signature": "'server.badges': number;"
+            },
+            "'server.attachmentMb'": {
+              "signature": "'server.attachmentMb': number;"
+            },
+            "'server.callPeople'": {
+              "signature": "'server.callPeople': number;"
+            },
+            "'server.callCameras'": {
+              "signature": "'server.callCameras': number;"
+            },
+            "'server.callScreens'": {
+              "signature": "'server.callScreens': number;"
+            },
+            "'server.cameraQuality'": {
+              "signature": "'server.cameraQuality': string;"
+            },
+            "'server.screenQuality'": {
+              "signature": "'server.screenQuality': string;"
+            },
+            "'server.voiceQuality'": {
+              "signature": "'server.voiceQuality': string;"
+            },
+            "'server.vanityInvite'": {
+              "signature": "'server.vanityInvite': boolean;"
+            },
+            "'account.bots'": {
+              "signature": "'account.bots': number;"
+            },
+            "'account.serverSlots'": {
+              "signature": "'account.serverSlots': number;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "EventSourceSecret",
+          "kind": "type",
+          "signature": "type EventSourceSecret = string | (() => string | null | Promise<string | null>);",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ImageScanner",
+          "kind": "type",
+          "signature": "type ImageScanner = (image: ScannedImage) => Promise<ImageVerdict> | ImageVerdict;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ImageVerdict",
+          "kind": "type",
+          "signature": "type ImageVerdict = 'pass' | 'hold' | 'refuse';",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "InstanceInfo",
+          "kind": "interface",
+          "signature": "interface InstanceInfo { name: string; url: string; version: string; pluginApi: string; }",
+          "members": {
+            "name": {
+              "signature": "name: string;"
+            },
+            "url": {
+              "signature": "url: string;"
+            },
+            "version": {
+              "signature": "version: string;"
+            },
+            "pluginApi": {
+              "signature": "pluginApi: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "InviteKind",
+          "kind": "type",
+          "signature": "type InviteKind = 'public_join' | 'vanity' | 'server' | 'instance' | 'host';",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "JoinVia",
+          "kind": "type",
+          "signature": "type JoinVia = 'public_join' | 'public' | 'invite' | 'vanity' | 'discord' | 'bot' | null;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Listener",
+          "kind": "type",
+          "signature": "type Listener<A extends unknown[]> = (...args: A) => void | Promise<void>;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "MemberJoined",
+          "kind": "interface",
+          "signature": "interface MemberJoined extends PersonFlags { userId: string; serverId: string; via: JoinVia; atSignUp: boolean; }",
+          "members": {
+            "userId": {
+              "signature": "userId: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "via": {
+              "signature": "via: JoinVia;"
+            },
+            "atSignUp": {
+              "signature": "atSignUp: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "MemberLeft",
+          "kind": "interface",
+          "signature": "interface MemberLeft extends PersonFlags { userId: string; serverId: string; how: 'left' | 'removed' | 'banned'; }",
+          "members": {
+            "userId": {
+              "signature": "userId: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "how": {
+              "signature": "how: 'left' | 'removed' | 'banned';"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PLUGIN_NAME",
+          "kind": "const",
+          "signature": "/^(?=.{2,40}$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PagePressed",
+          "kind": "interface",
+          "signature": "interface PagePressed { page: 'front' | 'server'; serverId: string | null; button: 'join' | 'register'; crawler: boolean; }",
+          "members": {
+            "page": {
+              "signature": "page: 'front' | 'server';"
+            },
+            "serverId": {
+              "signature": "serverId: string | null;"
+            },
+            "button": {
+              "signature": "button: 'join' | 'register';"
+            },
+            "crawler": {
+              "signature": "crawler: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PageServed",
+          "kind": "interface",
+          "signature": "interface PageServed { page: 'front' | 'server'; serverId: string | null; crawler: boolean; }",
+          "members": {
+            "page": {
+              "signature": "page: 'front' | 'server';"
+            },
+            "serverId": {
+              "signature": "serverId: string | null;"
+            },
+            "crawler": {
+              "signature": "crawler: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PeopleEvents",
+          "kind": "type",
+          "signature": "type PeopleEvents = { 'page.served': [ PageServed ]; 'page.pressed': [ PagePressed ]; 'account.created': [ AccountCreated ]; 'account.gone': [ AccountGone ]; 'member.joined': [ MemberJoined ]; 'member.left': [ MemberLeft ]; 'person.connected': [ PersonConnected ]; 'message.posted': [ TookPart ]; 'reaction.added': [ TookPart ]; 'poll.voted': [ TookPart ]; 'call.joined': [ TookPart ]; };",
+          "members": {
+            "'page.served'": {
+              "signature": "'page.served': [ PageServed ];"
+            },
+            "'page.pressed'": {
+              "signature": "'page.pressed': [ PagePressed ];"
+            },
+            "'account.created'": {
+              "signature": "'account.created': [ AccountCreated ];"
+            },
+            "'account.gone'": {
+              "signature": "'account.gone': [ AccountGone ];"
+            },
+            "'member.joined'": {
+              "signature": "'member.joined': [ MemberJoined ];"
+            },
+            "'member.left'": {
+              "signature": "'member.left': [ MemberLeft ];"
+            },
+            "'person.connected'": {
+              "signature": "'person.connected': [ PersonConnected ];"
+            },
+            "'message.posted'": {
+              "signature": "'message.posted': [ TookPart ];"
+            },
+            "'reaction.added'": {
+              "signature": "'reaction.added': [ TookPart ];"
+            },
+            "'poll.voted'": {
+              "signature": "'poll.voted': [ TookPart ];"
+            },
+            "'call.joined'": {
+              "signature": "'call.joined': [ TookPart ];"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PersonConnected",
+          "kind": "interface",
+          "signature": "interface PersonConnected extends PersonFlags { userId: string; lastActiveAt: Date | null; }",
+          "members": {
+            "userId": {
+              "signature": "userId: string;"
+            },
+            "lastActiveAt": {
+              "signature": "lastActiveAt: Date | null;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PersonFlags",
+          "kind": "interface",
+          "signature": "interface PersonFlags { demo: boolean; bot: boolean; }",
+          "members": {
+            "demo": {
+              "signature": "demo: boolean;"
+            },
+            "bot": {
+              "signature": "bot: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Plugin",
+          "kind": "interface",
+          "signature": "interface Plugin { name: string; api: typeof API_MAJOR; migrations?: { folder: string; }; register?(ctx: PluginContext): Promise<void> | void; }",
+          "members": {
+            "name": {
+              "signature": "name: string;"
+            },
+            "api": {
+              "signature": "api: typeof API_MAJOR;"
+            },
+            "migrations": {
+              "signature": "migrations?: { folder: string; };"
+            },
+            "register": {
+              "signature": "register?(ctx: PluginContext): Promise<void> | void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginAccess",
+          "kind": "interface",
+          "signature": "interface PluginAccess { server(userId: string, serverId: string): Promise<ServerAccess | null>; channels(userId: string, serverId: string): Promise<string[] | 'all'>; instance(instance: InstanceAccess | null | undefined, permission: InstancePermission): boolean; can(access: ServerAccess, permission: Permission): boolean; seesEveryChannel(access: ServerAccess): boolean; }",
+          "members": {
+            "server": {
+              "signature": "server(userId: string, serverId: string): Promise<ServerAccess | null>;"
+            },
+            "channels": {
+              "signature": "channels(userId: string, serverId: string): Promise<string[] | 'all'>;"
+            },
+            "instance": {
+              "signature": "instance(instance: InstanceAccess | null | undefined, permission: InstancePermission): boolean;"
+            },
+            "can": {
+              "signature": "can(access: ServerAccess, permission: Permission): boolean;"
+            },
+            "seesEveryChannel": {
+              "signature": "seesEveryChannel(access: ServerAccess): boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginAudit",
+          "kind": "interface",
+          "signature": "interface PluginAudit { write(entry: AuditWrite): Promise<AuditEvent | undefined>; inServer(entry: AuditWrite & { serverId: string; }): Promise<void>; }",
+          "members": {
+            "write": {
+              "signature": "write(entry: AuditWrite): Promise<AuditEvent | undefined>;"
+            },
+            "inServer": {
+              "signature": "inServer(entry: AuditWrite & { serverId: string; }): Promise<void>;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginContext",
+          "kind": "interface",
+          "signature": "interface PluginContext { name: string; routes(define: (router: PluginRouter) => void | Promise<void>): Promise<void>; postgres: Pick<Pool, 'query' | 'connect'>; redis: PluginRedis; events: PluginEventBus; access: PluginAccess; permissions: PluginPermissions; directory: PluginDirectory; people: PluginPeople; counts: PluginCounts; instance: { info(): Promise<InstanceInfo>; }; audit: PluginAudit; deletions: PluginDeletions; entitlements: PluginEntitlements; images: PluginImages; eventSources: PluginEventSources; lifecycle: PluginLifecycle; log: PluginLogger; }",
+          "members": {
+            "name": {
+              "signature": "name: string;"
+            },
+            "routes": {
+              "signature": "routes(define: (router: PluginRouter) => void | Promise<void>): Promise<void>;"
+            },
+            "postgres": {
+              "signature": "postgres: Pick<Pool, 'query' | 'connect'>;"
+            },
+            "redis": {
+              "signature": "redis: PluginRedis;"
+            },
+            "events": {
+              "signature": "events: PluginEventBus;"
+            },
+            "access": {
+              "signature": "access: PluginAccess;"
+            },
+            "permissions": {
+              "signature": "permissions: PluginPermissions;"
+            },
+            "directory": {
+              "signature": "directory: PluginDirectory;"
+            },
+            "people": {
+              "signature": "people: PluginPeople;"
+            },
+            "counts": {
+              "signature": "counts: PluginCounts;"
+            },
+            "instance": {
+              "signature": "instance: { info(): Promise<InstanceInfo>; };"
+            },
+            "audit": {
+              "signature": "audit: PluginAudit;"
+            },
+            "deletions": {
+              "signature": "deletions: PluginDeletions;"
+            },
+            "entitlements": {
+              "signature": "entitlements: PluginEntitlements;"
+            },
+            "images": {
+              "signature": "images: PluginImages;"
+            },
+            "eventSources": {
+              "signature": "eventSources: PluginEventSources;"
+            },
+            "lifecycle": {
+              "signature": "lifecycle: PluginLifecycle;"
+            },
+            "log": {
+              "signature": "log: PluginLogger;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginCounts",
+          "kind": "interface",
+          "signature": "interface PluginCounts { accountsNow(): Promise<number>; membersNow(serverId: string): Promise<number>; activeSince(since: Date): Promise<number>; senders(query: { since: Date; serverId?: string; viewer?: string; }): Promise<{ id: string; messages: number; senders: number; }[]>; tookPart(query: { since: Date; serverId?: string; }): Promise<number>; }",
+          "members": {
+            "accountsNow": {
+              "signature": "accountsNow(): Promise<number>;"
+            },
+            "membersNow": {
+              "signature": "membersNow(serverId: string): Promise<number>;"
+            },
+            "activeSince": {
+              "signature": "activeSince(since: Date): Promise<number>;"
+            },
+            "senders": {
+              "signature": "senders(query: { since: Date; serverId?: string; viewer?: string; }): Promise<{ id: string; messages: number; senders: number; }[]>;"
+            },
+            "tookPart": {
+              "signature": "tookPart(query: { since: Date; serverId?: string; }): Promise<number>;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginDeletions",
+          "kind": "interface",
+          "signature": "interface PluginDeletions { guard(guard: DeletionGuard): () => void; heldFor(deletion: Deletion): Promise<string | null>; }",
+          "members": {
+            "guard": {
+              "signature": "guard(guard: DeletionGuard): () => void;"
+            },
+            "heldFor": {
+              "signature": "heldFor(deletion: Deletion): Promise<string | null>;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginDirectory",
+          "kind": "interface",
+          "signature": "interface PluginDirectory { serverNames(ids: string[]): Promise<ServerName[]>; channelNames(ids: string[]): Promise<ChannelName[]>; publicServers(): Promise<PublicServer[]>; }",
+          "members": {
+            "serverNames": {
+              "signature": "serverNames(ids: string[]): Promise<ServerName[]>;"
+            },
+            "channelNames": {
+              "signature": "channelNames(ids: string[]): Promise<ChannelName[]>;"
+            },
+            "publicServers": {
+              "signature": "publicServers(): Promise<PublicServer[]>;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginEntitlements",
+          "kind": "interface",
+          "signature": "interface PluginEntitlements { get<K extends EntitlementKey>(key: K, scope: EntitlementScope): Promise<Entitlement<EntitlementValues[K]>>; getMany<K extends EntitlementKey>(keys: K[], scope: EntitlementScope): Promise<{ [P in K]: Entitlement<EntitlementValues[P]>; }>; provide(provider: EntitlementProvider): () => void; }",
+          "members": {
+            "get": {
+              "signature": "get<K extends EntitlementKey>(key: K, scope: EntitlementScope): Promise<Entitlement<EntitlementValues[K]>>;"
+            },
+            "getMany": {
+              "signature": "getMany<K extends EntitlementKey>(keys: K[], scope: EntitlementScope): Promise<{ [P in K]: Entitlement<EntitlementValues[P]>; }>;"
+            },
+            "provide": {
+              "signature": "provide(provider: EntitlementProvider): () => void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginEventBus",
+          "kind": "interface",
+          "signature": "interface PluginEventBus { on<K extends keyof PluginEvents>(event: K, listener: Listener<PluginEvents[K]>): void; on(event: `${string}:${string}`, listener: Listener<[ unknown ]>): void; off<K extends keyof PluginEvents>(event: K, listener: Listener<PluginEvents[K]>): void; off(event: `${string}:${string}`, listener: Listener<[ unknown ]>): void; emit(event: `${string}:${string}`, payload: unknown): void; }",
+          "members": {
+            "on": {
+              "signature": "on(event: `${string}:${string}`, listener: Listener<[ unknown ]>): void;"
+            },
+            "off": {
+              "signature": "off(event: `${string}:${string}`, listener: Listener<[ unknown ]>): void;"
+            },
+            "emit": {
+              "signature": "emit(event: `${string}:${string}`, payload: unknown): void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginEventSources",
+          "kind": "interface",
+          "signature": "interface PluginEventSources { register(source: string, secret: EventSourceSecret): void; }",
+          "members": {
+            "register": {
+              "signature": "register(source: string, secret: EventSourceSecret): void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginEvents",
+          "kind": "type",
+          "signature": "type PluginEvents = { audit: [ AuditEvent ]; deleting: [ Deletion ]; 'plugin:ready': [ { name: string; } ]; } & PeopleEvents;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginHandler",
+          "kind": "type",
+          "signature": "type PluginHandler = (request: PluginRequest, reply: PluginReply) => unknown;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginImages",
+          "kind": "interface",
+          "signature": "interface PluginImages { scan(scanner: ImageScanner): () => void; }",
+          "members": {
+            "scan": {
+              "signature": "scan(scanner: ImageScanner): () => void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginLifecycle",
+          "kind": "interface",
+          "signature": "interface PluginLifecycle { onClose(fn: () => void | Promise<void>): void; }",
+          "members": {
+            "onClose": {
+              "signature": "onClose(fn: () => void | Promise<void>): void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginLogger",
+          "kind": "interface",
+          "signature": "interface PluginLogger { debug(obj: unknown, msg?: string): void; debug(msg: string): void; info(obj: unknown, msg?: string): void; info(msg: string): void; warn(obj: unknown, msg?: string): void; warn(msg: string): void; error(obj: unknown, msg?: string): void; error(msg: string): void; }",
+          "members": {
+            "debug": {
+              "signature": "debug(msg: string): void;"
+            },
+            "info": {
+              "signature": "info(msg: string): void;"
+            },
+            "warn": {
+              "signature": "warn(msg: string): void;"
+            },
+            "error": {
+              "signature": "error(msg: string): void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginPeople",
+          "kind": "interface",
+          "signature": "interface PluginPeople { isDemo(userId: string): Promise<boolean>; countedSql(alias: string): string; }",
+          "members": {
+            "isDemo": {
+              "signature": "isDemo(userId: string): Promise<boolean>;"
+            },
+            "countedSql": {
+              "signature": "countedSql(alias: string): string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginPermissions",
+          "kind": "interface",
+          "signature": "interface PluginPermissions { readonly instance: typeof InstancePermissions; readonly server: typeof Permissions; }",
+          "members": {
+            "instance": {
+              "signature": "readonly instance: typeof InstancePermissions;"
+            },
+            "server": {
+              "signature": "readonly server: typeof Permissions;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginPipeline",
+          "kind": "type",
+          "signature": "type PluginPipeline = { [K in RedisCommand]: (...args: (string | number | Buffer)[]) => PluginPipeline; } & { exec(): Promise<[ error: Error | null, result: unknown ][] | null>; };",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginPrefixes",
+          "kind": "interface",
+          "signature": "interface PluginPrefixes { table: string; redis: string; routes: string; events: string; }",
+          "members": {
+            "table": {
+              "signature": "table: string;"
+            },
+            "redis": {
+              "signature": "redis: string;"
+            },
+            "routes": {
+              "signature": "routes: string;"
+            },
+            "events": {
+              "signature": "events: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginRedis",
+          "kind": "type",
+          "signature": "type PluginRedis = Pick<Redis, RedisCommand> & { keys(pattern: string): Promise<string[]>; scan(cursor: string | number, ...args: (string | number)[]): Promise<[ cursor: string, keys: string[] ]>; publish(channel: string, message: string): Promise<number>; subscribe(channel: string, listener: (message: string, channel: string) => void): Promise<() => Promise<void>>; multi(): PluginPipeline; pipeline(): PluginPipeline; };",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginReply",
+          "kind": "interface",
+          "signature": "interface PluginReply { status(code: number): PluginReply; header(name: string, value: string): PluginReply; send(payload?: unknown): PluginReply; readonly sent: boolean; }",
+          "members": {
+            "status": {
+              "signature": "status(code: number): PluginReply;"
+            },
+            "header": {
+              "signature": "header(name: string, value: string): PluginReply;"
+            },
+            "send": {
+              "signature": "send(payload?: unknown): PluginReply;"
+            },
+            "sent": {
+              "signature": "readonly sent: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginRequest",
+          "kind": "interface",
+          "signature": "interface PluginRequest { viewer: Viewer | null; params: Record<string, string>; query: Record<string, string | string[] | undefined>; body: unknown; headers: Readonly<Record<string, string | string[] | undefined>>; method: string; url: string; }",
+          "members": {
+            "viewer": {
+              "signature": "viewer: Viewer | null;"
+            },
+            "params": {
+              "signature": "params: Record<string, string>;"
+            },
+            "query": {
+              "signature": "query: Record<string, string | string[] | undefined>;"
+            },
+            "body": {
+              "signature": "body: unknown;"
+            },
+            "headers": {
+              "signature": "headers: Readonly<Record<string, string | string[] | undefined>>;"
+            },
+            "method": {
+              "signature": "method: string;"
+            },
+            "url": {
+              "signature": "url: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PluginRouter",
+          "kind": "interface",
+          "signature": "interface PluginRouter { get(path: string, handler: PluginHandler): void; post(path: string, handler: PluginHandler): void; put(path: string, handler: PluginHandler): void; patch(path: string, handler: PluginHandler): void; delete(path: string, handler: PluginHandler): void; }",
+          "members": {
+            "get": {
+              "signature": "get(path: string, handler: PluginHandler): void;"
+            },
+            "post": {
+              "signature": "post(path: string, handler: PluginHandler): void;"
+            },
+            "put": {
+              "signature": "put(path: string, handler: PluginHandler): void;"
+            },
+            "patch": {
+              "signature": "patch(path: string, handler: PluginHandler): void;"
+            },
+            "delete": {
+              "signature": "delete(path: string, handler: PluginHandler): void;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PublicServer",
+          "kind": "interface",
+          "signature": "interface PublicServer { id: string; name: string; publicSince: Date | null; ageRestricted: boolean; demo: boolean; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string;"
+            },
+            "publicSince": {
+              "signature": "publicSince: Date | null;"
+            },
+            "ageRestricted": {
+              "signature": "ageRestricted: boolean;"
+            },
+            "demo": {
+              "signature": "demo: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "REDIS_COMMANDS",
+          "kind": "const",
+          "signature": "[ 'get', 'set', 'setex', 'psetex', 'setnx', 'getset', 'getdel', 'getex', 'mget', 'mset', 'msetnx', 'append', 'strlen', 'getrange', 'setrange', 'incr', 'incrby', 'incrbyfloat', 'decr', 'decrby', 'del', 'unlink', 'exists', 'type', 'rename', 'renamenx', 'expire', 'expireat', 'pexpire', 'pexpireat', 'persist', 'ttl', 'pttl', 'hget', 'hset', 'hsetnx', 'hmget', 'hmset', 'hdel', 'hexists', 'hgetall', 'hkeys', 'hvals', 'hlen', 'hincrby', 'hincrbyfloat', 'hstrlen', 'hscan', 'lpush', 'rpush', 'lpushx', 'rpushx', 'lpop', 'rpop', 'llen', 'lrange', 'lindex', 'lset', 'lrem', 'ltrim', 'linsert', 'lpos', 'lmove', 'rpoplpush', 'sadd', 'srem', 'smembers', 'sismember', 'smismember', 'scard', 'spop', 'srandmember', 'smove', 'sinter', 'sunion', 'sdiff', 'sinterstore', 'sunionstore', 'sdiffstore', 'sscan', 'zadd', 'zrem', 'zscore', 'zmscore', 'zincrby', 'zcard', 'zcount', 'zrange', 'zrangebyscore', 'zrevrange', 'zrevrangebyscore', 'zrank', 'zrevrank', 'zremrangebyscore', 'zremrangebyrank', 'zpopmin', 'zpopmax', 'zunionstore', 'zinterstore', 'zscan', 'pfadd', 'pfcount', 'pfmerge', ] as const",
+          "members": {
+            "get": {
+              "signature": "'get'"
+            },
+            "set": {
+              "signature": "'set'"
+            },
+            "setex": {
+              "signature": "'setex'"
+            },
+            "psetex": {
+              "signature": "'psetex'"
+            },
+            "setnx": {
+              "signature": "'setnx'"
+            },
+            "getset": {
+              "signature": "'getset'"
+            },
+            "getdel": {
+              "signature": "'getdel'"
+            },
+            "getex": {
+              "signature": "'getex'"
+            },
+            "mget": {
+              "signature": "'mget'"
+            },
+            "mset": {
+              "signature": "'mset'"
+            },
+            "msetnx": {
+              "signature": "'msetnx'"
+            },
+            "append": {
+              "signature": "'append'"
+            },
+            "strlen": {
+              "signature": "'strlen'"
+            },
+            "getrange": {
+              "signature": "'getrange'"
+            },
+            "setrange": {
+              "signature": "'setrange'"
+            },
+            "incr": {
+              "signature": "'incr'"
+            },
+            "incrby": {
+              "signature": "'incrby'"
+            },
+            "incrbyfloat": {
+              "signature": "'incrbyfloat'"
+            },
+            "decr": {
+              "signature": "'decr'"
+            },
+            "decrby": {
+              "signature": "'decrby'"
+            },
+            "del": {
+              "signature": "'del'"
+            },
+            "unlink": {
+              "signature": "'unlink'"
+            },
+            "exists": {
+              "signature": "'exists'"
+            },
+            "type": {
+              "signature": "'type'"
+            },
+            "rename": {
+              "signature": "'rename'"
+            },
+            "renamenx": {
+              "signature": "'renamenx'"
+            },
+            "expire": {
+              "signature": "'expire'"
+            },
+            "expireat": {
+              "signature": "'expireat'"
+            },
+            "pexpire": {
+              "signature": "'pexpire'"
+            },
+            "pexpireat": {
+              "signature": "'pexpireat'"
+            },
+            "persist": {
+              "signature": "'persist'"
+            },
+            "ttl": {
+              "signature": "'ttl'"
+            },
+            "pttl": {
+              "signature": "'pttl'"
+            },
+            "hget": {
+              "signature": "'hget'"
+            },
+            "hset": {
+              "signature": "'hset'"
+            },
+            "hsetnx": {
+              "signature": "'hsetnx'"
+            },
+            "hmget": {
+              "signature": "'hmget'"
+            },
+            "hmset": {
+              "signature": "'hmset'"
+            },
+            "hdel": {
+              "signature": "'hdel'"
+            },
+            "hexists": {
+              "signature": "'hexists'"
+            },
+            "hgetall": {
+              "signature": "'hgetall'"
+            },
+            "hkeys": {
+              "signature": "'hkeys'"
+            },
+            "hvals": {
+              "signature": "'hvals'"
+            },
+            "hlen": {
+              "signature": "'hlen'"
+            },
+            "hincrby": {
+              "signature": "'hincrby'"
+            },
+            "hincrbyfloat": {
+              "signature": "'hincrbyfloat'"
+            },
+            "hstrlen": {
+              "signature": "'hstrlen'"
+            },
+            "hscan": {
+              "signature": "'hscan'"
+            },
+            "lpush": {
+              "signature": "'lpush'"
+            },
+            "rpush": {
+              "signature": "'rpush'"
+            },
+            "lpushx": {
+              "signature": "'lpushx'"
+            },
+            "rpushx": {
+              "signature": "'rpushx'"
+            },
+            "lpop": {
+              "signature": "'lpop'"
+            },
+            "rpop": {
+              "signature": "'rpop'"
+            },
+            "llen": {
+              "signature": "'llen'"
+            },
+            "lrange": {
+              "signature": "'lrange'"
+            },
+            "lindex": {
+              "signature": "'lindex'"
+            },
+            "lset": {
+              "signature": "'lset'"
+            },
+            "lrem": {
+              "signature": "'lrem'"
+            },
+            "ltrim": {
+              "signature": "'ltrim'"
+            },
+            "linsert": {
+              "signature": "'linsert'"
+            },
+            "lpos": {
+              "signature": "'lpos'"
+            },
+            "lmove": {
+              "signature": "'lmove'"
+            },
+            "rpoplpush": {
+              "signature": "'rpoplpush'"
+            },
+            "sadd": {
+              "signature": "'sadd'"
+            },
+            "srem": {
+              "signature": "'srem'"
+            },
+            "smembers": {
+              "signature": "'smembers'"
+            },
+            "sismember": {
+              "signature": "'sismember'"
+            },
+            "smismember": {
+              "signature": "'smismember'"
+            },
+            "scard": {
+              "signature": "'scard'"
+            },
+            "spop": {
+              "signature": "'spop'"
+            },
+            "srandmember": {
+              "signature": "'srandmember'"
+            },
+            "smove": {
+              "signature": "'smove'"
+            },
+            "sinter": {
+              "signature": "'sinter'"
+            },
+            "sunion": {
+              "signature": "'sunion'"
+            },
+            "sdiff": {
+              "signature": "'sdiff'"
+            },
+            "sinterstore": {
+              "signature": "'sinterstore'"
+            },
+            "sunionstore": {
+              "signature": "'sunionstore'"
+            },
+            "sdiffstore": {
+              "signature": "'sdiffstore'"
+            },
+            "sscan": {
+              "signature": "'sscan'"
+            },
+            "zadd": {
+              "signature": "'zadd'"
+            },
+            "zrem": {
+              "signature": "'zrem'"
+            },
+            "zscore": {
+              "signature": "'zscore'"
+            },
+            "zmscore": {
+              "signature": "'zmscore'"
+            },
+            "zincrby": {
+              "signature": "'zincrby'"
+            },
+            "zcard": {
+              "signature": "'zcard'"
+            },
+            "zcount": {
+              "signature": "'zcount'"
+            },
+            "zrange": {
+              "signature": "'zrange'"
+            },
+            "zrangebyscore": {
+              "signature": "'zrangebyscore'"
+            },
+            "zrevrange": {
+              "signature": "'zrevrange'"
+            },
+            "zrevrangebyscore": {
+              "signature": "'zrevrangebyscore'"
+            },
+            "zrank": {
+              "signature": "'zrank'"
+            },
+            "zrevrank": {
+              "signature": "'zrevrank'"
+            },
+            "zremrangebyscore": {
+              "signature": "'zremrangebyscore'"
+            },
+            "zremrangebyrank": {
+              "signature": "'zremrangebyrank'"
+            },
+            "zpopmin": {
+              "signature": "'zpopmin'"
+            },
+            "zpopmax": {
+              "signature": "'zpopmax'"
+            },
+            "zunionstore": {
+              "signature": "'zunionstore'"
+            },
+            "zinterstore": {
+              "signature": "'zinterstore'"
+            },
+            "zscan": {
+              "signature": "'zscan'"
+            },
+            "pfadd": {
+              "signature": "'pfadd'"
+            },
+            "pfcount": {
+              "signature": "'pfcount'"
+            },
+            "pfmerge": {
+              "signature": "'pfmerge'"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "RESERVED_PLUGIN_NAMES",
+          "kind": "const",
+          "signature": "readonly string[]",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "RedisCommand",
+          "kind": "type",
+          "signature": "type RedisCommand = (typeof REDIS_COMMANDS)[number];",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ScannedImage",
+          "kind": "interface",
+          "signature": "interface ScannedImage { data: Buffer; contentType: string; width: number | null; height: number | null; videoCover?: boolean; uploaderId: string; channelId: string; serverId: string; }",
+          "members": {
+            "data": {
+              "signature": "data: Buffer;"
+            },
+            "contentType": {
+              "signature": "contentType: string;"
+            },
+            "width": {
+              "signature": "width: number | null;"
+            },
+            "height": {
+              "signature": "height: number | null;"
+            },
+            "videoCover": {
+              "signature": "videoCover?: boolean;"
+            },
+            "uploaderId": {
+              "signature": "uploaderId: string;"
+            },
+            "channelId": {
+              "signature": "channelId: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ServerAccess",
+          "kind": "interface",
+          "signature": "interface ServerAccess { isOwner: boolean; permissions: bigint; rank: number; adminView?: 'view' | 'moderate'; withheld?: bigint; }",
+          "members": {
+            "isOwner": {
+              "signature": "isOwner: boolean;"
+            },
+            "permissions": {
+              "signature": "permissions: bigint;"
+            },
+            "rank": {
+              "signature": "rank: number;"
+            },
+            "adminView": {
+              "signature": "adminView?: 'view' | 'moderate';"
+            },
+            "withheld": {
+              "signature": "withheld?: bigint;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ServerName",
+          "kind": "interface",
+          "signature": "interface ServerName { id: string; name: string; public: boolean; publicSince: Date | null; demo: boolean; iconUrl: string | null; iconColor: string | null; iconLabel: string | null; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string;"
+            },
+            "public": {
+              "signature": "public: boolean;"
+            },
+            "publicSince": {
+              "signature": "publicSince: Date | null;"
+            },
+            "demo": {
+              "signature": "demo: boolean;"
+            },
+            "iconUrl": {
+              "signature": "iconUrl: string | null;"
+            },
+            "iconColor": {
+              "signature": "iconColor: string | null;"
+            },
+            "iconLabel": {
+              "signature": "iconLabel: string | null;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "SignUpFrom",
+          "kind": "type",
+          "signature": "type SignUpFrom = 'front' | { serverId: string; };",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "TookPart",
+          "kind": "interface",
+          "signature": "interface TookPart extends PersonFlags { userId: string; serverId: string; channelId: string; }",
+          "members": {
+            "userId": {
+              "signature": "userId: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "channelId": {
+              "signature": "channelId: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Viewer",
+          "kind": "interface",
+          "signature": "interface Viewer { id: string; deactivated: boolean; demo: boolean; bot: boolean; instance: InstanceAccess; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "deactivated": {
+              "signature": "deactivated: boolean;"
+            },
+            "demo": {
+              "signature": "demo: boolean;"
+            },
+            "bot": {
+              "signature": "bot: boolean;"
+            },
+            "instance": {
+              "signature": "instance: InstanceAccess;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "definePlugin",
+          "kind": "function",
+          "signature": "<P extends Plugin>(plugin: P): P",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "isPluginName",
+          "kind": "function",
+          "signature": "(name: string): boolean",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "prefixesOf",
+          "kind": "function",
+          "signature": "(name: string): PluginPrefixes",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        }
+      ]
+    },
+    {
+      "name": "@slandr/plugin/client",
+      "license": "MIT",
+      "exports": [
+        {
+          "name": "AdminPage",
+          "kind": "function",
+          "signature": "(props: AdminPageProps): ReactElement",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AdminPageEntry",
+          "kind": "interface",
+          "signature": "interface AdminPageEntry { to: string; label: string; permission: InstancePermission | null; icon: ReactNode; element: ReactNode; group?: string; }",
+          "members": {
+            "to": {
+              "signature": "to: string;"
+            },
+            "label": {
+              "signature": "label: string;"
+            },
+            "permission": {
+              "signature": "permission: InstancePermission | null;"
+            },
+            "icon": {
+              "signature": "icon: ReactNode;"
+            },
+            "element": {
+              "signature": "element: ReactNode;"
+            },
+            "group": {
+              "signature": "group?: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "AdminPageProps",
+          "kind": "interface",
+          "signature": "interface AdminPageProps { title: string; subtitle: ReactNode; wide?: boolean; action?: ReactNode; count?: number | null; noun?: NounWords; children: ReactNode; }",
+          "members": {
+            "title": {
+              "signature": "title: string;"
+            },
+            "subtitle": {
+              "signature": "subtitle: ReactNode;"
+            },
+            "wide": {
+              "signature": "wide?: boolean;"
+            },
+            "action": {
+              "signature": "action?: ReactNode;"
+            },
+            "count": {
+              "signature": "count?: number | null;"
+            },
+            "noun": {
+              "signature": "noun?: NounWords;"
+            },
+            "children": {
+              "signature": "children: ReactNode;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ApiError",
+          "kind": "class",
+          "signature": "class ApiError extends Error { status: number; body: Record<string, unknown>; constructor(status: number, message: string, body?: Record<string, unknown>); }",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "HomeCardEntry",
+          "kind": "interface",
+          "signature": "interface HomeCardEntry { id: string; title: string | (() => string); place: number; reads: string; shows: 'always' | 'news'; useShowing?: (wanted: boolean) => boolean; when: string; empty: string | null; foot: string | null; for?: (viewer: HomeCardViewer) => boolean; Card: ComponentType; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "title": {
+              "signature": "title: string | (() => string);"
+            },
+            "place": {
+              "signature": "place: number;"
+            },
+            "reads": {
+              "signature": "reads: string;"
+            },
+            "shows": {
+              "signature": "shows: 'always' | 'news';"
+            },
+            "useShowing": {
+              "signature": "useShowing?: (wanted: boolean) => boolean;"
+            },
+            "when": {
+              "signature": "when: string;"
+            },
+            "empty": {
+              "signature": "empty: string | null;"
+            },
+            "foot": {
+              "signature": "foot: string | null;"
+            },
+            "for": {
+              "signature": "for?: (viewer: HomeCardViewer) => boolean;"
+            },
+            "Card": {
+              "signature": "Card: ComponentType;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "HomeCardFrame",
+          "kind": "function",
+          "signature": "(props: HomeCardFrameProps): ReactElement",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "HomeCardFrameProps",
+          "kind": "interface",
+          "signature": "interface HomeCardFrameProps { id: string; title: string; count?: string; aside?: ReactNode; act?: ReactNode; loading?: boolean; loadingLabel?: string; rows?: number; empty?: string | null; more?: { to: string; label: string; } | { onClick: () => void; label: string; expanded: boolean; } | null; children?: ReactNode; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "title": {
+              "signature": "title: string;"
+            },
+            "count": {
+              "signature": "count?: string;"
+            },
+            "aside": {
+              "signature": "aside?: ReactNode;"
+            },
+            "act": {
+              "signature": "act?: ReactNode;"
+            },
+            "loading": {
+              "signature": "loading?: boolean;"
+            },
+            "loadingLabel": {
+              "signature": "loadingLabel?: string;"
+            },
+            "rows": {
+              "signature": "rows?: number;"
+            },
+            "empty": {
+              "signature": "empty?: string | null;"
+            },
+            "more": {
+              "signature": "more?: { to: string; label: string; } | { onClick: () => void; label: string; expanded: boolean; } | null;"
+            },
+            "children": {
+              "signature": "children?: ReactNode;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "HomeCardViewer",
+          "kind": "interface",
+          "signature": "interface HomeCardViewer { instance: InstanceAccess | null; moderates: boolean; }",
+          "members": {
+            "instance": {
+              "signature": "instance: InstanceAccess | null;"
+            },
+            "moderates": {
+              "signature": "moderates: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "InstanceView",
+          "kind": "interface",
+          "signature": "interface InstanceView { name: string; language: string; }",
+          "members": {
+            "name": {
+              "signature": "name: string;"
+            },
+            "language": {
+              "signature": "language: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "NounWords",
+          "kind": "type",
+          "signature": "type NounWords = ((count: number) => string) | [ one: string, more: string ];",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "SectionHeader",
+          "kind": "function",
+          "signature": "(props: SectionHeaderProps): ReactElement",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "SectionHeaderProps",
+          "kind": "interface",
+          "signature": "interface SectionHeaderProps { title: ReactNode; sub?: ReactNode; action?: ReactNode; }",
+          "members": {
+            "title": {
+              "signature": "title: ReactNode;"
+            },
+            "sub": {
+              "signature": "sub?: ReactNode;"
+            },
+            "action": {
+              "signature": "action?: ReactNode;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ServerAccessView",
+          "kind": "interface",
+          "signature": "interface ServerAccessView { isOwner: boolean; permissions: string; withheld: string; adminView: 'view' | 'moderate' | null; }",
+          "members": {
+            "isOwner": {
+              "signature": "isOwner: boolean;"
+            },
+            "permissions": {
+              "signature": "permissions: string;"
+            },
+            "withheld": {
+              "signature": "withheld: string;"
+            },
+            "adminView": {
+              "signature": "adminView: 'view' | 'moderate' | null;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ServerSettingsSectionEntry",
+          "kind": "interface",
+          "signature": "interface ServerSettingsSectionEntry { id: string; label: string; icon: ReactNode; visible: (access: ServerAccessView) => boolean; render: (props: { serverId: string; serverName: string; access: ServerAccessView; }) => ReactNode; wide?: boolean; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "label": {
+              "signature": "label: string;"
+            },
+            "icon": {
+              "signature": "icon: ReactNode;"
+            },
+            "visible": {
+              "signature": "visible: (access: ServerAccessView) => boolean;"
+            },
+            "render": {
+              "signature": "render: (props: { serverId: string; serverName: string; access: ServerAccessView; }) => ReactNode;"
+            },
+            "wide": {
+              "signature": "wide?: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "ViewerView",
+          "kind": "interface",
+          "signature": "interface ViewerView { id: string; name: string; instance: InstanceAccess | null; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string;"
+            },
+            "instance": {
+              "signature": "instance: InstanceAccess | null;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "api",
+          "kind": "const",
+          "signature": "{ get<T>(path: string): Promise<T>; post<T>(path: string, body?: unknown): Promise<T>; put<T>(path: string, body?: unknown): Promise<T>; patch<T>(path: string, body?: unknown): Promise<T>; delete<T>(path: string, body?: unknown): Promise<T>; }",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "getInstance",
+          "kind": "function",
+          "signature": "(): InstanceView | null",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "registerAdminPage",
+          "kind": "function",
+          "signature": "(page: AdminPageEntry): void",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "registerHomeCard",
+          "kind": "function",
+          "signature": "(card: HomeCardEntry): void",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "registerServerSettingsSection",
+          "kind": "function",
+          "signature": "(section: ServerSettingsSectionEntry): void",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "useInstance",
+          "kind": "function",
+          "signature": "(): InstanceView | null",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "useLanguage",
+          "kind": "function",
+          "signature": "(): string",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "useViewer",
+          "kind": "function",
+          "signature": "(): ViewerView | null",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        }
+      ]
+    },
+    {
+      "name": "@slandr/plugin/tailwind",
+      "license": "MIT",
+      "exports": [
+        {
+          "name": "default",
+          "kind": "const",
+          "signature": "{ theme: { extend: { colors: Record<string, string | Record<string, string>>; textColor: Record<string, string | Record<string, string>>; borderRadius: Record<string, string>; fontFamily: Record<string, string[]>; }; }; }",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        }
+      ]
+    },
+    {
+      "name": "@slandr/interface",
+      "license": "MIT",
+      "exports": [
+        {
+          "name": "ACCENT_TOKENS",
+          "kind": "const",
+          "signature": "['accent', 'accent-dark', 'accent-soft', 'accent-ink', 'on-accent', 'wordmark'] as const satisfies readonly ThemeTokenName[]",
+          "members": {
+            "accent": {
+              "signature": "'accent'"
+            },
+            "accent-dark": {
+              "signature": "'accent-dark'"
+            },
+            "accent-soft": {
+              "signature": "'accent-soft'"
+            },
+            "accent-ink": {
+              "signature": "'accent-ink'"
+            },
+            "on-accent": {
+              "signature": "'on-accent'"
+            },
+            "wordmark": {
+              "signature": "'wordmark'"
+            }
+          },
+          "since": "0.9.8",
+          "designated": "2026-10-07"
+        },
+        {
+          "name": "ALL_INSTANCE_PERMISSIONS",
+          "kind": "const",
+          "signature": "Object.values(InstancePermissions).reduce((acc, bit) => acc | bit, 0)",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Ack",
+          "kind": "type",
+          "signature": "type Ack<T = object> = ({ success: true; } & T) | { success: false; error: string; code?: string; };",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "Attachment",
+          "kind": "interface",
+          "signature": "interface Attachment { id: string; filename: string; size: number; contentType: string; url: string; width?: number | null; height?: number | null; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "filename": {
+              "signature": "filename: string;"
+            },
+            "size": {
+              "signature": "size: number;"
+            },
+            "contentType": {
+              "signature": "contentType: string;"
+            },
+            "url": {
+              "signature": "url: string;"
+            },
+            "width": {
+              "signature": "width?: number | null;"
+            },
+            "height": {
+              "signature": "height?: number | null;"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "Author",
+          "kind": "interface",
+          "signature": "interface Author { id: string; name: string; image: string | null; bot?: boolean; deactivated?: boolean; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string;"
+            },
+            "image": {
+              "signature": "image: string | null;"
+            },
+            "bot": {
+              "signature": "bot?: boolean;"
+            },
+            "deactivated": {
+              "signature": "deactivated?: boolean;"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "BANNER_PATTERNS",
+          "kind": "const",
+          "signature": "['dots', 'grid', 'waves', 'stripes'] as const",
+          "members": {
+            "dots": {
+              "signature": "'dots'"
+            },
+            "grid": {
+              "signature": "'grid'"
+            },
+            "waves": {
+              "signature": "'waves'"
+            },
+            "stripes": {
+              "signature": "'stripes'"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "BANNER_TEXT_MAX",
+          "kind": "const",
+          "signature": "40",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "BannerDesign",
+          "kind": "type",
+          "signature": "type BannerDesign = z.infer<typeof BannerDesignSchema>;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "BannerDesignSchema",
+          "kind": "const",
+          "signature": "z.object({ kind: z.enum(['color', 'gradient', 'pattern']), colors: z.array(⟨z.string().regex(/^#[0-9a-fA-F]{6}$/, tk('A color like #2f6f5e')).transform((c) => c.toLowerCase())⟩).min(1).max(2), angle: z.number().int().min(0).max(359).optional(), pattern: z.enum(BANNER_PATTERNS).optional(), scale: z.number().min(1).max(3).optional(), text: z.string().transform(⟨(t: string) => t.replace(/[\\r\\n\\t]+/g, ' ').replace(⟨new RegExp(`[${[[0, 0x1f], [0x7f, 0x9f], [0x61c, 0x61c], [0x200e, 0x200f], [0x202a, 0x202e], [0x2066, 0x2069]].map(([a, b]) => `\\\\u${a.toString(16).padStart(4, '0')}-\\\\u${b.toString(16).padStart(4, '0')}`).join('')}]`, 'g')⟩, '').trim()⟩).pipe(z.string().max(BANNER_TEXT_MAX)).optional().transform((t) => t || undefined), }).refine((d) => d.kind !== 'pattern' || !!d.pattern, { message: tk('Pick a pattern'), path: ['pattern'] })",
+          "frame": "z.object(‹keys›).refine((d) => d.kind !== 'pattern' || !!d.pattern, { message: tk('Pick a pattern'), path: ['pattern'] })",
+          "members": {
+            "kind": {
+              "signature": "kind: z.enum(['color', 'gradient', 'pattern'])",
+              "required": true
+            },
+            "colors": {
+              "signature": "colors: z.array(⟨z.string().regex(/^#[0-9a-fA-F]{6}$/, tk('A color like #2f6f5e')).transform((c) => c.toLowerCase())⟩).min(1).max(2)",
+              "required": true
+            },
+            "angle": {
+              "signature": "angle: z.number().int().min(0).max(359).optional()"
+            },
+            "pattern": {
+              "signature": "pattern: z.enum(BANNER_PATTERNS).optional()"
+            },
+            "scale": {
+              "signature": "scale: z.number().min(1).max(3).optional()"
+            },
+            "text": {
+              "signature": "text: z.string().transform(⟨(t: string) => t.replace(/[\\r\\n\\t]+/g, ' ').replace(⟨new RegExp(`[${[[0, 0x1f], [0x7f, 0x9f], [0x61c, 0x61c], [0x200e, 0x200f], [0x202a, 0x202e], [0x2066, 0x2069]].map(([a, b]) => `\\\\u${a.toString(16).padStart(4, '0')}-\\\\u${b.toString(16).padStart(4, '0')}`).join('')}]`, 'g')⟩, '').trim()⟩).pipe(z.string().max(BANNER_TEXT_MAX)).optional().transform((t) => t || undefined)"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Channel",
+          "kind": "interface",
+          "signature": "interface Channel { id: string; serverId: string; name: string; type: ChannelType; topic?: string | null; parentId?: string | null; permissions?: string; ageRestricted?: boolean; gated?: 'ask' | 'no'; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "name": {
+              "signature": "name: string;"
+            },
+            "type": {
+              "signature": "type: ChannelType;"
+            },
+            "topic": {
+              "signature": "topic?: string | null;"
+            },
+            "parentId": {
+              "signature": "parentId?: string | null;"
+            },
+            "permissions": {
+              "signature": "permissions?: string;"
+            },
+            "ageRestricted": {
+              "signature": "ageRestricted?: boolean;"
+            },
+            "gated": {
+              "signature": "gated?: 'ask' | 'no';"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ChannelType",
+          "kind": "type",
+          "signature": "type ChannelType = 'text' | 'voice' | 'video' | 'pages' | 'category' | 'forum' | 'stage';",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "Conversation",
+          "kind": "interface",
+          "signature": "interface Conversation { channelId: string; person: Author | null; group: { name: string; count: number; } | null; lastAuthorId: string | null; lastContent: string | null; lastAt: string | null; }",
+          "members": {
+            "channelId": {
+              "signature": "channelId: string;"
+            },
+            "person": {
+              "signature": "person: Author | null;"
+            },
+            "group": {
+              "signature": "group: { name: string; count: number; } | null;"
+            },
+            "lastAuthorId": {
+              "signature": "lastAuthorId: string | null;"
+            },
+            "lastContent": {
+              "signature": "lastContent: string | null;"
+            },
+            "lastAt": {
+              "signature": "lastAt: string | null;"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "FollowedThread",
+          "kind": "interface",
+          "signature": "interface FollowedThread { serverId: string; serverName: string; parentId: string; channelId: string; channelName: string; starter: { id: string; name: string | null; } | null; preview: string; replyCount: number; lastReplyAt: string; lastReplier: string | null; unread: boolean; newReplies: number; why: 'chose' | 'started' | 'replied'; pageId: string | null; }",
+          "members": {
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "serverName": {
+              "signature": "serverName: string;"
+            },
+            "parentId": {
+              "signature": "parentId: string;"
+            },
+            "channelId": {
+              "signature": "channelId: string;"
+            },
+            "channelName": {
+              "signature": "channelName: string;"
+            },
+            "starter": {
+              "signature": "starter: { id: string; name: string | null; } | null;"
+            },
+            "preview": {
+              "signature": "preview: string;"
+            },
+            "replyCount": {
+              "signature": "replyCount: number;"
+            },
+            "lastReplyAt": {
+              "signature": "lastReplyAt: string;"
+            },
+            "lastReplier": {
+              "signature": "lastReplier: string | null;"
+            },
+            "unread": {
+              "signature": "unread: boolean;"
+            },
+            "newReplies": {
+              "signature": "newReplies: number;"
+            },
+            "why": {
+              "signature": "why: 'chose' | 'started' | 'replied';"
+            },
+            "pageId": {
+              "signature": "pageId: string | null;"
+            }
+          },
+          "since": "0.9.13",
+          "designated": "2026-10-14"
+        },
+        {
+          "name": "Forward",
+          "kind": "interface",
+          "signature": "interface Forward { author: { id: string; name: string; image: string | null; bot?: boolean; } | null; authorName: string; content: string; sentAt: string; source: { serverId: string | null; channelId: string; messageId: string | null; } | null; }",
+          "members": {
+            "author": {
+              "signature": "author: { id: string; name: string; image: string | null; bot?: boolean; } | null;"
+            },
+            "authorName": {
+              "signature": "authorName: string;"
+            },
+            "content": {
+              "signature": "content: string;"
+            },
+            "sentAt": {
+              "signature": "sentAt: string;"
+            },
+            "source": {
+              "signature": "source: { serverId: string | null; channelId: string; messageId: string | null; } | null;"
+            }
+          },
+          "since": "0.9.11",
+          "designated": "2026-10-08"
+        },
+        {
+          "name": "INSTANCE_ADMIN_PERMISSIONS",
+          "kind": "const",
+          "signature": "ALL_INSTANCE_PERMISSIONS & ~InstancePermissions.OWN_SERVERS & ~InstancePermissions.UNLIMITED_SERVERS & ~InstancePermissions.HOST_INVITES & ~InstancePermissions.MAKE_BOTS & ~InstancePermissions.IMPORT_SERVERS",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "InstanceAccess",
+          "kind": "interface",
+          "signature": "interface InstanceAccess { isCreator: boolean; permissions: number; role: { id: string; name: string; position: number; } | null; rank: number | null; passwordFirst?: boolean; }",
+          "members": {
+            "isCreator": {
+              "signature": "isCreator: boolean;"
+            },
+            "permissions": {
+              "signature": "permissions: number;"
+            },
+            "role": {
+              "signature": "role: { id: string; name: string; position: number; } | null;"
+            },
+            "rank": {
+              "signature": "rank: number | null;"
+            },
+            "passwordFirst": {
+              "signature": "passwordFirst?: boolean;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "InstancePermission",
+          "kind": "type",
+          "signature": "type InstancePermission = (typeof InstancePermissions)[keyof typeof InstancePermissions];",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "InstancePermissions",
+          "kind": "const",
+          "signature": "Object.freeze({ MANAGE_USERS: 1 << 0, ADD_ADMINS: 1 << 1, REMOVE_ADMINS: 1 << 2, RESET_PASSWORDS: 1 << 3, REMOVE_AVATARS: 1 << 4, MANAGE_ROLES: 1 << 5, OWN_SERVERS: 1 << 6, UNLIMITED_SERVERS: 1 << 7, HOST_INVITES: 1 << 8, MANAGE_ACCESS: 1 << 9, MANAGE_EMAIL: 1 << 10, VIEW_AUDIT_LOG: 1 << 11, VIEW_SERVERS: 1 << 12, MODERATE_SERVERS: 1 << 13, DELETE_SERVERS: 1 << 14, HANDLE_REPORTS: 1 << 15, EDIT_ABOUT: 1 << 16, MAKE_BOTS: 1 << 17, LOCK_SETTINGS: 1 << 18, IMPORT_SERVERS: 1 << 19, PUBLIC_SERVERS: 1 << 20, MANAGE_SAFETY: 1 << 21, MANAGE_STORAGE: 1 << 22, } as const)",
+          "members": {
+            "MANAGE_USERS": {
+              "signature": "MANAGE_USERS: 1 << 0"
+            },
+            "ADD_ADMINS": {
+              "signature": "ADD_ADMINS: 1 << 1"
+            },
+            "REMOVE_ADMINS": {
+              "signature": "REMOVE_ADMINS: 1 << 2"
+            },
+            "RESET_PASSWORDS": {
+              "signature": "RESET_PASSWORDS: 1 << 3"
+            },
+            "REMOVE_AVATARS": {
+              "signature": "REMOVE_AVATARS: 1 << 4"
+            },
+            "MANAGE_ROLES": {
+              "signature": "MANAGE_ROLES: 1 << 5"
+            },
+            "OWN_SERVERS": {
+              "signature": "OWN_SERVERS: 1 << 6"
+            },
+            "UNLIMITED_SERVERS": {
+              "signature": "UNLIMITED_SERVERS: 1 << 7"
+            },
+            "HOST_INVITES": {
+              "signature": "HOST_INVITES: 1 << 8"
+            },
+            "MANAGE_ACCESS": {
+              "signature": "MANAGE_ACCESS: 1 << 9"
+            },
+            "MANAGE_EMAIL": {
+              "signature": "MANAGE_EMAIL: 1 << 10"
+            },
+            "VIEW_AUDIT_LOG": {
+              "signature": "VIEW_AUDIT_LOG: 1 << 11"
+            },
+            "VIEW_SERVERS": {
+              "signature": "VIEW_SERVERS: 1 << 12"
+            },
+            "MODERATE_SERVERS": {
+              "signature": "MODERATE_SERVERS: 1 << 13"
+            },
+            "DELETE_SERVERS": {
+              "signature": "DELETE_SERVERS: 1 << 14"
+            },
+            "HANDLE_REPORTS": {
+              "signature": "HANDLE_REPORTS: 1 << 15"
+            },
+            "EDIT_ABOUT": {
+              "signature": "EDIT_ABOUT: 1 << 16"
+            },
+            "MAKE_BOTS": {
+              "signature": "MAKE_BOTS: 1 << 17"
+            },
+            "LOCK_SETTINGS": {
+              "signature": "LOCK_SETTINGS: 1 << 18"
+            },
+            "IMPORT_SERVERS": {
+              "signature": "IMPORT_SERVERS: 1 << 19"
+            },
+            "PUBLIC_SERVERS": {
+              "signature": "PUBLIC_SERVERS: 1 << 20"
+            },
+            "MANAGE_SAFETY": {
+              "signature": "MANAGE_SAFETY: 1 << 21"
+            },
+            "MANAGE_STORAGE": {
+              "signature": "MANAGE_STORAGE: 1 << 22"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Member",
+          "kind": "interface",
+          "signature": "interface Member extends Author { joinedAt: string; online: boolean; isOwner: boolean; role: { id: string; name: string; position: number; } | null; roleIds?: string[]; bannerDesign?: BannerDesign | null; }",
+          "members": {
+            "joinedAt": {
+              "signature": "joinedAt: string;"
+            },
+            "online": {
+              "signature": "online: boolean;"
+            },
+            "isOwner": {
+              "signature": "isOwner: boolean;"
+            },
+            "role": {
+              "signature": "role: { id: string; name: string; position: number; } | null;"
+            },
+            "roleIds": {
+              "signature": "roleIds?: string[];"
+            },
+            "bannerDesign": {
+              "signature": "bannerDesign?: BannerDesign | null;",
+              "since": "0.9.21"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "Mention",
+          "kind": "interface",
+          "signature": "interface Mention { id: string; name: string | null; deleted?: boolean; kind?: 'role'; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string | null;"
+            },
+            "deleted": {
+              "signature": "deleted?: boolean;"
+            },
+            "kind": {
+              "signature": "kind?: 'role';"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "Message",
+          "kind": "interface",
+          "signature": "interface Message { id: string; channelId: string; authorId: string | null; author: Author | null; content: string; parentId: string | null; createdAt: string; editedAt?: string | null; deletedAt?: string | null; event?: string | null; mentions?: Mention[]; attachments?: Attachment[]; forward?: Forward; heldSentAt?: string | null; post?: { title: string; tagIds: string[]; locked: boolean; closedAt: string | null; pinnedAt: string | null; }; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "channelId": {
+              "signature": "channelId: string;"
+            },
+            "authorId": {
+              "signature": "authorId: string | null;"
+            },
+            "author": {
+              "signature": "author: Author | null;"
+            },
+            "content": {
+              "signature": "content: string;"
+            },
+            "parentId": {
+              "signature": "parentId: string | null;"
+            },
+            "createdAt": {
+              "signature": "createdAt: string;"
+            },
+            "editedAt": {
+              "signature": "editedAt?: string | null;"
+            },
+            "deletedAt": {
+              "signature": "deletedAt?: string | null;"
+            },
+            "event": {
+              "signature": "event?: string | null;"
+            },
+            "mentions": {
+              "signature": "mentions?: Mention[];"
+            },
+            "attachments": {
+              "signature": "attachments?: Attachment[];"
+            },
+            "forward": {
+              "signature": "forward?: Forward;"
+            },
+            "heldSentAt": {
+              "signature": "heldSentAt?: string | null;"
+            },
+            "post": {
+              "signature": "post?: { title: string; tagIds: string[]; locked: boolean; closedAt: string | null; pinnedAt: string | null; };"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "MessageSend",
+          "kind": "interface",
+          "signature": "interface MessageSend { nonce: string; channelId: string; content: string; parentId?: string; attachmentIds?: string[]; title?: string; tagIds?: string[]; }",
+          "members": {
+            "nonce": {
+              "signature": "nonce: string;"
+            },
+            "channelId": {
+              "signature": "channelId: string;"
+            },
+            "content": {
+              "signature": "content: string;"
+            },
+            "parentId": {
+              "signature": "parentId?: string;"
+            },
+            "attachmentIds": {
+              "signature": "attachmentIds?: string[];"
+            },
+            "title": {
+              "signature": "title?: string;"
+            },
+            "tagIds": {
+              "signature": "tagIds?: string[];"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "PUBLIC_ROUTES",
+          "kind": "const",
+          "signature": "readonly PublicRoute[]",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Permission",
+          "kind": "type",
+          "signature": "type Permission = bigint;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PermissionBits",
+          "kind": "type",
+          "signature": "type PermissionBits = bigint | string | number;",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Permissions",
+          "kind": "const",
+          "signature": "Object.freeze({ VIEW_CHANNEL: 1n << 0n, SEND_MESSAGES: 1n << 1n, READ_HISTORY: 1n << 2n, MANAGE_MESSAGES: 1n << 3n, ATTACH_FILES: 1n << 4n, MENTION_EVERYONE: 1n << 5n, CONNECT_VOICE: 1n << 6n, SPEAK: 1n << 7n, MUTE_MEMBERS: 1n << 8n, DEAFEN_MEMBERS: 1n << 9n, MANAGE_CHANNELS: 1n << 10n, MANAGE_ROLES: 1n << 11n, MANAGE_SERVER: 1n << 12n, KICK_MEMBERS: 1n << 13n, BAN_MEMBERS: 1n << 14n, ADMINISTRATOR: 1n << 15n, CREATE_INVITE: 1n << 16n, MANAGE_INVITES: 1n << 17n, PIN_MESSAGES: 1n << 18n, MOVE_MEMBERS: 1n << 19n, VIDEO: 1n << 20n, EDIT_PAGES: 1n << 21n, CREATE_POLLS: 1n << 22n, MANAGE_EMOJI: 1n << 23n, CHANGE_NICKNAME: 1n << 24n, MANAGE_NICKNAMES: 1n << 25n, TIMEOUT_MEMBERS: 1n << 26n, ADD_REACTIONS: 1n << 27n, SEND_IN_THREADS: 1n << 28n, MANAGE_THREADS: 1n << 29n, MANAGE_STAGE: 1n << 30n, REQUEST_TO_SPEAK: 1n << 31n, CREATE_EVENTS: 1n << 32n, MANAGE_EVENTS: 1n << 33n, USE_SOUNDBOARD: 1n << 34n, } as const)",
+          "members": {
+            "VIEW_CHANNEL": {
+              "signature": "VIEW_CHANNEL: 1n << 0n"
+            },
+            "SEND_MESSAGES": {
+              "signature": "SEND_MESSAGES: 1n << 1n"
+            },
+            "READ_HISTORY": {
+              "signature": "READ_HISTORY: 1n << 2n"
+            },
+            "MANAGE_MESSAGES": {
+              "signature": "MANAGE_MESSAGES: 1n << 3n"
+            },
+            "ATTACH_FILES": {
+              "signature": "ATTACH_FILES: 1n << 4n"
+            },
+            "MENTION_EVERYONE": {
+              "signature": "MENTION_EVERYONE: 1n << 5n"
+            },
+            "CONNECT_VOICE": {
+              "signature": "CONNECT_VOICE: 1n << 6n"
+            },
+            "SPEAK": {
+              "signature": "SPEAK: 1n << 7n"
+            },
+            "MUTE_MEMBERS": {
+              "signature": "MUTE_MEMBERS: 1n << 8n"
+            },
+            "DEAFEN_MEMBERS": {
+              "signature": "DEAFEN_MEMBERS: 1n << 9n"
+            },
+            "MANAGE_CHANNELS": {
+              "signature": "MANAGE_CHANNELS: 1n << 10n"
+            },
+            "MANAGE_ROLES": {
+              "signature": "MANAGE_ROLES: 1n << 11n"
+            },
+            "MANAGE_SERVER": {
+              "signature": "MANAGE_SERVER: 1n << 12n"
+            },
+            "KICK_MEMBERS": {
+              "signature": "KICK_MEMBERS: 1n << 13n"
+            },
+            "BAN_MEMBERS": {
+              "signature": "BAN_MEMBERS: 1n << 14n"
+            },
+            "ADMINISTRATOR": {
+              "signature": "ADMINISTRATOR: 1n << 15n"
+            },
+            "CREATE_INVITE": {
+              "signature": "CREATE_INVITE: 1n << 16n"
+            },
+            "MANAGE_INVITES": {
+              "signature": "MANAGE_INVITES: 1n << 17n"
+            },
+            "PIN_MESSAGES": {
+              "signature": "PIN_MESSAGES: 1n << 18n"
+            },
+            "MOVE_MEMBERS": {
+              "signature": "MOVE_MEMBERS: 1n << 19n"
+            },
+            "VIDEO": {
+              "signature": "VIDEO: 1n << 20n"
+            },
+            "EDIT_PAGES": {
+              "signature": "EDIT_PAGES: 1n << 21n"
+            },
+            "CREATE_POLLS": {
+              "signature": "CREATE_POLLS: 1n << 22n"
+            },
+            "MANAGE_EMOJI": {
+              "signature": "MANAGE_EMOJI: 1n << 23n"
+            },
+            "CHANGE_NICKNAME": {
+              "signature": "CHANGE_NICKNAME: 1n << 24n"
+            },
+            "MANAGE_NICKNAMES": {
+              "signature": "MANAGE_NICKNAMES: 1n << 25n"
+            },
+            "TIMEOUT_MEMBERS": {
+              "signature": "TIMEOUT_MEMBERS: 1n << 26n"
+            },
+            "ADD_REACTIONS": {
+              "signature": "ADD_REACTIONS: 1n << 27n"
+            },
+            "SEND_IN_THREADS": {
+              "signature": "SEND_IN_THREADS: 1n << 28n"
+            },
+            "MANAGE_THREADS": {
+              "signature": "MANAGE_THREADS: 1n << 29n"
+            },
+            "MANAGE_STAGE": {
+              "signature": "MANAGE_STAGE: 1n << 30n"
+            },
+            "REQUEST_TO_SPEAK": {
+              "signature": "REQUEST_TO_SPEAK: 1n << 31n"
+            },
+            "CREATE_EVENTS": {
+              "signature": "CREATE_EVENTS: 1n << 32n"
+            },
+            "MANAGE_EVENTS": {
+              "signature": "MANAGE_EVENTS: 1n << 33n"
+            },
+            "USE_SOUNDBOARD": {
+              "signature": "USE_SOUNDBOARD: 1n << 34n"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "PublicEvent",
+          "kind": "type",
+          "signature": "type PublicEvent = (typeof PublicEvents)[keyof typeof PublicEvents];",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "PublicEvents",
+          "kind": "const",
+          "signature": "{ CHANNEL_JOIN: 'channel:join', CHANNEL_LEAVE: 'channel:leave', MESSAGE_SEND: 'message:send', MESSAGE_NEW: 'message:new', MESSAGE_EDITED: 'message:edited', MESSAGE_DELETED: 'message:deleted', TYPING_START: 'typing:start', TYPING_STOP: 'typing:stop', TYPING_UPDATE: 'typing:update', MEMBER_JOINED: 'member:joined', MEMBER_LEFT: 'member:left', CHANNEL_CREATED: 'channel:created', CHANNEL_UPDATED: 'channel:updated', CHANNEL_DELETED: 'channel:deleted', CHANNEL_ACTIVITY: 'channel:activity', DMS_CHANGED: 'dms:changed', CHANNELS_CHANGED: 'channels:changed', SERVER_DELETED: 'server:deleted', } as const",
+          "members": {
+            "CHANNEL_JOIN": {
+              "signature": "CHANNEL_JOIN: 'channel:join'",
+              "since": "0.8.0"
+            },
+            "CHANNEL_LEAVE": {
+              "signature": "CHANNEL_LEAVE: 'channel:leave'",
+              "since": "0.8.0"
+            },
+            "MESSAGE_SEND": {
+              "signature": "MESSAGE_SEND: 'message:send'",
+              "since": "0.8.0"
+            },
+            "MESSAGE_NEW": {
+              "signature": "MESSAGE_NEW: 'message:new'",
+              "since": "0.8.0"
+            },
+            "MESSAGE_EDITED": {
+              "signature": "MESSAGE_EDITED: 'message:edited'",
+              "since": "0.8.0"
+            },
+            "MESSAGE_DELETED": {
+              "signature": "MESSAGE_DELETED: 'message:deleted'",
+              "since": "0.8.0"
+            },
+            "TYPING_START": {
+              "signature": "TYPING_START: 'typing:start'",
+              "since": "0.8.0"
+            },
+            "TYPING_STOP": {
+              "signature": "TYPING_STOP: 'typing:stop'",
+              "since": "0.8.0"
+            },
+            "TYPING_UPDATE": {
+              "signature": "TYPING_UPDATE: 'typing:update'",
+              "since": "0.8.0"
+            },
+            "MEMBER_JOINED": {
+              "signature": "MEMBER_JOINED: 'member:joined'",
+              "since": "0.8.0"
+            },
+            "MEMBER_LEFT": {
+              "signature": "MEMBER_LEFT: 'member:left'",
+              "since": "0.8.0"
+            },
+            "CHANNEL_CREATED": {
+              "signature": "CHANNEL_CREATED: 'channel:created'",
+              "since": "0.8.0"
+            },
+            "CHANNEL_UPDATED": {
+              "signature": "CHANNEL_UPDATED: 'channel:updated'",
+              "since": "0.8.0"
+            },
+            "CHANNEL_DELETED": {
+              "signature": "CHANNEL_DELETED: 'channel:deleted'",
+              "since": "0.8.0"
+            },
+            "CHANNEL_ACTIVITY": {
+              "signature": "CHANNEL_ACTIVITY: 'channel:activity'",
+              "since": "0.8.0"
+            },
+            "DMS_CHANGED": {
+              "signature": "DMS_CHANGED: 'dms:changed'",
+              "since": "0.8.0"
+            },
+            "CHANNELS_CHANGED": {
+              "signature": "CHANNELS_CHANGED: 'channels:changed'",
+              "since": "0.9.8"
+            },
+            "SERVER_DELETED": {
+              "signature": "SERVER_DELETED: 'server:deleted'",
+              "since": "0.9.8"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "PublicRoute",
+          "kind": "interface",
+          "signature": "interface PublicRoute { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; since: string; deprecated?: string; }",
+          "members": {
+            "method": {
+              "signature": "method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';"
+            },
+            "path": {
+              "signature": "path: string;"
+            },
+            "since": {
+              "signature": "since: string;"
+            },
+            "deprecated": {
+              "signature": "deprecated?: string;"
+            }
+          },
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "Server",
+          "kind": "interface",
+          "signature": "interface Server { id: string; name: string; description: string | null; ownerId: string; }",
+          "members": {
+            "id": {
+              "signature": "id: string;"
+            },
+            "name": {
+              "signature": "name: string;"
+            },
+            "description": {
+              "signature": "description: string | null;"
+            },
+            "ownerId": {
+              "signature": "ownerId: string;"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "THEME_ACCENTS",
+          "kind": "const",
+          "signature": "['plum', 'violet', 'iris', 'ocean', 'pine', 'moss', 'ochre', 'amber', 'slate'] as const",
+          "members": {
+            "plum": {
+              "signature": "'plum'"
+            },
+            "violet": {
+              "signature": "'violet'"
+            },
+            "iris": {
+              "signature": "'iris'"
+            },
+            "ocean": {
+              "signature": "'ocean'"
+            },
+            "pine": {
+              "signature": "'pine'"
+            },
+            "moss": {
+              "signature": "'moss'"
+            },
+            "ochre": {
+              "signature": "'ochre'"
+            },
+            "amber": {
+              "signature": "'amber'"
+            },
+            "slate": {
+              "signature": "'slate'"
+            }
+          },
+          "since": "0.10.0",
+          "designated": "2026-11-21"
+        },
+        {
+          "name": "THEME_BASES",
+          "kind": "const",
+          "signature": "['light', 'dark', 'midnight'] as const",
+          "members": {
+            "light": {
+              "signature": "'light'"
+            },
+            "dark": {
+              "signature": "'dark'"
+            },
+            "midnight": {
+              "signature": "'midnight'"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "THEME_CODE_KINDS",
+          "kind": "const",
+          "signature": "['keyword', 'string', 'number', 'comment', 'function', 'punctuation'] as const",
+          "members": {
+            "keyword": {
+              "signature": "'keyword'"
+            },
+            "string": {
+              "signature": "'string'"
+            },
+            "number": {
+              "signature": "'number'"
+            },
+            "comment": {
+              "signature": "'comment'"
+            },
+            "function": {
+              "signature": "'function'"
+            },
+            "punctuation": {
+              "signature": "'punctuation'"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_CODE_TOKENS",
+          "kind": "const",
+          "signature": "THEME_CODE_KINDS.map((k) => `code-${k}` as const) satisfies readonly ThemeTokenName[]",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_DEPTHS",
+          "kind": "const",
+          "signature": "['glow', 'shadow'] as const",
+          "members": {
+            "glow": {
+              "signature": "'glow'"
+            },
+            "shadow": {
+              "signature": "'shadow'"
+            }
+          },
+          "since": "0.9.13",
+          "designated": "2026-10-14"
+        },
+        {
+          "name": "THEME_FILE_MAX_BYTES",
+          "kind": "const",
+          "signature": "16 * 1024",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "THEME_FONT_MAX_BYTES",
+          "kind": "const",
+          "signature": "600 * 1024",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "THEME_FORMAT",
+          "kind": "const",
+          "signature": "6",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "THEME_LAYER_PLACES",
+          "kind": "const",
+          "signature": "['chat'] as const",
+          "members": {
+            "chat": {
+              "signature": "'chat'"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_MOTIONS",
+          "kind": "const",
+          "signature": "['drift', 'breathe', 'sway'] as const",
+          "members": {
+            "drift": {
+              "signature": "'drift'"
+            },
+            "breathe": {
+              "signature": "'breathe'"
+            },
+            "sway": {
+              "signature": "'sway'"
+            }
+          },
+          "since": "0.9.8",
+          "designated": "2026-10-07"
+        },
+        {
+          "name": "THEME_PACKAGE_MAX_BYTES",
+          "kind": "const",
+          "signature": "2 * 1024 * 1024",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "THEME_PROPERTIES",
+          "kind": "const",
+          "signature": "[ ...THEME_TOKENS.map((t) => `--${t.name}`), '--corner-control', '--corner-card', '--corner-pill', '--corner-avatar', '--backdrop', '--paper-solid', '--sidebar-solid', '--panel-solid', '--header-solid', ...[1, 2, 3].flatMap((n) => ['', '-inset', '-origin', '-x', '-y', '-low', '-move'].map((part) => `--backdrop-${n}${part}`)), '--theme-glow', '--display-size', '--display-weight', '--display-case', '--display-tracking', '--depth-shadow', '--backdrop-chat', '--backdrop-margin', '--margin-gutter-color', '--margin-gutter-weight', ...['width', 'hole', 'spacing'].flatMap((part) => [`--feed-${part}`, `--feed-${part}-phone`]), '--feed-dash', '--feed-period', ...['chat', 'home'].flatMap((area) => ['a', 'b'].flatMap((n) => ['', '-size', '-blend', '-strength'].map((part) => `--texture-${area}-${n}${part}`))), ...THEME_CODE_KINDS.flatMap((kind) => ['-weight', '-style', '-line'].map((part) => `--code-${kind}${part}`)), ]",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "THEME_TEXTURES",
+          "kind": "const",
+          "signature": "{ grain: { size: 256, low: 48, high: 206 }, 'grain-d': { size: 256, low: 48, high: 128 }, tooth: { size: 256, low: 67, high: 188 }, 'tooth-d': { size: 256, low: 67, high: 128 }, mottle: { size: 512, low: 77, high: 174 }, 'mottle-d': { size: 512, low: 77, high: 128 }, haze: { size: 512, low: 128, high: 174 }, 'haze-xl': { size: 1024, low: 128, high: 190 }, 'dust-light': { size: 256, low: 127, high: 211 }, 'dust-dark': { size: 256, low: 53, high: 128 }, 'fiber-across': { size: 512, low: 68, high: 191 }, 'fiber-cross': { size: 512, low: 76, high: 183 }, smear: { size: 512, low: 128, high: 250 }, halftone: { size: 252, low: 68, high: 128 }, punch: { size: 240, low: 80, high: 255 }, } as const satisfies Record<string, { size: number; low: number; high: number; }>",
+          "members": {
+            "grain": {
+              "signature": "grain: { size: 256, low: 48, high: 206 }"
+            },
+            "grain-d": {
+              "signature": "'grain-d': { size: 256, low: 48, high: 128 }"
+            },
+            "tooth": {
+              "signature": "tooth: { size: 256, low: 67, high: 188 }"
+            },
+            "tooth-d": {
+              "signature": "'tooth-d': { size: 256, low: 67, high: 128 }"
+            },
+            "mottle": {
+              "signature": "mottle: { size: 512, low: 77, high: 174 }"
+            },
+            "mottle-d": {
+              "signature": "'mottle-d': { size: 512, low: 77, high: 128 }"
+            },
+            "haze": {
+              "signature": "haze: { size: 512, low: 128, high: 174 }"
+            },
+            "haze-xl": {
+              "signature": "'haze-xl': { size: 1024, low: 128, high: 190 }"
+            },
+            "dust-light": {
+              "signature": "'dust-light': { size: 256, low: 127, high: 211 }"
+            },
+            "dust-dark": {
+              "signature": "'dust-dark': { size: 256, low: 53, high: 128 }"
+            },
+            "fiber-across": {
+              "signature": "'fiber-across': { size: 512, low: 68, high: 191 }"
+            },
+            "fiber-cross": {
+              "signature": "'fiber-cross': { size: 512, low: 76, high: 183 }"
+            },
+            "smear": {
+              "signature": "smear: { size: 512, low: 128, high: 250 }"
+            },
+            "halftone": {
+              "signature": "halftone: { size: 252, low: 68, high: 128 }"
+            },
+            "punch": {
+              "signature": "punch: { size: 240, low: 80, high: 255 }"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_TEXTURE_AREAS",
+          "kind": "const",
+          "signature": "['chat', 'columns', 'home'] as const",
+          "members": {
+            "chat": {
+              "signature": "'chat'"
+            },
+            "columns": {
+              "signature": "'columns'"
+            },
+            "home": {
+              "signature": "'home'"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_TEXTURE_BLENDS",
+          "kind": "const",
+          "signature": "['soft-light', 'overlay', 'multiply'] as const",
+          "members": {
+            "soft-light": {
+              "signature": "'soft-light'"
+            },
+            "overlay": {
+              "signature": "'overlay'"
+            },
+            "multiply": {
+              "signature": "'multiply'"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_TEXTURE_NAMES",
+          "kind": "const",
+          "signature": "Object.keys(THEME_TEXTURES) as [ ThemeTextureName, ...ThemeTextureName[] ]",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "THEME_TOKENS",
+          "kind": "const",
+          "signature": "[ { name: 'paper', kind: 'color', about: tk('The page behind everything, and the chat') }, { name: 'sidebar', kind: 'color', about: tk('The channel list and server menu; on a dark base the panels beside the chat too') }, { name: 'panel', kind: 'color', about: tk('Dialogs, and the panels beside the chat on a light or midnight base') }, { name: 'surface', kind: 'color', about: tk('Cards, inputs and menus') }, { name: 'ink', kind: 'color', about: tk('Text') }, { name: 'ink-soft', kind: 'color', about: tk('Quieter text') }, { name: 'muted', kind: 'color', about: tk('Secondary text: times, hints, labels') }, { name: 'line', kind: 'color', about: tk('Dividers') }, { name: 'edge', kind: 'color', about: tk('Borders of inputs and buttons') }, { name: 'faint', kind: 'color', about: tk('The lightest borders and dashed outlines') }, { name: 'selected', kind: 'color', about: tk('The selected channel or row') }, { name: 'hover', kind: 'color', about: tk('A row or button under the pointer') }, { name: 'track', kind: 'color', about: tk('Switch tracks, sliders and placeholders') }, { name: 'accent', kind: 'color', about: tk('The accent: buttons, links, the selected state') }, { name: 'accent-dark', kind: 'color', about: tk('The accent under the pointer') }, { name: 'accent-soft', kind: 'color', about: tk('A tint of the accent, behind highlighted rows') }, { name: 'accent-ink', kind: 'color', about: tk('Text in the accent on light surfaces') }, { name: 'on-accent', kind: 'color', about: tk('Text on the accent') }, { name: 'wordmark', kind: 'color', about: tk('The Slandr wordmark') }, { name: 'danger', kind: 'color', about: tk('Destructive buttons and errors') }, { name: 'danger-soft', kind: 'color', about: tk('Behind a warning') }, { name: 'danger-ink', kind: 'color', about: tk('Warning text') }, { name: 'danger-line', kind: 'color', about: tk(\"A warning's border\") }, { name: 'danger-muted', kind: 'color', about: tk('Quieter warning text') }, { name: 'on-danger', kind: 'color', about: tk('Text on a destructive button') }, { name: 'leave', kind: 'color', about: tk('Leaving a call') }, { name: 'pin', kind: 'color', about: tk('The Pinned tag') }, { name: 'mark', kind: 'color', about: tk('A search match') }, { name: 'ok', kind: 'color', about: tk('Connected, confirmed') }, { name: 'warn', kind: 'color', about: tk('A weak connection') }, { name: 'code-keyword', kind: 'color', about: tk('Code: keywords (if, return, const), and a tag in HTML') }, { name: 'code-string', kind: 'color', about: tk('Code: strings, and what a diff adds') }, { name: 'code-number', kind: 'color', about: tk('Code: numbers, true and false, constants, what a diff takes away') }, { name: 'code-comment', kind: 'color', about: tk('Code: comments') }, { name: 'code-function', kind: 'color', about: tk('Code: function and class names, properties and keys') }, { name: 'code-punctuation', kind: 'color', about: tk('Code: brackets, operators and other punctuation') }, { name: 'font-display', kind: 'font', about: tk('Headings and the wordmark: a font-family list') }, { name: 'font-sans', kind: 'font', about: tk('Everything else: a font-family list') }, ] as const",
+          "members": {
+            "paper": {
+              "signature": "{ name: 'paper', kind: 'color', about: tk('The page behind everything, and the chat') }"
+            },
+            "sidebar": {
+              "signature": "{ name: 'sidebar', kind: 'color', about: tk('The channel list and server menu; on a dark base the panels beside the chat too') }"
+            },
+            "panel": {
+              "signature": "{ name: 'panel', kind: 'color', about: tk('Dialogs, and the panels beside the chat on a light or midnight base') }"
+            },
+            "surface": {
+              "signature": "{ name: 'surface', kind: 'color', about: tk('Cards, inputs and menus') }"
+            },
+            "ink": {
+              "signature": "{ name: 'ink', kind: 'color', about: tk('Text') }"
+            },
+            "ink-soft": {
+              "signature": "{ name: 'ink-soft', kind: 'color', about: tk('Quieter text') }"
+            },
+            "muted": {
+              "signature": "{ name: 'muted', kind: 'color', about: tk('Secondary text: times, hints, labels') }"
+            },
+            "line": {
+              "signature": "{ name: 'line', kind: 'color', about: tk('Dividers') }"
+            },
+            "edge": {
+              "signature": "{ name: 'edge', kind: 'color', about: tk('Borders of inputs and buttons') }"
+            },
+            "faint": {
+              "signature": "{ name: 'faint', kind: 'color', about: tk('The lightest borders and dashed outlines') }"
+            },
+            "selected": {
+              "signature": "{ name: 'selected', kind: 'color', about: tk('The selected channel or row') }"
+            },
+            "hover": {
+              "signature": "{ name: 'hover', kind: 'color', about: tk('A row or button under the pointer') }"
+            },
+            "track": {
+              "signature": "{ name: 'track', kind: 'color', about: tk('Switch tracks, sliders and placeholders') }"
+            },
+            "accent": {
+              "signature": "{ name: 'accent', kind: 'color', about: tk('The accent: buttons, links, the selected state') }"
+            },
+            "accent-dark": {
+              "signature": "{ name: 'accent-dark', kind: 'color', about: tk('The accent under the pointer') }"
+            },
+            "accent-soft": {
+              "signature": "{ name: 'accent-soft', kind: 'color', about: tk('A tint of the accent, behind highlighted rows') }"
+            },
+            "accent-ink": {
+              "signature": "{ name: 'accent-ink', kind: 'color', about: tk('Text in the accent on light surfaces') }"
+            },
+            "on-accent": {
+              "signature": "{ name: 'on-accent', kind: 'color', about: tk('Text on the accent') }"
+            },
+            "wordmark": {
+              "signature": "{ name: 'wordmark', kind: 'color', about: tk('The Slandr wordmark') }"
+            },
+            "danger": {
+              "signature": "{ name: 'danger', kind: 'color', about: tk('Destructive buttons and errors') }"
+            },
+            "danger-soft": {
+              "signature": "{ name: 'danger-soft', kind: 'color', about: tk('Behind a warning') }"
+            },
+            "danger-ink": {
+              "signature": "{ name: 'danger-ink', kind: 'color', about: tk('Warning text') }"
+            },
+            "danger-line": {
+              "signature": "{ name: 'danger-line', kind: 'color', about: tk(\"A warning's border\") }"
+            },
+            "danger-muted": {
+              "signature": "{ name: 'danger-muted', kind: 'color', about: tk('Quieter warning text') }"
+            },
+            "on-danger": {
+              "signature": "{ name: 'on-danger', kind: 'color', about: tk('Text on a destructive button') }"
+            },
+            "leave": {
+              "signature": "{ name: 'leave', kind: 'color', about: tk('Leaving a call') }"
+            },
+            "pin": {
+              "signature": "{ name: 'pin', kind: 'color', about: tk('The Pinned tag') }"
+            },
+            "mark": {
+              "signature": "{ name: 'mark', kind: 'color', about: tk('A search match') }"
+            },
+            "ok": {
+              "signature": "{ name: 'ok', kind: 'color', about: tk('Connected, confirmed') }"
+            },
+            "warn": {
+              "signature": "{ name: 'warn', kind: 'color', about: tk('A weak connection') }"
+            },
+            "code-keyword": {
+              "signature": "{ name: 'code-keyword', kind: 'color', about: tk('Code: keywords (if, return, const), and a tag in HTML') }"
+            },
+            "code-string": {
+              "signature": "{ name: 'code-string', kind: 'color', about: tk('Code: strings, and what a diff adds') }"
+            },
+            "code-number": {
+              "signature": "{ name: 'code-number', kind: 'color', about: tk('Code: numbers, true and false, constants, what a diff takes away') }"
+            },
+            "code-comment": {
+              "signature": "{ name: 'code-comment', kind: 'color', about: tk('Code: comments') }"
+            },
+            "code-function": {
+              "signature": "{ name: 'code-function', kind: 'color', about: tk('Code: function and class names, properties and keys') }"
+            },
+            "code-punctuation": {
+              "signature": "{ name: 'code-punctuation', kind: 'color', about: tk('Code: brackets, operators and other punctuation') }"
+            },
+            "font-display": {
+              "signature": "{ name: 'font-display', kind: 'font', about: tk('Headings and the wordmark: a font-family list') }"
+            },
+            "font-sans": {
+              "signature": "{ name: 'font-sans', kind: 'font', about: tk('Everything else: a font-family list') }"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "THEME_TOKEN_FORMATS",
+          "kind": "const",
+          "signature": "Partial<Record<ThemeTokenName, 4 | 5>>",
+          "since": "0.9.13",
+          "designated": "2026-10-14"
+        },
+        {
+          "name": "THEME_TOKEN_NAMES",
+          "kind": "const",
+          "signature": "THEME_TOKENS.map((t) => t.name) as ThemeTokenName[]",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ThemeAccentName",
+          "kind": "type",
+          "signature": "type ThemeAccentName = (typeof THEME_ACCENTS)[number];",
+          "since": "0.10.0",
+          "designated": "2026-11-21"
+        },
+        {
+          "name": "ThemeAccentShade",
+          "kind": "type",
+          "signature": "type ThemeAccentShade = z.infer<typeof ThemeAccentShadeSchema>;",
+          "since": "0.10.0",
+          "designated": "2026-11-21"
+        },
+        {
+          "name": "ThemeAccentShadeSchema",
+          "kind": "const",
+          "signature": "z.object(Object.fromEntries(ACCENT_TOKENS.map((t) => [t, ThemeColorSchema.optional()])) as Record<(typeof ACCENT_TOKENS)[number], z.ZodOptional<typeof ThemeColorSchema>>).strict() .refine((s) => Object.values(s).some(Boolean), tk('A shade names at least one of accent, accent-dark, accent-soft, accent-ink, on-accent or wordmark'))",
+          "since": "0.10.0",
+          "designated": "2026-11-21"
+        },
+        {
+          "name": "ThemeAccentsSchema",
+          "kind": "const",
+          "signature": "z.object(Object.fromEntries(THEME_ACCENTS.map((a) => [a, ThemeAccentShadeSchema.optional()])) as Record<ThemeAccentName, z.ZodOptional<typeof ThemeAccentShadeSchema>>).strict() .refine((a) => Object.values(a).some(Boolean), tk('Accents names at least one of the nine accents'))",
+          "since": "0.10.0",
+          "designated": "2026-11-21"
+        },
+        {
+          "name": "ThemeBackdrop",
+          "kind": "type",
+          "signature": "type ThemeBackdrop = z.infer<typeof ThemeBackdropSchema>;",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeBackdropLayerSchema",
+          "kind": "const",
+          "signature": "z.discriminatedUnion('type', [ z.object({ type: z.literal('linear'), color: ThemeColorSchema, strength: ⟨z.number().min(0).max(100)⟩, angle: z.number().min(0).max(360).default(180), motion: ThemeMotionSchema.optional(), where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩ }).strict(), z.object({ type: z.literal('radial'), color: ThemeColorSchema, strength: ⟨z.number().min(0).max(100)⟩, at: z.tuple([⟨z.number().min(-50).max(150)⟩, ⟨z.number().min(-50).max(150)⟩]).default([50, 0]), size: z.number().min(10).max(150).default(70), motion: ThemeMotionSchema.optional(), where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩ }).strict(), z.object({ type: z.literal('grid'), color: ThemeColorSchema, strength: ⟨z.number().min(0).max(100)⟩, size: z.number().min(8).max(200).default(24), angle: z.number().min(0).max(90).default(0), weight: ⟨(most: number) => z.number().min(0.5).max(most)⟩(10).optional(), motion: ThemeGridMotionSchema.optional(), where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩ }).strict(), z.object({ type: z.literal('lines'), color: ThemeColorSchema, strength: ⟨z.number().min(0).max(100)⟩, size: z.number().min(4).max(200).default(24), angle: z.number().min(0).max(180).default(0), weight: ⟨(most: number) => z.number().min(0.5).max(most)⟩(100).optional(), margin: z.object({ color: ThemeColorSchema, strength: ⟨z.number().min(0).max(100)⟩, at: z.union([z.literal('gutter'), z.number().min(0).max(400)]), weight: ⟨(most: number) => z.number().min(0.5).max(most)⟩(8).optional() }).strict().optional(), feed: ThemeFeedSchema.optional(), where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩, }).strict(), ])",
+          "frame": "z.discriminatedUnion('type', ‹options›)",
+          "members": {
+            "type:linear": {
+              "signature": "type:linear: z.object(‹keys›).strict()"
+            },
+            "type:linear.type": {
+              "signature": "type: z.literal('linear')",
+              "required": true
+            },
+            "type:linear.color": {
+              "signature": "color: ThemeColorSchema",
+              "required": true
+            },
+            "type:linear.strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            },
+            "type:linear.angle": {
+              "signature": "angle: z.number().min(0).max(360).default(180)"
+            },
+            "type:linear.motion": {
+              "signature": "motion: ThemeMotionSchema.optional()"
+            },
+            "type:linear.where": {
+              "signature": "where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩"
+            },
+            "type:radial": {
+              "signature": "type:radial: z.object(‹keys›).strict()"
+            },
+            "type:radial.type": {
+              "signature": "type: z.literal('radial')",
+              "required": true
+            },
+            "type:radial.color": {
+              "signature": "color: ThemeColorSchema",
+              "required": true
+            },
+            "type:radial.strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            },
+            "type:radial.at": {
+              "signature": "at: z.tuple([⟨z.number().min(-50).max(150)⟩, ⟨z.number().min(-50).max(150)⟩]).default([50, 0])"
+            },
+            "type:radial.size": {
+              "signature": "size: z.number().min(10).max(150).default(70)"
+            },
+            "type:radial.motion": {
+              "signature": "motion: ThemeMotionSchema.optional()"
+            },
+            "type:radial.where": {
+              "signature": "where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩"
+            },
+            "type:grid": {
+              "signature": "type:grid: z.object(‹keys›).strict()"
+            },
+            "type:grid.type": {
+              "signature": "type: z.literal('grid')",
+              "required": true
+            },
+            "type:grid.color": {
+              "signature": "color: ThemeColorSchema",
+              "required": true
+            },
+            "type:grid.strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            },
+            "type:grid.size": {
+              "signature": "size: z.number().min(8).max(200).default(24)"
+            },
+            "type:grid.angle": {
+              "signature": "angle: z.number().min(0).max(90).default(0)"
+            },
+            "type:grid.weight": {
+              "signature": "weight: ⟨(most: number) => z.number().min(0.5).max(most)⟩(10).optional()"
+            },
+            "type:grid.motion": {
+              "signature": "motion: ThemeGridMotionSchema.optional()"
+            },
+            "type:grid.where": {
+              "signature": "where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩"
+            },
+            "type:lines": {
+              "signature": "type:lines: z.object(‹keys›).strict()"
+            },
+            "type:lines.type": {
+              "signature": "type: z.literal('lines')",
+              "required": true
+            },
+            "type:lines.color": {
+              "signature": "color: ThemeColorSchema",
+              "required": true
+            },
+            "type:lines.strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            },
+            "type:lines.size": {
+              "signature": "size: z.number().min(4).max(200).default(24)"
+            },
+            "type:lines.angle": {
+              "signature": "angle: z.number().min(0).max(180).default(0)"
+            },
+            "type:lines.weight": {
+              "signature": "weight: ⟨(most: number) => z.number().min(0.5).max(most)⟩(100).optional()"
+            },
+            "type:lines.margin": {
+              "signature": "margin: z.object(‹keys›).strict().optional()"
+            },
+            "type:lines.margin.color": {
+              "signature": "color: ThemeColorSchema",
+              "required": true
+            },
+            "type:lines.margin.strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            },
+            "type:lines.margin.at": {
+              "signature": "at: z.union([z.literal('gutter'), z.number().min(0).max(400)])",
+              "required": true
+            },
+            "type:lines.margin.weight": {
+              "signature": "weight: ⟨(most: number) => z.number().min(0.5).max(most)⟩(8).optional()"
+            },
+            "type:lines.feed": {
+              "signature": "feed: ThemeFeedSchema.optional()"
+            },
+            "type:lines.where": {
+              "signature": "where: ⟨z.enum(THEME_LAYER_PLACES).optional()⟩"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeBackdropSchema",
+          "kind": "const",
+          "signature": "z.object({ layers: z.array(ThemeBackdropLayerSchema).min(1).max(3), paper: z.number().min(60).max(100).default(100), sidebar: z.number().min(60).max(100).default(85), panel: z.number().min(60).max(100).default(85), header: z.number().min(0).max(100).default(0), }).strict() .superRefine((b, ctx) => b.layers.forEach((l, i) => { const at = ['layers', i]; if ((l.type === 'grid' || l.type === 'lines') && l.weight !== undefined && l.weight >= l.size) ctx.addIssue({ code: z.ZodIssueCode.custom, message: l.type === 'grid' ? tk(\"A grid's weight is less than its size, or it is one solid color\") : tk(\"A lines layer's weight is less than its size, or it is one solid color\"), path: [...at, 'weight'] }); if (l.where && layerMotion(l)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('A layer for the chat window only stays still: it can\\u2019t move'), path: [...at, 'motion'] }); }))",
+          "frame": "z.object(‹keys›).strict() .superRefine((b, ctx) => b.layers.forEach((l, i) => { const at = ['layers', i]; if ((l.type === 'grid' || l.type === 'lines') && l.weight !== undefined && l.weight >= l.size) ctx.addIssue({ code: z.ZodIssueCode.custom, message: l.type === 'grid' ? tk(\"A grid's weight is less than its size, or it is one solid color\") : tk(\"A lines layer's weight is less than its size, or it is one solid color\"), path: [...at, 'weight'] }); if (l.where && layerMotion(l)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('A layer for the chat window only stays still: it can\\u2019t move'), path: [...at, 'motion'] }); }))",
+          "members": {
+            "layers": {
+              "signature": "layers: z.array(ThemeBackdropLayerSchema).min(1).max(3)",
+              "required": true
+            },
+            "paper": {
+              "signature": "paper: z.number().min(60).max(100).default(100)"
+            },
+            "sidebar": {
+              "signature": "sidebar: z.number().min(60).max(100).default(85)"
+            },
+            "panel": {
+              "signature": "panel: z.number().min(60).max(100).default(85)"
+            },
+            "header": {
+              "signature": "header: z.number().min(0).max(100).default(0)"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeBase",
+          "kind": "type",
+          "signature": "type ThemeBase = (typeof THEME_BASES)[number];",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ThemeCode",
+          "kind": "type",
+          "signature": "type ThemeCode = z.infer<typeof ThemeCodeSchema>;",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeCodeKind",
+          "kind": "type",
+          "signature": "type ThemeCodeKind = (typeof THEME_CODE_KINDS)[number];",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeCodeSchema",
+          "kind": "const",
+          "signature": "z.object(Object.fromEntries(THEME_CODE_KINDS.map((k) => [k, ThemeCodeStyleSchema.optional()])) as Record<ThemeCodeKind, z.ZodOptional<typeof ThemeCodeStyleSchema>>).strict() .refine((c) => Object.values(c).some(Boolean), tk('Code names at least one of keyword, string, number, comment, function or punctuation'))",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeCodeStyleSchema",
+          "kind": "const",
+          "signature": "z.object({ weight: z.number().int().min(300).max(900).multipleOf(100).optional(), italic: z.boolean().optional(), underline: z.boolean().optional(), }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "weight": {
+              "signature": "weight: z.number().int().min(300).max(900).multipleOf(100).optional()"
+            },
+            "italic": {
+              "signature": "italic: z.boolean().optional()"
+            },
+            "underline": {
+              "signature": "underline: z.boolean().optional()"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeColorSchema",
+          "kind": "const",
+          "signature": "z.string().trim().regex(/^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)( (25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){2}$/, tk('A color is \"R G B\", each 0 to 255'))",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ThemeCornersSchema",
+          "kind": "const",
+          "signature": "z.object({ control: z.number().min(0).max(24).optional(), card: z.number().min(0).max(40).optional(), pill: z.number().min(0).max(999).optional(), avatar: z.number().min(0).max(50).optional(), }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "control": {
+              "signature": "control: z.number().min(0).max(24).optional()"
+            },
+            "card": {
+              "signature": "card: z.number().min(0).max(40).optional()"
+            },
+            "pill": {
+              "signature": "pill: z.number().min(0).max(999).optional()"
+            },
+            "avatar": {
+              "signature": "avatar: z.number().min(0).max(50).optional()"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeDisplaySchema",
+          "kind": "const",
+          "signature": "z.object({ size: z.number().min(50).max(130).optional(), weight: z.number().int().min(300).max(900).optional(), case: z.enum(['none', 'upper']).optional(), tracking: z.number().min(-5).max(20).optional(), }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "size": {
+              "signature": "size: z.number().min(50).max(130).optional()"
+            },
+            "weight": {
+              "signature": "weight: z.number().int().min(300).max(900).optional()"
+            },
+            "case": {
+              "signature": "case: z.enum(['none', 'upper']).optional()"
+            },
+            "tracking": {
+              "signature": "tracking: z.number().min(-5).max(20).optional()"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeFeed",
+          "kind": "type",
+          "signature": "type ThemeFeed = z.infer<typeof ThemeFeedSchema>;",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeFeedSchema",
+          "kind": "const",
+          "signature": "z.object({ width: z.number().min(12).max(28).default(22), hole: z.number().min(1.5).max(10).default(4), spacing: z.number().min(6).max(64).default(24), perforation: z.union([z.boolean(), z.enum(['dashed', 'dotted', 'solid'])]).default(true), }).strict() .superRefine((f, ctx) => { if (f.hole > f.width / 2 - 2) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('A feed hole fits its strip: at most {{max}} px for a strip {{width}} px wide', FILLED_IN_LATER), params: { max: f.width / 2 - 2, width: f.width }, path: ['hole'] }); if (f.spacing < f.hole * 2 + 4) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Feed holes don\\u2019t touch: their spacing is at least {{min}} px for holes of {{hole}}', FILLED_IN_LATER), params: { min: f.hole * 2 + 4, hole: f.hole }, path: ['spacing'] }); })",
+          "frame": "z.object(‹keys›).strict() .superRefine((f, ctx) => { if (f.hole > f.width / 2 - 2) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('A feed hole fits its strip: at most {{max}} px for a strip {{width}} px wide', FILLED_IN_LATER), params: { max: f.width / 2 - 2, width: f.width }, path: ['hole'] }); if (f.spacing < f.hole * 2 + 4) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Feed holes don\\u2019t touch: their spacing is at least {{min}} px for holes of {{hole}}', FILLED_IN_LATER), params: { min: f.hole * 2 + 4, hole: f.hole }, path: ['spacing'] }); })",
+          "members": {
+            "width": {
+              "signature": "width: z.number().min(12).max(28).default(22)"
+            },
+            "hole": {
+              "signature": "hole: z.number().min(1.5).max(10).default(4)"
+            },
+            "spacing": {
+              "signature": "spacing: z.number().min(6).max(64).default(24)"
+            },
+            "perforation": {
+              "signature": "perforation: z.union([z.boolean(), z.enum(['dashed', 'dotted', 'solid'])]).default(true)"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeFile",
+          "kind": "type",
+          "signature": "type ThemeFile = z.infer<typeof ThemeFileSchema>;",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ThemeFileSchema",
+          "kind": "const",
+          "signature": "z.object({ slandrTheme: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(THEME_FORMAT)]), name: z.string().trim().min(1, tk('Give the theme a name')).max(64), base: z.enum(THEME_BASES), tokens: z.object(⟨Object.fromEntries(THEME_TOKENS.map((t) => [t.name, (t.kind === 'font' ? ThemeFontSchema : ThemeColorSchema).optional()])) as Record<ThemeTokenName, z.ZodOptional<z.ZodString>>⟩).strict().default({}), author: z.string().trim().max(64).optional(), corners: ThemeCornersSchema.optional(), backdrop: ThemeBackdropSchema.optional(), glow: ThemeGlowSchema.optional(), display: ThemeDisplaySchema.optional(), fonts: z.array(ThemeFontFileSchema).max(6).optional(), depth: z.enum(THEME_DEPTHS).optional(), texture: ThemeTextureSchema.optional(), code: ThemeCodeSchema.optional(), accents: ThemeAccentsSchema.optional(), package: z.string().uuid().optional(), }).strict() .refine((t) => Object.keys(t.tokens).length > 0 || !!(t.corners || t.backdrop || t.glow || t.display || t.depth || t.texture || t.code), tk('Set at least one token')) .refine((t) => t.slandrTheme >= 2 || !(t.corners || t.backdrop || t.glow || t.display || t.fonts), tk('Corners, a backdrop, a glow, display type and fonts need \"slandrTheme\": 2 or later')) .refine((t) => !t.depth || t.slandrTheme >= 4, { message: tk('Depth needs \"slandrTheme\": 4'), path: ['depth'] }) .refine((t) => !t.depth || t.base === 'midnight', { message: tk('Depth is for a midnight base: a light or dark one always draws a plain shadow'), path: ['depth'] }) .superRefine((t, ctx) => { for (const [name, format] of Object.entries(THEME_TOKEN_FORMATS) as [ ThemeTokenName, number ][]) { if (t.tokens[name] !== undefined && t.slandrTheme < format) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('The {{token}} token needs \"slandrTheme\": {{format}}', FILLED_IN_LATER), params: { token: name, format }, path: ['tokens', name] }); } if (t.slandrTheme >= 5) return; if (t.texture) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Texture needs \"slandrTheme\": 5'), path: ['texture'] }); if (t.code) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Code\\u2019s weight, italics and underline need \"slandrTheme\": 5'), path: ['code'] }); t.backdrop?.layers.forEach((l, i) => { const said = ⟨function(l: ⟨z.infer<typeof ThemeBackdropLayerSchema>⟩): string | null { if (l.type === 'lines') return l.feed ? tk('A lines layer with feed holes needs \"slandrTheme\": 5') : tk('A lines layer needs \"slandrTheme\": 5'); if (l.where) return tk('A layer for the chat window only (where) needs \"slandrTheme\": 5'); if (l.type === 'grid' && l.weight !== undefined) return tk('A grid\\u2019s weight needs \"slandrTheme\": 5'); return null; }⟩(l); if (said) ctx.addIssue({ code: z.ZodIssueCode.custom, message: said, path: ['backdrop', 'layers', i] }); }); }) .superRefine((t, ctx) => { if (!t.accents) return; if (t.slandrTheme < 6) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Shades of readers’ accents need \"slandrTheme\": 6'), path: ['accents'] }); return; } if (fixesAccent(t)) return; for (const [accent, shade] of Object.entries(t.accents)) { for (const token of Object.keys(shade ?? {}) as ThemeTokenName[]) { if (t.tokens[token]) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('The theme sets {{token}} itself, so a reader’s {{accent}} never shows there: take it out of the shade, or out of the tokens', FILLED_IN_LATER), params: { token, accent }, path: ['accents', accent, token] }); } } })",
+          "frame": "z.object(‹keys›).strict() .refine((t) => Object.keys(t.tokens).length > 0 || !!(t.corners || t.backdrop || t.glow || t.display || t.depth || t.texture || t.code), tk('Set at least one token')) .refine((t) => t.slandrTheme >= 2 || !(t.corners || t.backdrop || t.glow || t.display || t.fonts), tk('Corners, a backdrop, a glow, display type and fonts need \"slandrTheme\": 2 or later')) .refine((t) => !t.depth || t.slandrTheme >= 4, { message: tk('Depth needs \"slandrTheme\": 4'), path: ['depth'] }) .refine((t) => !t.depth || t.base === 'midnight', { message: tk('Depth is for a midnight base: a light or dark one always draws a plain shadow'), path: ['depth'] }) .superRefine((t, ctx) => { for (const [name, format] of Object.entries(THEME_TOKEN_FORMATS) as [ ThemeTokenName, number ][]) { if (t.tokens[name] !== undefined && t.slandrTheme < format) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('The {{token}} token needs \"slandrTheme\": {{format}}', FILLED_IN_LATER), params: { token: name, format }, path: ['tokens', name] }); } if (t.slandrTheme >= 5) return; if (t.texture) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Texture needs \"slandrTheme\": 5'), path: ['texture'] }); if (t.code) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Code\\u2019s weight, italics and underline need \"slandrTheme\": 5'), path: ['code'] }); t.backdrop?.layers.forEach((l, i) => { const said = ⟨function(l: ⟨z.infer<typeof ThemeBackdropLayerSchema>⟩): string | null { if (l.type === 'lines') return l.feed ? tk('A lines layer with feed holes needs \"slandrTheme\": 5') : tk('A lines layer needs \"slandrTheme\": 5'); if (l.where) return tk('A layer for the chat window only (where) needs \"slandrTheme\": 5'); if (l.type === 'grid' && l.weight !== undefined) return tk('A grid\\u2019s weight needs \"slandrTheme\": 5'); return null; }⟩(l); if (said) ctx.addIssue({ code: z.ZodIssueCode.custom, message: said, path: ['backdrop', 'layers', i] }); }); }) .superRefine((t, ctx) => { if (!t.accents) return; if (t.slandrTheme < 6) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Shades of readers’ accents need \"slandrTheme\": 6'), path: ['accents'] }); return; } if (fixesAccent(t)) return; for (const [accent, shade] of Object.entries(t.accents)) { for (const token of Object.keys(shade ?? {}) as ThemeTokenName[]) { if (t.tokens[token]) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('The theme sets {{token}} itself, so a reader’s {{accent}} never shows there: take it out of the shade, or out of the tokens', FILLED_IN_LATER), params: { token, accent }, path: ['accents', accent, token] }); } } })",
+          "members": {
+            "slandrTheme": {
+              "signature": "slandrTheme: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(THEME_FORMAT)])",
+              "required": true
+            },
+            "name": {
+              "signature": "name: z.string().trim().min(1, tk('Give the theme a name')).max(64)",
+              "required": true
+            },
+            "base": {
+              "signature": "base: z.enum(THEME_BASES)",
+              "required": true
+            },
+            "tokens": {
+              "signature": "tokens: z.object(⟨Object.fromEntries(THEME_TOKENS.map((t) => [t.name, (t.kind === 'font' ? ThemeFontSchema : ThemeColorSchema).optional()])) as Record<ThemeTokenName, z.ZodOptional<z.ZodString>>⟩).strict().default({})"
+            },
+            "author": {
+              "signature": "author: z.string().trim().max(64).optional()"
+            },
+            "corners": {
+              "signature": "corners: ThemeCornersSchema.optional()"
+            },
+            "backdrop": {
+              "signature": "backdrop: ThemeBackdropSchema.optional()"
+            },
+            "glow": {
+              "signature": "glow: ThemeGlowSchema.optional()"
+            },
+            "display": {
+              "signature": "display: ThemeDisplaySchema.optional()"
+            },
+            "fonts": {
+              "signature": "fonts: z.array(ThemeFontFileSchema).max(6).optional()"
+            },
+            "depth": {
+              "signature": "depth: z.enum(THEME_DEPTHS).optional()"
+            },
+            "texture": {
+              "signature": "texture: ThemeTextureSchema.optional()"
+            },
+            "code": {
+              "signature": "code: ThemeCodeSchema.optional()"
+            },
+            "accents": {
+              "signature": "accents: ThemeAccentsSchema.optional()",
+              "since": "0.10.0"
+            },
+            "package": {
+              "signature": "package: z.string().uuid().optional()"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ThemeFontFileSchema",
+          "kind": "const",
+          "signature": "z.object({ family: z.string().trim().min(1).max(64).regex(/^[\\p{L}\\p{N} -]+$/u, tk('A family name is letters, numbers, spaces and hyphens')), file: z.string().regex(/^fonts\\/[a-z0-9][a-z0-9._-]{0,60}\\.woff2$/, tk('A font is fonts/<name>.woff2')), weight: z.union([z.number().int().min(100).max(900), z.string().regex(/^[1-9]00 [1-9]00$/)]).default(400), style: z.enum(['normal', 'italic']).default('normal'), }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "family": {
+              "signature": "family: z.string().trim().min(1).max(64).regex(/^[\\p{L}\\p{N} -]+$/u, tk('A family name is letters, numbers, spaces and hyphens'))",
+              "required": true
+            },
+            "file": {
+              "signature": "file: z.string().regex(/^fonts\\/[a-z0-9][a-z0-9._-]{0,60}\\.woff2$/, tk('A font is fonts/<name>.woff2'))",
+              "required": true
+            },
+            "weight": {
+              "signature": "weight: z.union([z.number().int().min(100).max(900), z.string().regex(/^[1-9]00 [1-9]00$/)]).default(400)"
+            },
+            "style": {
+              "signature": "style: z.enum(['normal', 'italic']).default('normal')"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeFontSchema",
+          "kind": "const",
+          "signature": "z.string().trim().min(1).max(200).regex(/^[\\p{L}\\p{N} '\",-]+$/u, tk('A font is a list of family names'))",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "ThemeGlowSchema",
+          "kind": "const",
+          "signature": "z.object({ color: ThemeColorSchema, strength: ⟨z.number().min(0).max(100)⟩ }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "color": {
+              "signature": "color: ThemeColorSchema",
+              "required": true
+            },
+            "strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "ThemeGridMotionSchema",
+          "kind": "const",
+          "signature": "z.object({ type: z.enum([...THEME_MOTIONS, 'scroll']), speed: ⟨z.number().min(20).max(600).default(60)⟩ }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "type": {
+              "signature": "type: z.enum([...THEME_MOTIONS, 'scroll'])",
+              "required": true
+            },
+            "speed": {
+              "signature": "speed: ⟨z.number().min(20).max(600).default(60)⟩"
+            }
+          },
+          "since": "0.9.8",
+          "designated": "2026-10-07"
+        },
+        {
+          "name": "ThemeMotionSchema",
+          "kind": "const",
+          "signature": "z.object({ type: z.enum(THEME_MOTIONS), speed: ⟨z.number().min(20).max(600).default(60)⟩ }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "type": {
+              "signature": "type: z.enum(THEME_MOTIONS)",
+              "required": true
+            },
+            "speed": {
+              "signature": "speed: ⟨z.number().min(20).max(600).default(60)⟩"
+            }
+          },
+          "since": "0.9.8",
+          "designated": "2026-10-07"
+        },
+        {
+          "name": "ThemeTexture",
+          "kind": "type",
+          "signature": "type ThemeTexture = z.infer<typeof ThemeTextureSchema>;",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeTextureArea",
+          "kind": "type",
+          "signature": "type ThemeTextureArea = (typeof THEME_TEXTURE_AREAS)[number];",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeTextureLayerSchema",
+          "kind": "const",
+          "signature": "z.object({ tile: z.enum(THEME_TEXTURE_NAMES, { errorMap: (issue, ctx) => ({ message: issue.code === 'invalid_enum_value' ? tk(\"A tile is one of Slandr's own: {{options}}\", FILLED_IN_LATER) : ctx.defaultError }) }), blend: z.enum(THEME_TEXTURE_BLENDS).default('soft-light'), strength: ⟨z.number().min(0).max(100)⟩, soften: z.number().min(0).max(4).optional(), }).strict()",
+          "frame": "z.object(‹keys›).strict()",
+          "members": {
+            "tile": {
+              "signature": "tile: z.enum(THEME_TEXTURE_NAMES, { errorMap: (issue, ctx) => ({ message: issue.code === 'invalid_enum_value' ? tk(\"A tile is one of Slandr's own: {{options}}\", FILLED_IN_LATER) : ctx.defaultError }) })",
+              "required": true
+            },
+            "blend": {
+              "signature": "blend: z.enum(THEME_TEXTURE_BLENDS).default('soft-light')"
+            },
+            "strength": {
+              "signature": "strength: ⟨z.number().min(0).max(100)⟩",
+              "required": true
+            },
+            "soften": {
+              "signature": "soften: z.number().min(0).max(4).optional()"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeTextureName",
+          "kind": "type",
+          "signature": "type ThemeTextureName = keyof typeof THEME_TEXTURES;",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeTextureSchema",
+          "kind": "const",
+          "signature": "z.object({ chat: ⟨z.array(ThemeTextureLayerSchema).min(1).max(2)⟩.optional(), columns: ⟨z.array(ThemeTextureLayerSchema).min(1).max(2)⟩.optional(), home: ⟨z.array(ThemeTextureLayerSchema).min(1).max(2)⟩.optional() }).strict() .refine((t) => !!(t.chat || t.columns || t.home), tk('A texture names at least one place: chat, columns or home')) .superRefine((t, ctx) => { for (const area of ['chat', 'home'] as const) t[area]?.forEach((l, i) => { if (l.soften) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Soften is for the columns: the chat window, Home and calls keep a texture sharp'), path: [area, i, 'soften'] }); }); })",
+          "frame": "z.object(‹keys›).strict() .refine((t) => !!(t.chat || t.columns || t.home), tk('A texture names at least one place: chat, columns or home')) .superRefine((t, ctx) => { for (const area of ['chat', 'home'] as const) t[area]?.forEach((l, i) => { if (l.soften) ctx.addIssue({ code: z.ZodIssueCode.custom, message: tk('Soften is for the columns: the chat window, Home and calls keep a texture sharp'), path: [area, i, 'soften'] }); }); })",
+          "members": {
+            "chat": {
+              "signature": "chat: ⟨z.array(ThemeTextureLayerSchema).min(1).max(2)⟩.optional()"
+            },
+            "columns": {
+              "signature": "columns: ⟨z.array(ThemeTextureLayerSchema).min(1).max(2)⟩.optional()"
+            },
+            "home": {
+              "signature": "home: ⟨z.array(ThemeTextureLayerSchema).min(1).max(2)⟩.optional()"
+            }
+          },
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "ThemeTokenName",
+          "kind": "type",
+          "signature": "type ThemeTokenName = (typeof THEME_TOKENS)[number]['name'];",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "Translate",
+          "kind": "type",
+          "signature": "type Translate = (key: string, options?: Record<string, unknown>) => string;",
+          "since": "0.9.20",
+          "designated": "2026-10-28"
+        },
+        {
+          "name": "UnreadMention",
+          "kind": "interface",
+          "signature": "interface UnreadMention { messageId: string; serverId: string; serverName: string; channelId: string; channelName: string; author: { id: string; name: string; image: string | null; } | null; preview: string; createdAt: string; }",
+          "members": {
+            "messageId": {
+              "signature": "messageId: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "serverName": {
+              "signature": "serverName: string;"
+            },
+            "channelId": {
+              "signature": "channelId: string;"
+            },
+            "channelName": {
+              "signature": "channelName: string;"
+            },
+            "author": {
+              "signature": "author: { id: string; name: string; image: string | null; } | null;"
+            },
+            "preview": {
+              "signature": "preview: string;"
+            },
+            "createdAt": {
+              "signature": "createdAt: string;"
+            }
+          },
+          "since": "0.9.13",
+          "designated": "2026-10-14"
+        },
+        {
+          "name": "WEBHOOK_EVENT_NAMES",
+          "kind": "const",
+          "signature": "Object.values(WebhookEvents) as [ WebhookEventName, ...WebhookEventName[] ]",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WEBHOOK_PAYLOAD_VERSION",
+          "kind": "const",
+          "signature": "1",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WebhookEvent",
+          "kind": "interface",
+          "signature": "interface WebhookEvent<E extends keyof WebhookEventData = keyof WebhookEventData> { version: typeof WEBHOOK_PAYLOAD_VERSION; id: string; event: E; createdAt: string; instance: string; serverId: string; data: WebhookEventData[E]; }",
+          "members": {
+            "version": {
+              "signature": "version: typeof WEBHOOK_PAYLOAD_VERSION;"
+            },
+            "id": {
+              "signature": "id: string;"
+            },
+            "event": {
+              "signature": "event: E;"
+            },
+            "createdAt": {
+              "signature": "createdAt: string;"
+            },
+            "instance": {
+              "signature": "instance: string;"
+            },
+            "serverId": {
+              "signature": "serverId: string;"
+            },
+            "data": {
+              "signature": "data: WebhookEventData[E];"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WebhookEventData",
+          "kind": "interface",
+          "signature": "interface WebhookEventData { 'message.posted': { message: { id: string; channelId: string; parentId: string | null; content: string; createdAt: string; author: { id: string; name: string; bot: boolean; }; }; }; 'message.edited': { message: { id: string; channelId: string; content: string; editedAt: string; }; }; 'message.deleted': { message: { id: string; channelId: string; }; }; 'member.joined': { member: { id: string; name: string; bot: boolean; }; }; 'member.left': { member: { id: string; }; }; 'channel.created': { channel: { id: string; name: string; type: string; }; }; 'channel.updated': { channel: { id: string; name: string; type: string; }; }; 'channel.deleted': { channel: { id: string; }; }; ping: { message: string; }; }",
+          "members": {
+            "'message.posted'": {
+              "signature": "'message.posted': { message: { id: string; channelId: string; parentId: string | null; content: string; createdAt: string; author: { id: string; name: string; bot: boolean; }; }; };"
+            },
+            "'message.edited'": {
+              "signature": "'message.edited': { message: { id: string; channelId: string; content: string; editedAt: string; }; };"
+            },
+            "'message.deleted'": {
+              "signature": "'message.deleted': { message: { id: string; channelId: string; }; };"
+            },
+            "'member.joined'": {
+              "signature": "'member.joined': { member: { id: string; name: string; bot: boolean; }; };"
+            },
+            "'member.left'": {
+              "signature": "'member.left': { member: { id: string; }; };"
+            },
+            "'channel.created'": {
+              "signature": "'channel.created': { channel: { id: string; name: string; type: string; }; };"
+            },
+            "'channel.updated'": {
+              "signature": "'channel.updated': { channel: { id: string; name: string; type: string; }; };"
+            },
+            "'channel.deleted'": {
+              "signature": "'channel.deleted': { channel: { id: string; }; };"
+            },
+            "ping": {
+              "signature": "ping: { message: string; };"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WebhookEventName",
+          "kind": "type",
+          "signature": "type WebhookEventName = (typeof WebhookEvents)[keyof typeof WebhookEvents];",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WebhookEvents",
+          "kind": "const",
+          "signature": "{ MESSAGE_POSTED: 'message.posted', MESSAGE_EDITED: 'message.edited', MESSAGE_DELETED: 'message.deleted', MEMBER_JOINED: 'member.joined', MEMBER_LEFT: 'member.left', CHANNEL_CREATED: 'channel.created', CHANNEL_UPDATED: 'channel.updated', CHANNEL_DELETED: 'channel.deleted', } as const",
+          "members": {
+            "MESSAGE_POSTED": {
+              "signature": "MESSAGE_POSTED: 'message.posted'",
+              "since": "0.9.2"
+            },
+            "MESSAGE_EDITED": {
+              "signature": "MESSAGE_EDITED: 'message.edited'",
+              "since": "0.9.2"
+            },
+            "MESSAGE_DELETED": {
+              "signature": "MESSAGE_DELETED: 'message.deleted'",
+              "since": "0.9.2"
+            },
+            "MEMBER_JOINED": {
+              "signature": "MEMBER_JOINED: 'member.joined'",
+              "since": "0.9.2"
+            },
+            "MEMBER_LEFT": {
+              "signature": "MEMBER_LEFT: 'member.left'",
+              "since": "0.9.2"
+            },
+            "CHANNEL_CREATED": {
+              "signature": "CHANNEL_CREATED: 'channel.created'",
+              "since": "0.9.2"
+            },
+            "CHANNEL_UPDATED": {
+              "signature": "CHANNEL_UPDATED: 'channel.updated'",
+              "since": "0.9.2"
+            },
+            "CHANNEL_DELETED": {
+              "signature": "CHANNEL_DELETED: 'channel.deleted'",
+              "since": "0.9.2"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WebhookHeaders",
+          "kind": "const",
+          "signature": "{ EVENT: 'x-slandr-event', DELIVERY: 'x-slandr-delivery', TIMESTAMP: 'x-slandr-timestamp', SIGNATURE: 'x-slandr-signature', } as const",
+          "members": {
+            "EVENT": {
+              "signature": "EVENT: 'x-slandr-event'"
+            },
+            "DELIVERY": {
+              "signature": "DELIVERY: 'x-slandr-delivery'"
+            },
+            "TIMESTAMP": {
+              "signature": "TIMESTAMP: 'x-slandr-timestamp'"
+            },
+            "SIGNATURE": {
+              "signature": "SIGNATURE: 'x-slandr-signature'"
+            }
+          },
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "WebhookPost",
+          "kind": "type",
+          "signature": "type WebhookPost = z.infer<typeof WebhookPostSchema>;",
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "WebhookPostSchema",
+          "kind": "const",
+          "signature": "z.object({ content: z.string().trim().max(4000).optional(), text: z.string().trim().max(4000).optional(), username: z.string().trim().max(80).optional(), embeds: z.array(⟨z.object({ title: z.string().trim().max(256).optional(), description: z.string().trim().max(4096).optional(), url: z.string().trim().url().max(2048).optional(), author: z.object({ name: z.string().trim().max(256).optional(), url: z.string().trim().url().max(2048).optional() }).optional(), fields: z.array(z.object({ name: z.string().trim().max(256), value: z.string().trim().max(1024) })).max(25).optional(), image: z.object({ url: z.string().trim().url().max(2048).optional() }).optional(), thumbnail: z.object({ url: z.string().trim().url().max(2048).optional() }).optional(), footer: z.object({ text: z.string().trim().max(2048).optional() }).optional(), })⟩).max(10).optional(), thread_name: z.string().trim().max(100).optional(), }).refine((b) => webhookText(b).length > 0, { message: 'Send some content.' })",
+          "frame": "z.object(‹keys›).refine((b) => webhookText(b).length > 0, { message: 'Send some content.' })",
+          "members": {
+            "content": {
+              "signature": "content: z.string().trim().max(4000).optional()"
+            },
+            "text": {
+              "signature": "text: z.string().trim().max(4000).optional()"
+            },
+            "username": {
+              "signature": "username: z.string().trim().max(80).optional()"
+            },
+            "embeds": {
+              "signature": "embeds: z.array(⟨z.object({ title: z.string().trim().max(256).optional(), description: z.string().trim().max(4096).optional(), url: z.string().trim().url().max(2048).optional(), author: z.object({ name: z.string().trim().max(256).optional(), url: z.string().trim().url().max(2048).optional() }).optional(), fields: z.array(z.object({ name: z.string().trim().max(256), value: z.string().trim().max(1024) })).max(25).optional(), image: z.object({ url: z.string().trim().url().max(2048).optional() }).optional(), thumbnail: z.object({ url: z.string().trim().url().max(2048).optional() }).optional(), footer: z.object({ text: z.string().trim().max(2048).optional() }).optional(), })⟩).max(10).optional()"
+            },
+            "thread_name": {
+              "signature": "thread_name: z.string().trim().max(100).optional()"
+            }
+          },
+          "since": "0.8.0",
+          "designated": "2026-10-02"
+        },
+        {
+          "name": "backdropCss",
+          "kind": "function",
+          "signature": "(backdrop: ThemeBackdrop, which: 'all' | 'page' | 'chat' = 'all'): string",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "backdropMarginCss",
+          "kind": "function",
+          "signature": "(backdrop: ThemeBackdrop): string | null",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "backdropSheets",
+          "kind": "function",
+          "signature": "(backdrop: ThemeBackdrop): Record<string, string>",
+          "since": "0.9.8",
+          "designated": "2026-10-07"
+        },
+        {
+          "name": "feedOnPhone",
+          "kind": "function",
+          "signature": "(f: Pick<ThemeFeed, 'width' | 'hole' | 'spacing'>): { width: number; hole: number; spacing: number; }",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "fixesAccent",
+          "kind": "function",
+          "signature": "(theme: { tokens: Partial<Record<ThemeTokenName, string>>; }): boolean",
+          "since": "0.9.8",
+          "designated": "2026-10-07"
+        },
+        {
+          "name": "hasInstanceAccess",
+          "kind": "function",
+          "signature": "(access: InstanceAccess | null | undefined, permission: InstancePermission): boolean",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "hasInstancePermission",
+          "kind": "function",
+          "signature": "(permissions: number, permission: InstancePermission): boolean",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "hasPermission",
+          "kind": "function",
+          "signature": "(userPermissions: PermissionBits, permission: Permission): boolean",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "inEnglish",
+          "kind": "function",
+          "signature": "Translate",
+          "since": "0.9.20",
+          "designated": "2026-10-28"
+        },
+        {
+          "name": "issueValues",
+          "kind": "function",
+          "signature": "(issue: ZodIssue): Record<string, unknown>",
+          "since": "0.9.20",
+          "designated": "2026-10-28"
+        },
+        {
+          "name": "issueWords",
+          "kind": "function",
+          "signature": "(issue: ZodIssue, t: Translate = inEnglish): string",
+          "since": "0.9.20",
+          "designated": "2026-10-28"
+        },
+        {
+          "name": "layerMotion",
+          "kind": "function",
+          "signature": "(l: ⟨z.infer<typeof ThemeBackdropLayerSchema>⟩): { type: \"drift\" | \"breathe\" | \"sway\" | \"scroll\"; speed: number; } | undefined",
+          "since": "0.9.15",
+          "designated": "2026-10-16"
+        },
+        {
+          "name": "newerThemeFormat",
+          "kind": "function",
+          "signature": "(raw: unknown): number | null",
+          "since": "0.9.10",
+          "designated": "2026-10-08"
+        },
+        {
+          "name": "signWebhook",
+          "kind": "function",
+          "signature": "(secret: string, timestamp: string | number, body: string): Promise<string>",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "themeFormatNeeded",
+          "kind": "function",
+          "signature": "(theme: Pick<ThemeFile, 'tokens' | 'corners' | 'backdrop' | 'glow' | 'display' | 'fonts' | 'depth' | 'texture' | 'code'>): 1 | 2 | 3 | 4 | 5",
+          "since": "0.9.10",
+          "designated": "2026-10-08",
+          "deprecated": "0.10.0: it can't say format 6 (shades of readers' accents); use themeFormatOf, which says every format"
+        },
+        {
+          "name": "themeFormatOf",
+          "kind": "function",
+          "signature": "(theme: Omit<Partial<ThemeFile>, 'slandrTheme'>): ThemeFile['slandrTheme']",
+          "since": "0.10.0",
+          "designated": "2026-11-21"
+        },
+        {
+          "name": "themeProperties",
+          "kind": "function",
+          "signature": "(theme: ThemeFile, { readerAccent = false } = {}): Record<string, string>",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "toBits",
+          "kind": "function",
+          "signature": "(p: PermissionBits): bigint",
+          "since": "0.9.21",
+          "designated": "2026-11-01"
+        },
+        {
+          "name": "verifyWebhook",
+          "kind": "function",
+          "signature": "(secret: string, headers: { timestamp: string | null | undefined; signature: string | null | undefined; }, body: string, toleranceSeconds = 300): Promise<boolean>",
+          "since": "0.9.2",
+          "designated": "2026-10-03"
+        },
+        {
+          "name": "webhookText",
+          "kind": "function",
+          "signature": "(b: { content?: string; text?: string; username?: string; embeds?: z.infer<typeof ⟨z.object({ title: z.string().trim().max(256).optional(), description: z.string().trim().max(4096).optional(), url: z.string().trim().url().max(2048).optional(), author: z.object({ name: z.string().trim().max(256).optional(), url: z.string().trim().url().max(2048).optional() }).optional(), fields: z.array(z.object({ name: z.string().trim().max(256), value: z.string().trim().max(1024) })).max(25).optional(), image: z.object({ url: z.string().trim().url().max(2048).optional() }).optional(), thumbnail: z.object({ url: z.string().trim().url().max(2048).optional() }).optional(), footer: z.object({ text: z.string().trim().max(2048).optional() }).optional(), })⟩>[]; }): string",
+          "since": "0.9.10",
+          "designated": "2026-10-08"
+        },
+        {
+          "name": "zodOwnWords",
+          "kind": "function",
+          "signature": "(message: string): { key: string; values: Record<string, string>; } | null",
+          "since": "0.9.20",
+          "designated": "2026-10-28"
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "PluginContext.access.can",
+      "signature": "can(access: ServerAccess, permission: Permission): boolean;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.access.channels",
+      "signature": "channels(userId: string, serverId: string): Promise<string[] | 'all'>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.access.instance",
+      "signature": "instance(instance: InstanceAccess | null | undefined, permission: InstancePermission): boolean;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.access.seesEveryChannel",
+      "signature": "seesEveryChannel(access: ServerAccess): boolean;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.access.server",
+      "signature": "server(userId: string, serverId: string): Promise<ServerAccess | null>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.audit.inServer",
+      "signature": "inServer(entry: AuditWrite & { serverId: string; }): Promise<void>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.audit.write",
+      "signature": "write(entry: AuditWrite): Promise<AuditEvent | undefined>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.counts.accountsNow",
+      "signature": "accountsNow(): Promise<number>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.counts.activeSince",
+      "signature": "activeSince(since: Date): Promise<number>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.counts.membersNow",
+      "signature": "membersNow(serverId: string): Promise<number>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.counts.senders",
+      "signature": "senders(query: { since: Date; serverId?: string; viewer?: string; }): Promise<{ id: string; messages: number; senders: number; }[]>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.counts.tookPart",
+      "signature": "tookPart(query: { since: Date; serverId?: string; }): Promise<number>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.deletions.guard",
+      "signature": "guard(guard: DeletionGuard): () => void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.deletions.heldFor",
+      "signature": "heldFor(deletion: Deletion): Promise<string | null>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.directory.channelNames",
+      "signature": "channelNames(ids: string[]): Promise<ChannelName[]>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.directory.publicServers",
+      "signature": "publicServers(): Promise<PublicServer[]>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.directory.serverNames",
+      "signature": "serverNames(ids: string[]): Promise<ServerName[]>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.entitlements.get",
+      "signature": "get<K extends EntitlementKey>(key: K, scope: EntitlementScope): Promise<Entitlement<EntitlementValues[K]>>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.entitlements.getMany",
+      "signature": "getMany<K extends EntitlementKey>(keys: K[], scope: EntitlementScope): Promise<{ [P in K]: Entitlement<EntitlementValues[P]>; }>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.entitlements.provide",
+      "signature": "provide(provider: EntitlementProvider): () => void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.eventSources.register",
+      "signature": "register(source: string, secret: EventSourceSecret): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.events.emit",
+      "signature": "emit(event: `${string}:${string}`, payload: unknown): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.events.off",
+      "signature": "off<K extends keyof PluginEvents>(event: K, listener: Listener<PluginEvents[K]>): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.events.on",
+      "signature": "on<K extends keyof PluginEvents>(event: K, listener: Listener<PluginEvents[K]>): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.images.scan",
+      "signature": "scan(scanner: ImageScanner): () => void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.instance.info",
+      "signature": "info(): Promise<InstanceInfo>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.lifecycle.onClose",
+      "signature": "onClose(fn: () => void | Promise<void>): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.log.debug",
+      "signature": "debug(obj: unknown, msg?: string): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.log.error",
+      "signature": "error(obj: unknown, msg?: string): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.log.info",
+      "signature": "info(obj: unknown, msg?: string): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.log.warn",
+      "signature": "warn(obj: unknown, msg?: string): void;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.name",
+      "signature": "name: string;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.people.countedSql",
+      "signature": "countedSql(alias: string): string;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.people.isDemo",
+      "signature": "isDemo(userId: string): Promise<boolean>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.permissions.instance",
+      "signature": "readonly instance: typeof InstancePermissions;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.permissions.server",
+      "signature": "readonly server: typeof Permissions;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.postgres",
+      "signature": "postgres: Pick<Pool, 'query' | 'connect'>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.redis",
+      "signature": "redis: PluginRedis;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "name": "PluginContext.routes",
+      "signature": "routes(define: (router: PluginRouter) => void | Promise<void>): Promise<void>;",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    }
+  ],
+  "events": [
+    {
+      "surface": "plugin",
+      "name": "account.created",
+      "payload": "[ AccountCreated ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "account.gone",
+      "payload": "[ AccountGone ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "audit",
+      "payload": "[ AuditEvent ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "call.joined",
+      "payload": "[ TookPart ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "deleting",
+      "payload": "[ Deletion ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "member.joined",
+      "payload": "[ MemberJoined ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "member.left",
+      "payload": "[ MemberLeft ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "message.posted",
+      "payload": "[ TookPart ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "page.pressed",
+      "payload": "[ PagePressed ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "page.served",
+      "payload": "[ PageServed ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "person.connected",
+      "payload": "[ PersonConnected ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "plugin:ready",
+      "payload": "[ { name: string; } ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "poll.voted",
+      "payload": "[ TookPart ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "plugin",
+      "name": "reaction.added",
+      "payload": "[ TookPart ]",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "surface": "socket",
+      "name": "channel:activity",
+      "payload": "← { serverId, channelId, messageId, authorId }: something happened in a channel you haven't joined",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "channel:created",
+      "payload": "← { serverId, channel: Channel }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "channel:deleted",
+      "payload": "← { serverId, channelId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "channel:join",
+      "payload": "→ { channelId }: hear a channel",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "channel:leave",
+      "payload": "→ { channelId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "channel:updated",
+      "payload": "← { serverId, channel: Channel }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "channels:changed",
+      "payload": "← { serverId }: which channels you can see in a server changed (a private channel opened or closed to you, channels moved); ask for its channels again",
+      "since": "0.9.8",
+      "designated": "2026-10-07"
+    },
+    {
+      "surface": "socket",
+      "name": "dms:changed",
+      "payload": "←: your conversations changed",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "member:joined",
+      "payload": "← { serverId, member: Member }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "member:left",
+      "payload": "← { serverId, userId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "message:deleted",
+      "payload": "← { id, channelId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "message:edited",
+      "payload": "← { id, channelId, content, editedAt }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "message:new",
+      "payload": "← Message",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "message:send",
+      "payload": "→ MessageSend; ack { messageId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "server:deleted",
+      "payload": "← { serverId }: a server you were in is gone",
+      "since": "0.9.8",
+      "designated": "2026-10-07"
+    },
+    {
+      "surface": "socket",
+      "name": "typing:start",
+      "payload": "→ { channelId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "typing:stop",
+      "payload": "→ { channelId }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "socket",
+      "name": "typing:update",
+      "payload": "← { channelId, userId, typing }",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "surface": "webhook",
+      "name": "channel.created",
+      "payload": "{ channel: { id: string; name: string; type: string; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "channel.deleted",
+      "payload": "{ channel: { id: string; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "channel.updated",
+      "payload": "{ channel: { id: string; name: string; type: string; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "member.joined",
+      "payload": "{ member: { id: string; name: string; bot: boolean; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "member.left",
+      "payload": "{ member: { id: string; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "message.deleted",
+      "payload": "{ message: { id: string; channelId: string; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "message.edited",
+      "payload": "{ message: { id: string; channelId: string; content: string; editedAt: string; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    },
+    {
+      "surface": "webhook",
+      "name": "message.posted",
+      "payload": "{ message: { id: string; channelId: string; parentId: string | null; content: string; createdAt: string; author: { id: string; name: string; bot: boolean; }; }; }",
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    }
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/attachments/:id",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/attachments/order",
+      "since": "0.10.2",
+      "designated": "2026-12-08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/attachments",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/bots/me/about",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/bots/me/about",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bots/me/standing",
+      "since": "0.10.0",
+      "designated": "2026-11-21"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bots/me/usage",
+      "since": "0.10.0",
+      "designated": "2026-11-21"
+    },
+    {
+      "method": "GET",
+      "path": "/api/dms/:channelId/messages",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/dms",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/:source",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "method": "GET",
+      "path": "/api/gifs/search",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/backups/offsite/host-key",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/backups/offsite/key-kept",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/backups/offsite/new-key",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/backups/offsite/test",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/instance/backups/offsite",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/instance/backups/offsite",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/instance/backups/schedule",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/backups",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/backups",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/instance/call-reports/:reportId",
+      "since": "0.9.16",
+      "designated": "2026-10-17"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/call-reports/read",
+      "since": "0.9.16",
+      "designated": "2026-10-17"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/call-reports",
+      "since": "0.9.16",
+      "designated": "2026-10-17"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/health",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/host/doctor",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/host/errors",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/host/health",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/host/logs",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/host/ping",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/host/restart",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/host/voice-test-token",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/host",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/interface",
+      "since": "0.9.21",
+      "designated": "2026-11-01"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/jobs/:id/stop",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/jobs/:id",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/instance/klipy/rating",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/klipy",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/instance/problem-reports/:reportId",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/problem-reports/read",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/problem-reports",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/storage/cleanup/preview",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/storage/cleanup",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "POST",
+      "path": "/api/instance/storage/measure",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/instance/storage/thresholds",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/storage",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/instance/themes/order",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/themes",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/twitch",
+      "since": "0.9.15",
+      "designated": "2026-10-16"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/instance/twitch",
+      "since": "0.9.15",
+      "designated": "2026-10-16"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance/version",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/instance",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/instance",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/link-previews",
+      "since": "0.9.15",
+      "designated": "2026-10-16"
+    },
+    {
+      "method": "POST",
+      "path": "/api/messages/:messageId/forward",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/messages/:messageId/reactions/:emoji",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "POST",
+      "path": "/api/problem-reports",
+      "since": "0.9.19",
+      "designated": "2026-10-27"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/channels/:channelId/messages",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/servers/:serverId/channels/:channelId/posts/:messageId",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/channels/:channelId/posts",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/channels/:channelId/stage",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/servers/:serverId/channels/:channelId/voice",
+      "since": "0.9.16",
+      "designated": "2026-10-17"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/channels",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/servers/:serverId/events/:eventId/interest",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/servers/:serverId/events/:eventId",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/servers/:serverId/events/:eventId",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/events",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/servers/:serverId/events",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/members",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/sounds",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/servers/:serverId/sounds",
+      "since": "0.9.11",
+      "designated": "2026-10-08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/threads",
+      "since": "0.9.13",
+      "designated": "2026-10-14"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId/voice",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers/:serverId",
+      "since": "0.9.18",
+      "designated": "2026-10-24"
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/themes",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/:userId",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/events",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/held",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/home-cards",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/users/me/home-cards",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/mentions",
+      "since": "0.9.13",
+      "designated": "2026-10-14"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/threads",
+      "since": "0.9.13",
+      "designated": "2026-10-14"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/voice",
+      "since": "0.9.14",
+      "designated": "2026-10-15"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/voice/me",
+      "since": "0.9.16",
+      "designated": "2026-10-17"
+    },
+    {
+      "method": "POST",
+      "path": "/api/voice/reports",
+      "since": "0.9.16",
+      "designated": "2026-10-17"
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/:id/:token",
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    }
+  ],
+  "schemas": [
+    {
+      "name": "ThemeFile",
+      "format": 6,
+      "since": "0.8.0",
+      "designated": "2026-10-02"
+    },
+    {
+      "name": "WebhookEvent",
+      "version": 1,
+      "since": "0.9.2",
+      "designated": "2026-10-03"
+    }
+  ]
+}

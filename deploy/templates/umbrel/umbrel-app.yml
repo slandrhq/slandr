@@ -1,0 +1,28 @@
+manifestVersion: 1
+id: slandr
+storage:
+  dataRoot: data
+category: social
+name: Slandr
+version: "1.0.0"
+tagline: A community chat you run yourself
+description: >-
+  Servers, channels, direct messages, files, roles and moderation for your community, on your own Umbrel, with
+  accounts of its own. Open it and finish first-run setup with the setup code from the app's log (the server's).
+
+
+  Voice and video calls need HTTPS and a LiveKit server the callers can reach, so they're off in this app until both
+  are set up: see Slandr's guide for a tunnel and LiveKit Cloud or a LiveKit elsewhere.
+releaseNotes: ""
+developer: Candr Software LLC
+website: https://slandr.dev
+dependencies: []
+repo: https://github.com/slandrhq/slandr
+support: https://github.com/slandrhq/slandr/issues
+port: 8780
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Candr Software LLC
+submission: ""

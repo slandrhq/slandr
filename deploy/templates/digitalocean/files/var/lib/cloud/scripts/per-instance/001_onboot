@@ -1,0 +1,74 @@
+#!/bin/bash
+# Slandr's first boot on a Droplet made from its 1-Click image (0.9.18, deploy/templates/digitalocean). cloud-init runs
+# it once per Droplet, as root. Everything that must differ from one Droplet to the next is made here, never in the
+# image: deploy/setup.sh writes deploy/.env with this Droplet's own secrets, sizes calls to this machine, and starts
+# Slandr at a temporary address made from its IP (203-0-113-7.sslip.io) until a domain points here. Its log:
+# /var/log/slandr-first-boot.log (root's alone: it holds the setup code). Safe to run again by hand when a first boot
+# was cut off: it picks up where it stopped.
+set -uo pipefail
+export LC_ALL=C HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+self=/var/lib/cloud/scripts/per-instance/001_onboot
+log=/var/log/slandr-first-boot.log
+umask 077
+exec >>"$log" 2>&1
+dir=/opt/slandr
+waiting=/etc/profile.d/slandr-first-boot.sh
+echo "== Slandr's first boot, $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+
+# Anyone who logs in before it's done is told to wait and where to watch; if it was cut off (a reboot), how to finish
+umask 022
+cat > "$waiting" <<SH
+case \$- in *i*)
+  if pgrep -f '$self' >/dev/null 2>&1; then
+    printf '\nSlandr is still being set up on this Droplet (a few minutes after its first boot).\n'
+    printf 'Watch it: sudo tail -f $log\n\n'
+  else
+    printf '\nSlandr'"'"'s setup on this Droplet stopped before it finished (see $log).\n'
+    printf 'Finish it: sudo $self\n\n'
+  fi ;;
+esac
+SH
+chmod 0644 "$waiting"
+umask 077
+finish() { [ "$1" -ne 0 ] || rm -f -- "$waiting"; echo "== Done ($1), $(date -u '+%H:%M:%S UTC')"; exit "$1"; }
+
+# This Droplet's public IPv4 address, from DigitalOcean's metadata service (or the first address it has)
+ip=''
+for _ in $(seq 30); do
+  ip=$(curl -fsS -m 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address 2>/dev/null || true)
+  [[ $ip =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && break
+  ip=''; sleep 2
+done
+[ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{ print $1 }')
+[[ $ip =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "No IPv4 address found for this Droplet."; finish 1; }
+domain="${ip//./-}.sslip.io"
+echo "This Droplet: $ip, so Slandr starts at https://$domain"
+
+# Docker, which the image installed and enabled, ready
+for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 2; done
+docker info >/dev/null 2>&1 || { echo "Docker didn't start."; finish 1; }
+
+cd "$dir/deploy" || finish 1
+# Setup, asking nothing: Caddy for HTTPS on the temporary address (sslip.io answers with this IP for it, so Let's
+# Encrypt can check it), voice here with calls sized to this Droplet (its upload measured), TURN on 443 as
+# turn.<that address> when it resolves here (it does), the nightly backup, and the host helper. SLANDR_BUILD=never:
+# the images the 1-Click image loaded, never built here. Files it writes are readable as setup makes them.
+umask 022
+setup=(env SLANDR_BUILD=never ./setup.sh --yes --domain "$domain" --https caddy --voice here --backup on --helper on)
+if [ -f .env ]; then
+  # A first boot cut off after deploy/.env was written: start what it describes, then the steps setup does after
+  echo "deploy/.env is already here (an earlier run got that far): starting Slandr with it."
+  ./update.sh --no-pull || { echo "Slandr didn't start (above). Once it's fixed: sudo $self"; finish 1; }
+  if ./slandr helper status 2>/dev/null | grep -q "isn't installed"; then ./slandr helper install || true; fi
+  curl -fsS -m 5 "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env | tail -n 1)/api/instance" 2>/dev/null | grep -q '"setupComplete":false' \
+    && ./slandr login-message on || true
+  finish 0
+fi
+"${setup[@]}"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "deploy/setup.sh stopped (exit $rc); what it printed is above. Once it's fixed, run this again: sudo $self"
+  echo "(it runs: cd $dir/deploy && ${setup[*]})"
+  finish "$rc"
+fi
+finish 0

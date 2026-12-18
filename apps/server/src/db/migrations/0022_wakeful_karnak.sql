@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "presence_status" text DEFAULT 'online' NOT NULL;

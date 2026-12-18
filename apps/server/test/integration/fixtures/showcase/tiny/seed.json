@@ -1,0 +1,134 @@
+{
+  "format": 1,
+  "zone": "America/Denver",
+  "server": {
+    "name": "Showcase Fixture",
+    "description": "The showcase suite’s tiny seed.",
+    "help_channel": "ask",
+    "icon_color": "moss",
+    "icon_label": "SF"
+  },
+  "cast": [
+    {
+      "key": "ada",
+      "name": "Fixture Ada",
+      "about": "A demo account of the showcase suite."
+    },
+    {
+      "key": "bo",
+      "name": "Fixture Bo",
+      "about": "Another demo account of the showcase suite."
+    }
+  ],
+  "emoji": [
+    {
+      "name": "fx_dot",
+      "file": "media/dot.svg"
+    }
+  ],
+  "categories": [
+    {
+      "name": "Talk",
+      "channels": [
+        {
+          "name": "ask",
+          "topic": "Ask {host} anything.",
+          "slow_mode": 30
+        },
+        {
+          "name": "chat",
+          "posting": "cast",
+          "topic": "The cast’s channel",
+          "messages": [
+            {
+              "id": "c1",
+              "by": "ada",
+              "text": "Hello @bo, welcome.",
+              "pin": true,
+              "reactions": {
+                "👋": [
+                  "bo"
+                ],
+                ":fx_dot:": [
+                  "ada",
+                  "bo"
+                ]
+              }
+            },
+            {
+              "id": "c2",
+              "by": "bo",
+              "thread": "c1",
+              "text": "Thanks, @ada!"
+            },
+            {
+              "id": "c3",
+              "by": "ada",
+              "poll": {
+                "question": "Tea or coffee?",
+                "days": 1,
+                "answers": [
+                  {
+                    "text": "Tea",
+                    "votes": [
+                      "ada"
+                    ]
+                  },
+                  {
+                    "text": "Coffee",
+                    "votes": [
+                      "bo"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "c4",
+              "by": "bo",
+              "text": "A picture.",
+              "files": [
+                {
+                  "file": "media/dot.svg",
+                  "alt": "A blue dot"
+                }
+              ]
+            },
+            {
+              "id": "c5",
+              "by": "host",
+              "text": "The host says hi."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Fixture meetup",
+      "kind": "place",
+      "place": "The lab",
+      "description": "A demo event.",
+      "starts": {
+        "in_days": 1,
+        "at": "19:00"
+      },
+      "ends": {
+        "in_days": 1,
+        "at": "20:00"
+      },
+      "interested": [
+        "ada",
+        "bo"
+      ]
+    },
+    {
+      "name": "Fixture old meetup",
+      "kind": "place",
+      "place": "The lab",
+      "description": "Written at a date that has passed.",
+      "starts": "2026-01-01T19:00:00-07:00"
+    }
+  ]
+}

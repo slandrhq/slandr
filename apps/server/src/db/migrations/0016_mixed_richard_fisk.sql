@@ -1,0 +1,2 @@
+ALTER TABLE "instance_settings" ADD COLUMN "email_verification" text DEFAULT 'off' NOT NULL;--> statement-breakpoint
+ALTER TABLE "servers" ADD COLUMN "require_verified_email" boolean DEFAULT false NOT NULL;

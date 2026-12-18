@@ -1,0 +1,8 @@
+{
+  "name": "usocket",
+  "version": "0.0.0-left-out",
+  "description": "Stands in for usocket in the packaged app (scripts/package.mjs): dbus-next names usocket as optional, and without it uses Node's own sockets",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "main": "index.js"
+}

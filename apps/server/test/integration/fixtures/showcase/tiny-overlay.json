@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "channels": {
+    "chat": {
+      "messages": [
+        {
+          "id": "c5",
+          "by": "host",
+          "text": "The host says hi, from the overlay."
+        },
+        {
+          "id": "o1",
+          "by": "host",
+          "pin": true,
+          "text": "A pinned line of this instance’s own."
+        }
+      ]
+    }
+  }
+}

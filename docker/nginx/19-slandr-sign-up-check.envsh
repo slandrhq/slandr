@@ -1,0 +1,55 @@
+#!/bin/sh
+# Sourced by the nginx image before nginx starts (0.10.0 k4d, D5): the outside provider deploy/.env allows for the
+# sign-up check, SIGN_UP_CHECK_PROVIDER. hcaptcha, or empty for none. Sourced (an .envsh), not run, so what it exports
+# reaches the templates filled in next (20-envsubst-on-templates.sh):
+#   SIGN_UP_CHECK_FRAME  " 'self'" at the end of the app's frame-src while a provider is allowed, so the app can show
+#                        /sign-up-check.html in a frame; empty otherwise, and the policy is the same bytes as before k4d
+# and it writes sign-up-check.conf, the headers of /sign-up-check.html (nginx.conf): the provider's widget runs there
+# alone, in a frame the app sandboxes (no allow-same-origin: it can't read the app's storage), under a policy of its
+# own that admits hCaptcha's origins, as docs.hcaptcha.com's "Content Security Policy Settings" lists them. That policy
+# sandboxes the page itself too (its first directive), the same flags as the app's frame: opened any other way (a link
+# to it, a popup from the frame, a tab), it still runs in an opaque origin, never the instance's (read round 1, B1).
+# Unset, that page is a 404 with the usual headers. Cloudflare Turnstile isn't offered: it doesn't run in a sandboxed frame.
+# Anything else stops the web container here with a message, rather than as a policy that doesn't load.
+# Whether hCaptcha is offered at all (0.10.0 k4d-hide): @slandr/shared's HCAPTCHA_OFFERED, false in 0.10.0 (the real-key
+# check failed, 2026-11-17). packages/shared/test/policies.test.mjs holds
+# this line to it. While it's false, hcaptcha is taken and changes nothing: the same headers, byte for byte, as without
+# the line, and one line saying so.
+signup_offered=false
+signup_value=$(printf '%s' "${SIGN_UP_CHECK_PROVIDER:-}" | tr '[:upper:]' '[:lower:]' | tr -d ' \t')
+signup_out=${NGINX_ENVSUBST_OUTPUT_DIR:-/etc/nginx/generated}/sign-up-check.conf
+if [ "$signup_value" = hcaptcha ] && [ "$signup_offered" != true ]; then
+  echo "SIGN_UP_CHECK_PROVIDER=hcaptcha is ignored in this version: hCaptcha isn't offered as the sign-up check yet, so there's no frame page (docs/admins/sign-up-check.md)." >&2
+  signup_value=''
+fi
+case $signup_value in
+  '')
+    export SIGN_UP_CHECK_FRAME=''
+    printf '# SIGN_UP_CHECK_PROVIDER is empty (19-slandr-sign-up-check.envsh): no outside provider, so no frame page\ninclude /etc/nginx/generated/security-headers.conf;\nreturn 404;\n' > "$signup_out"
+    ;;
+  hcaptcha)
+    export SIGN_UP_CHECK_FRAME=" 'self'"
+    signup_hosts='https://hcaptcha.com https://*.hcaptcha.com'
+    {
+      printf '# SIGN_UP_CHECK_PROVIDER=hcaptcha (19-slandr-sign-up-check.envsh): the frame page hCaptcha'"'"'s widget runs in\n'
+      printf 'add_header Content-Security-Policy "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src '"'"'none'"'"'; script-src '"'"'self'"'"' %s; style-src '"'"'self'"'"' %s; frame-src %s; connect-src %s; img-src '"'"'self'"'"' data: %s; frame-ancestors '"'"'self'"'"'; base-uri '"'"'none'"'"'; form-action '"'"'none'"'"'; object-src '"'"'none'"'"'" always;\n' "$signup_hosts" "$signup_hosts" "$signup_hosts" "$signup_hosts" "$signup_hosts"
+      printf 'add_header X-Content-Type-Options "nosniff" always;\n'
+      printf 'add_header X-Frame-Options "SAMEORIGIN" always;\n'
+      printf 'add_header Referrer-Policy "strict-origin-when-cross-origin" always;\n'
+      printf 'add_header Permissions-Policy "camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), browsing-topics=(), local-fonts=()" always;\n'
+      printf 'add_header Cross-Origin-Opener-Policy "same-origin" always;\n'
+      printf 'add_header Strict-Transport-Security $hsts always;\n'
+      printf 'add_header Cache-Control "no-cache" always;\n'
+      printf 'try_files /sign-up-check.html =404;\n'
+    } > "$signup_out"
+    ;;
+  turnstile)
+    echo "SIGN_UP_CHECK_PROVIDER can't be turnstile: Cloudflare Turnstile doesn't run in the sandboxed frame Slandr gives a provider, so it isn't offered. Leave it empty (docs/admins/sign-up-check.md)." >&2
+    exit 1
+    ;;
+  *)
+    echo "SIGN_UP_CHECK_PROVIDER must be hcaptcha, or empty for none, not \"${SIGN_UP_CHECK_PROVIDER}\"." >&2
+    exit 1
+    ;;
+esac
+unset signup_offered signup_value signup_out signup_hosts

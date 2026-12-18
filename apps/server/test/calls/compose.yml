@@ -1,0 +1,97 @@
+# A second LiveKit for testing calls over a bad network (0.9.16), beside the
+# development one and never instead of it. See README.md here.
+#
+# `net` holds the network namespace and nothing else: LiveKit joins it
+# (network_mode: service:net), so restarting LiveKit keeps the network and
+# the impairment set on it, and `tc` run in `net` shapes everything LiveKit
+# sends and receives on the browsers' side. Two networks:
+#   calls  172.31.77.0/24  the browsers' side: signalling and media, impaired
+#   ctl    172.31.78.0/24  the API's side: LiveKit's API and its webhooks, never
+#                          impaired (on a real host the two share a machine)
+# LiveKit offers browsers only its address on `calls` (rtc.ips), so no call
+# finds the clean way round.
+name: slandr-calls
+
+services:
+  net:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM alpine:3.20.10@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+        RUN apk add --no-cache iproute2
+    cap_add: [NET_ADMIN]
+    command: ['sleep', 'infinity']
+    init: true
+    networks:
+      calls:
+        ipv4_address: 172.31.77.10
+      ctl:
+        ipv4_address: 172.31.78.10
+
+  livekit:
+    # LIVEKIT_TAG tries another LiveKit (development and deploy pin v1.13.11, by digest)
+    image: livekit/livekit-server:${LIVEKIT_TAG:-v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20}
+    network_mode: service:net
+    depends_on: [net]
+    # Restricted as deploy/compose.yml's LiveKit is (0.10.0): nobody's uid, no capabilities, no gaining more, a read-only
+    # filesystem but /tmp, a cap on its processes; so the bad-network suites call through a LiveKit as locked down as an
+    # instance's (deploy/test/templates.test.sh keeps the two the same)
+    user: '65534:65534'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    pids_limit: 512
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+          node_ip: 172.31.77.10
+          ips:
+            includes: [172.31.77.0/24]
+          # LIVEKIT_CC tries LiveKit's congestion control (rtc.congestion_control) as one line of YAML's
+          # flow style, e.g. LIVEKIT_CC='enabled: true' for LiveKit's default; unset, what development and deploy run (send-side BWE)
+          congestion_control: {${LIVEKIT_CC:-enabled: true, use_send_side_bwe: true}}
+        # The codecs calls carry (0.10.0, K7): Opus (with RED), VP8 and H.264, what the app sends. The server checks each
+        # video's size and layers against the call's step, and VP9 and AV1 carry their layers inside one stream, where
+        # that check can't read them (a LiveKit elsewhere should carry the same list: docs/self-hosting/voice.md)
+        room:
+          enabled_codecs: [{ mime: audio/opus }, { mime: audio/red }, { mime: video/vp8 }, { mime: video/h264 }]
+        keys:
+          ${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-dev-secret-dev-secret-dev-secret-00}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:-devkey}
+          urls: ['http://172.31.78.1:${CALLS_API_PORT:-3990}/api/voice/webhook']
+
+  # The video meter (0.10.0, K11), for a call over a bad network with the meter in it: `--profile meter`, with
+  # VIDEO_METER_SECRET the API's own and the API's VIDEO_METER=on (off unless set since k11f). On both networks: LiveKit's media on calls (impaired, as a listener's is), the
+  # API on ctl
+  meter:
+    build: { context: ../../../.., target: meter }
+    profiles: [meter]
+    depends_on: [livekit]
+    user: '65534:65534'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      METER_API: http://172.31.78.1:${CALLS_API_PORT:-3990}
+      METER_LIVEKIT_URL: ws://172.31.78.10:7880
+      VIDEO_METER_SECRET: ${VIDEO_METER_SECRET:-}
+      METER_LOG: info
+    networks:
+      calls:
+        ipv4_address: 172.31.77.20
+      ctl:
+        ipv4_address: 172.31.78.20
+
+networks:
+  calls:
+    ipam:
+      config: [{ subnet: 172.31.77.0/24, gateway: 172.31.77.1 }]
+  ctl:
+    ipam:
+      config: [{ subnet: 172.31.78.0/24, gateway: 172.31.78.1 }]

@@ -1,0 +1,153 @@
+# Slandr's own Semgrep rules (0.10.0 K6), run beside the registry's packs (.github/workflows/security.yml). The packs
+# catch none of the shapes below as Slandr writes them (TypeScript imports, Fastify handlers), so each is here.
+# A finding that's right as it is gets `// nosemgrep: <rule-id> (<why>)` on the line above it.
+# Each rule reports any command that isn't a fixed string, wherever it came from (a request, a setting, a file), so no
+# taint rule is needed: whatever a request can reach is a subset (0.10.0 K6 fix round 1: the forms below, from a
+# second read; each one is a case in .semgrep/slandr.ts, which `semgrep --test .semgrep` checks).
+rules:
+  - id: slandr-shell-command
+    message: >-
+      A command run through a shell from something other than a fixed string. Use execFile or spawn with the
+      program and its arguments as a list, and no shell.
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern-either:
+          # child_process itself, however it's bound: imported, required or imported when needed
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      import $CP from '$MOD'
+                      ...
+                  - pattern-inside: |
+                      import * as $CP from '$MOD'
+                      ...
+                  - pattern-inside: |
+                      $CP = require('$MOD')
+                      ...
+                  - pattern-inside: |
+                      $CP = await import('$MOD')
+                      ...
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+                  - pattern: $U.promisify($CP.exec)($CMD, ...)
+                  - pattern: promisify($CP.exec)($CMD, ...)
+          - pattern: (await import('$MOD')).exec($CMD, ...)
+          - pattern: (await import('$MOD')).execSync($CMD, ...)
+          # exec or execSync taken out of it, under its own name or another, and promisify's copy of it
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      import { ..., $NAME, ... } from '$MOD'
+                      ...
+                  - pattern-inside: |
+                      const { ..., $NAME, ... } = require('$MOD')
+                      ...
+                  - pattern-inside: |
+                      const { ..., $NAME, ... } = await import('$MOD')
+                      ...
+                  - pattern-inside: |
+                      let { ..., $NAME, ... } = require('$MOD')
+                      ...
+                  - pattern-inside: |
+                      let { ..., $NAME, ... } = await import('$MOD')
+                      ...
+              - metavariable-regex:
+                  metavariable: $NAME
+                  regex: ^(exec|execSync)$
+              - pattern-either:
+                  - pattern: $NAME($CMD, ...)
+                  - pattern: promisify($NAME)($CMD, ...)
+                  - pattern: $U.promisify($NAME)($CMD, ...)
+                  - patterns:
+                      - pattern-either:
+                          - pattern-inside: |
+                              $P = promisify($NAME)
+                              ...
+                          - pattern-inside: |
+                              $P = $U.promisify($NAME)
+                              ...
+                      - pattern: $P($CMD, ...)
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      import { ..., $NAME as $FN, ... } from '$MOD'
+                      ...
+                  - pattern-inside: |
+                      const { ..., $NAME: $FN, ... } = require('$MOD')
+                      ...
+                  - pattern-inside: |
+                      const { ..., $NAME: $FN, ... } = await import('$MOD')
+                      ...
+                  - pattern-inside: |
+                      let { ..., $NAME: $FN, ... } = require('$MOD')
+                      ...
+                  - pattern-inside: |
+                      let { ..., $NAME: $FN, ... } = await import('$MOD')
+                      ...
+              - metavariable-regex:
+                  metavariable: $NAME
+                  regex: ^(exec|execSync)$
+              - pattern-either:
+                  - pattern: $FN($CMD, ...)
+                  - pattern: promisify($FN)($CMD, ...)
+                  - pattern: $U.promisify($FN)($CMD, ...)
+                  - patterns:
+                      - pattern-either:
+                          - pattern-inside: |
+                              $P = promisify($FN)
+                              ...
+                          - pattern-inside: |
+                              $P = $U.promisify($FN)
+                              ...
+                      - pattern: $P($CMD, ...)
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(node:)?child_process$
+      - metavariable-pattern:
+          metavariable: $CMD
+          patterns:
+            - pattern-not: '"..."'
+  - id: slandr-spawn-with-shell
+    message: >-
+      spawn, execFile or fork with a shell runs its arguments through that shell. Give the program and its arguments
+      as a list with no shell. (A shell only on Windows, `shell: process.platform === 'win32'`, for its .cmd shims, is
+      let through.)
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern-either:
+          - pattern: '$F(..., {..., shell: $S, ...}, ...)'
+          - pattern: '$X.$F(..., {..., shell: $S, ...}, ...)'
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(spawn|spawnSync|execFile|execFileSync|fork)$
+      - metavariable-pattern:
+          metavariable: $S
+          patterns:
+            - pattern-not: 'false'
+            - pattern-not: process.platform === '...'
+  - id: slandr-shell-dash-c
+    message: >-
+      A shell run with -c and a command that isn't a fixed string. Give the program and its arguments as a list with
+      no shell.
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern-either:
+          - pattern: '$F($SH, [$C, $CMD, ...], ...)'
+          - pattern: '$X.$F($SH, [$C, $CMD, ...], ...)'
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(spawn|spawnSync|execFile|execFileSync)$
+      - metavariable-regex:
+          metavariable: $SH
+          regex: ^['"`](/(usr/)?bin/)?(ba|da|z|k|a)?sh['"`]$
+      - metavariable-regex:
+          metavariable: $C
+          regex: ^['"`]-[a-z]*c['"`]$
+      - metavariable-pattern:
+          metavariable: $CMD
+          patterns:
+            - pattern-not: '"..."'

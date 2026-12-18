@@ -1,0 +1,27 @@
+{
+  "name": "@slandr/backup",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Slandr's backup service: backs up the database, the uploads and deploy/.env into deploy/backups, on the schedule and when Control panel → Backups asks, taking its work from the jobs table in Postgres.",
+  "scripts": {
+    "dev": "tsx src/main.ts run",
+    "start": "node dist/main.js run",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --external:pg-native --outfile=dist/main.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo 'no linter configured yet'",
+    "test": "node --import tsx --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.14.1"
+  },
+  "devDependencies": {
+    "@slandr/shared": "workspace:*",
+    "@types/node": "^24.19.0",
+    "@types/pg": "^8.11.11",
+    "esbuild": "^0.27.7",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

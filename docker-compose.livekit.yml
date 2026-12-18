@@ -1,0 +1,8 @@
+# Slandr's own LiveKit in development (0.10.0, K11), for anyone who wants the video meter's listeners left out of
+# dynacast here too (the dev stack runs LiveKit's own image, where the meter falls back to calls of two or more):
+#   docker compose -f docker-compose.yml -f docker-compose.livekit.yml up -d livekit
+# It builds docker/livekit (LiveKit's source with meter.patch, in a 1.25 GB Go image the first time).
+services:
+  livekit:
+    build: { context: docker/livekit }
+    image: slandr-livekit:dev

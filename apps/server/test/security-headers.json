@@ -1,0 +1,235 @@
+{
+  "about": [
+    "What Slandr's web image (nginx) answers each path with, header by header (0.10.0 K6, §3.13): checked exactly by",
+    "apps/server/test/integration/security-headers.test.mjs against the image in front of a server (CI's 'Security headers'",
+    "step, WEB_URL). A header changed in docker/nginx/security-headers.conf.template, nginx.conf or the API changes this",
+    "file in the same commit, or CI fails. ${LIVEKIT_CSP} is what the container was started with (WEB_LIVEKIT_CSP for the",
+    "suite), empty or a LiveKit elsewhere's addresses. A header sent twice fails unless the path lists the second copy in",
+    "'also' (the API's own policy beside nginx's, on purpose). Strict-Transport-Security only for https: asked with",
+    "X-Forwarded-Proto: https, or through Caddy (WEB_VIA_CADDY), where Caddy's copy replaces nginx's.",
+    "${SIGN_UP_CHECK_FRAME} (0.10.0 k4d) is \" 'self'\" while the container was started with SIGN_UP_CHECK_PROVIDER (WEB_SIGN_UP_CHECK_PROVIDER for",
+    "the suite), empty otherwise; a path's 'withProvider' is what it answers then instead (its status, and headers in place of 'every''s)."
+  ],
+  "headers": [
+    "content-security-policy",
+    "permissions-policy",
+    "referrer-policy",
+    "cross-origin-opener-policy",
+    "x-frame-options",
+    "x-content-type-options",
+    "strict-transport-security",
+    "cross-origin-resource-policy"
+  ],
+  "every": {
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.klipy.com; media-src 'self' blob:; connect-src 'self' ${LIVEKIT_CSP}; manifest-src 'self'; worker-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://player.twitch.tv https://clips.twitch.tv https://www.tiktok.com https://embed.music.apple.com https://embed.podcasts.apple.com https://www.mixcloud.com https://www.dailymotion.com https://www.loom.com https://embed.figma.com https://assets.pinterest.com https://archive.org https://www.openstreetmap.org https://streamable.com${SIGN_UP_CHECK_FRAME}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    "permissions-policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), browsing-topics=(), local-fonts=()",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "cross-origin-opener-policy": "same-origin",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff"
+  },
+  "https": {
+    "strict-transport-security": "max-age=31536000"
+  },
+  "paths": [
+    {
+      "path": "/",
+      "status": [
+        200
+      ],
+      "why": "the front page signed out: the API's landing page, or the app when there's none"
+    },
+    {
+      "path": "/",
+      "signedIn": true,
+      "status": [
+        200
+      ],
+      "why": "the front page signed in: the app"
+    },
+    {
+      "path": "/index.html",
+      "status": [
+        200
+      ]
+    },
+    {
+      "path": "/sign-up-check.html",
+      "status": [
+        404
+      ],
+      "why": "the sign-up check's frame page (k4d): a 404 while no outside provider is allowed; with one, hCaptcha's widget runs there alone, sandboxed by its own policy (however it's opened) and by the app's frame",
+      "withProvider": {
+        "status": [
+          200
+        ],
+        "instead": {
+          "content-security-policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; style-src 'self' https://hcaptcha.com https://*.hcaptcha.com; frame-src https://hcaptcha.com https://*.hcaptcha.com; connect-src https://hcaptcha.com https://*.hcaptcha.com; img-src 'self' data: https://hcaptcha.com https://*.hcaptcha.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'",
+          "x-frame-options": "SAMEORIGIN",
+          "permissions-policy": "camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), browsing-topics=(), local-fonts=()"
+        }
+      }
+    },
+    {
+      "path": "{asset}",
+      "status": [
+        200
+      ],
+      "why": "a built file (/assets/, named by its hash)"
+    },
+    {
+      "path": "{font}",
+      "status": [
+        200
+      ],
+      "why": "a font (/fonts/)"
+    },
+    {
+      "path": "/sw.js",
+      "status": [
+        200
+      ]
+    },
+    {
+      "path": "/manifest.webmanifest",
+      "status": [
+        200
+      ]
+    },
+    {
+      "path": "/servers/x/channels/y",
+      "status": [
+        200
+      ],
+      "why": "a page of the app (index.html)"
+    },
+    {
+      "path": "/api/instance",
+      "status": [
+        200
+      ]
+    },
+    {
+      "path": "/api/no-such-route",
+      "status": [
+        404
+      ]
+    },
+    {
+      "path": "/api/users/me",
+      "signedIn": true,
+      "status": [
+        200
+      ],
+      "noCache": true,
+      "why": "an answer only one account sees: no ETag or Last-Modified for a shared computer's browser to keep"
+    },
+    {
+      "path": "{avatar}",
+      "status": [
+        200
+      ],
+      "why": "an uploaded picture (/media/): the API sends its own nosniff beside nginx's, and since 0.10.0 F6 a policy that lets nothing in it run when it's opened on its own (a sandbox) and lets only this site's pages load it (CORP)",
+      "also": {
+        "x-content-type-options": [
+          "nosniff"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; sandbox"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ]
+      }
+    },
+    {
+      "path": "/media/avatars/no-such-file.png",
+      "status": [
+        404
+      ]
+    },
+    {
+      "path": "/s/no-such-server",
+      "status": [
+        200
+      ],
+      "why": "a public server's page (none here: the app)"
+    },
+    {
+      "path": "/robots.txt",
+      "status": [
+        200
+      ]
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/updating.html",
+      "status": [
+        200
+      ],
+      "why": "what nginx answers in the server's place while it's down"
+    },
+    {
+      "path": "/updating.js",
+      "status": [
+        200
+      ]
+    },
+    {
+      "path": "/update-status.json",
+      "status": [
+        200,
+        404
+      ],
+      "why": "the update's progress (404 with no update running)"
+    },
+    {
+      "path": "/desktop/latest.yml",
+      "status": [
+        401,
+        404
+      ],
+      "why": "the desktop app's update file, signed out: the page that says to sign in (or 404 with no packages)"
+    },
+    {
+      "path": "/desktop/source/",
+      "status": [
+        200,
+        404
+      ],
+      "why": "the source of what the instance hands out (1.0.0), open to anyone: its index (or 404 with no source folder)"
+    },
+    {
+      "path": "/desktop/source/SHA256SUMS",
+      "status": [
+        200,
+        404
+      ],
+      "why": "the source archives' sums, signed out (or 404 with no source folder)"
+    },
+    {
+      "path": "/desktop/source",
+      "status": [
+        301
+      ],
+      "why": "the source folder without its slash: sent to it"
+    },
+    {
+      "path": "/socket.io/?EIO=4&transport=polling",
+      "status": [
+        200
+      ],
+      "why": "the live connection's first request"
+    },
+    {
+      "path": "/livekit/",
+      "why": "voice's signaling (502 when nothing answers there)"
+    }
+  ]
+}

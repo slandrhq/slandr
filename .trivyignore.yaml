@@ -1,0 +1,11 @@
+# Trivy's accepted findings in the release's images (0.10.0 K6; scripts/scan-image.sh). A fixable High or Critical,
+# or a secret, fails the release before anything is pushed unless it's here: each entry names its id, the paths it's
+# accepted at (never an id everywhere), why, and a date at most 90 days out (expired_at), after which it fails again.
+# scripts/check-advisories.mjs holds those rules. How to triage one: CONTRIBUTING.md, Checks and tests.
+vulnerabilities:
+  # The server image's own npm packages (/app): minio 8.0.7's query-string brings decode-uri-component 0.2.2 (fixed in 0.5), which osv-scanner.toml accepts with minio's chain; only the storage endpoint's answers reach it (1)
+  - id: CVE-2026-118664
+    paths:
+      - "app/node_modules/.pnpm/decode-uri-component@0.2.2/node_modules/decode-uri-component/package.json"
+    statement: "decode-uri-component 0.2.2 (fixed in 0.5.1) in server: The server image's own npm packages (/app): minio 8.0.7's query-string brings decode-uri-component 0.2.2 (fixed in 0.5), which osv-scanner.toml accepts with minio's chain; only the storage endpoint's answers reach it."
+    expired_at: 2027-02-05

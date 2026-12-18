@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share your screen</title>
+<link rel="stylesheet" href="/share.css">
+</head>
+<body>
+<header class="head">
+<button id="close" type="button" class="x" aria-label="Close" title="Close" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<h1>Share your screen</h1>
+<p class="sub">Pick one window or a whole screen. The people in the call see it until you stop.</p>
+</header>
+<main id="lists" class="lists" aria-live="polite">
+<section id="windows">
+<h2>Windows</h2>
+<p class="looking"><svg class="ic spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>Looking for your windows…</p>
+<div class="grid" role="radiogroup" aria-label="Windows"></div>
+</section>
+<section id="screens">
+<h2>Screens</h2>
+<p class="looking"><svg class="ic spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>Looking for your screens…</p>
+<div class="grid" role="radiogroup" aria-label="Screens"></div>
+</section>
+<p id="none" class="empty" hidden>Nothing to share was found.</p>
+<p id="missing" class="hint missing">Don’t see a game? Switch it to borderless or windowed, or share the whole screen. A game in exclusive full screen has no window to offer.</p>
+<!-- Devices after the hint about games, which is about the windows and screens above it (0.10.2) -->
+<section id="devices" hidden>
+<h2>Devices</h2>
+<p id="devices-hint" class="hint lead">A capture card or a camera. You choose its sound next.</p>
+<div class="grid rows" role="radiogroup" aria-label="Devices" aria-describedby="devices-hint"></div>
+</section>
+</main>
+<div id="name-row" class="named" hidden>
+<label for="name">Others see, before they choose to watch</label>
+<input id="name" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+<p class="hint">A window’s title can say more than the application’s name. Change it to what you want shown, or clear it.</p>
+</div>
+<footer class="foot">
+<div id="audio-row" class="sound" hidden>
+<label class="check"><input id="audio" type="checkbox" checked> Share the computer’s sound too</label>
+<p id="audio-hint" class="hint" hidden>One window’s sound can’t be captured on its own, so this is everything the computer plays, except the call itself.</p>
+<p id="audio-w10" class="hint" hidden>On Windows 10 the call can’t be kept out of your computer’s sound, so people watching would hear themselves. It’s off unless you turn it on.</p>
+</div>
+<span class="grow"></span>
+<button id="cancel" type="button" class="b ghost">Cancel</button>
+<button id="share" type="button" class="b" disabled>Share</button>
+</footer>
+<script src="/share.js"></script>
+</body>
+</html>

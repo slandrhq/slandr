@@ -1,0 +1,55 @@
+name: A bug
+description: Something in Slandr doesn't work as its docs say. Questions and feature ideas aren't bugs (SUPPORT.md says where they go); security problems privately, as SECURITY.md says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are read on Fridays. A bug that can be made to happen again, with the support report attached, is looked at first. [Getting help](https://docs.slandr.dev/help) says where everything else goes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. The exact words of an error help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: The steps
+      description: From the start, what to do to see it happen, one step to a line.
+      placeholder: |
+        1. Open a voice channel
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The version
+      description: Control panel → Health shows it, and so does `deploy/slandr doctor`.
+      placeholder: "0.10.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - In the browser
+        - In the installed app on a phone
+        - In the desktop app
+        - On the server, setup or an update
+  - type: textarea
+    id: report
+    attributes:
+      label: The support report
+      description: Control panel → Health → Save a support report, or `deploy/slandr report` on the machine. Drag the file here. Read it first; a secret in a shape nobody listed could still be in it.
+    validations:
+      required: false
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The browser or system, a screenshot, or what Copy for a bug report gives, under Health → Recent errors.

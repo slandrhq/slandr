@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "tips_seen" text DEFAULT '' NOT NULL;

@@ -1,0 +1,79 @@
+/* The screen share picker (0.9.7): the app's own dialog, in the page's colors.
+   The color board: the client's names (index.css, SHELL_THEME_TOKENS in
+   lib/desktop.ts). Light values here, Dark under [data-theme="dark"], and
+   whatever the page reported (Midnight, a custom theme, any accent) set on
+   the root by share.js over them. Add a token here and in the client's list. */
+:root {
+  --paper: #f6f3ec; --panel: #fbf9f4; --surface: #fffdf8;
+  --ink: #23211d; --ink-soft: #4a463d; --muted: #605a4e;
+  --line: #e0d9ca; --edge: #d8d1c2; --selected: #e2dccd; --hover: #ece6d8;
+  --accent: #7b1b4e; --accent-soft: #efe4ea; --accent-ink: #541235; --on-accent: #fff;
+  --danger: #a5342a;
+}
+:root[data-theme="dark"] {
+  --paper: #1f1f1f; --panel: #252525; --surface: #2d2d2d;
+  --ink: #dcdcdc; --ink-soft: #bebebe; --muted: #969696;
+  --line: #303030; --edge: #424242; --selected: #373737; --hover: #2a2a2a;
+  --accent: #e3a8cb; --accent-soft: #3a2a33; --accent-ink: #ebc2db; --on-accent: #1f1f1f;
+  --danger: #c4493d;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 14px/1.45 'Public Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.head { position: relative; padding: 20px 24px 12px; }
+/* The window's own top bar (Windows, where the system's is off): the heading is the handle, the X is ours. */
+:root[data-bar="own"] body { border: 1px solid var(--edge); }
+:root[data-bar="own"] .head { padding-right: 64px; -webkit-app-region: drag; user-select: none; }
+.x { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: none; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; -webkit-app-region: no-drag; }
+.x[hidden] { display: none; }
+.x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.x:hover { background: var(--danger); color: #fff; }
+.x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+h1 { margin: 0; font: 600 24px/1.2 Newsreader, Georgia, serif; letter-spacing: -.01em; }
+.sub { margin: 4px 0 0; color: var(--muted); }
+.lists { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 16px; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+h2 { margin: 12px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 2px solid transparent; border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tile:hover { background: var(--hover); border-color: var(--edge); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tile[aria-checked="true"] { border-color: var(--accent); background: var(--selected); }
+.shot { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: var(--hover); }
+.shot img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.shot .blank { width: 36px; height: 36px; fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.label { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 2px; }
+.label img { width: 16px; height: 16px; flex-shrink: 0; }
+.label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.empty { margin: 24px 0; color: var(--muted); }
+/* Devices (0.10.2): plain tiles in rows, an icon and the name, no picture */
+.lead { margin: -4px 0 8px; }
+.grid.rows { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.tile.row { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
+.tile.row .dev { width: 22px; height: 22px; color: var(--ink-soft); stroke-linejoin: round; }
+.tile.row .text { display: flex; flex-direction: column; min-width: 0; }
+.tile.row .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.tile.row .note { font-size: 12px; color: var(--muted); }
+.looking { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; color: var(--muted); }
+.ic { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.foot { display: flex; align-items: center; gap: 10px; padding: 14px 24px 18px; border-top: 1px solid var(--line); }
+.sound { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.grow { flex: 1; }
+.missing { margin: 16px 2px 0; }
+/* (more room above Devices than below the hint, so the hint reads as the screens' and not the devices') */
+#devices { margin-top: 12px; }
+.named { display: flex; flex-direction: column; gap: 4px; padding: 12px 24px 0; border-top: 1px solid var(--line); }
+.named label { font-weight: 600; }
+.named input { height: 36px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; }
+.named input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.named + .foot { border-top: none; }
+.b { height: 40px; padding: 0 20px; border: none; border-radius: 20px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.b:disabled { opacity: .5; cursor: default; }
+.b.ghost { background: transparent; color: var(--ink); border: 1px solid var(--edge); }
+.b.ghost:hover { background: var(--hover); }
+.b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }

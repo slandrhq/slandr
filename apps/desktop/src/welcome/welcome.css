@@ -1,0 +1,36 @@
+/* The first run (0.9.7, board 10.1): the app's own page, in the app's colors
+   by the system's light or dark setting (no account yet to say otherwise). */
+:root { --paper: #f6f3ec; --panel: #fbf9f4; --surface: #fffdf8; --ink: #23211d; --ink-soft: #4a463d; --muted: #605a4e; --line: #e0d9ca; --edge: #d8d1c2; --accent: #7b1b4e; --accent-ink: #541235; --on-accent: #fff; --danger-soft: #fbf1ed; --danger-ink: #7a3323; --warn-soft: #f6edd9; }
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #1f1f1f; --panel: #252525; --surface: #2d2d2d; --ink: #dcdcdc; --ink-soft: #bebebe; --muted: #969696; --line: #303030; --edge: #424242; --accent: #e3a8cb; --accent-ink: #ebc2db; --on-accent: #1f1f1f; --danger-soft: #342120; --danger-ink: #f5b3a8; --warn-soft: #3a3020; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--paper); color: var(--ink); font: 15px/1.5 'Public Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.card { width: 100%; max-width: 520px; padding: 40px 44px 36px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+.mark { display: block; width: 56px; height: 56px; margin-bottom: 20px; color: var(--accent); }
+h1 { margin: 0; font: 600 34px/1.15 Newsreader, Georgia, serif; letter-spacing: -.01em; }
+.sub { margin: 6px 0 8px; color: var(--muted); }
+label { display: block; margin: 18px 0 6px; font-size: 14px; font-weight: 600; }
+.row { display: flex; gap: 10px; }
+input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; }
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.b { height: 46px; padding: 0 20px; border: none; border-radius: 23px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.b:disabled { opacity: .5; cursor: default; }
+.b2 { height: 46px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 23px; background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.status { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+.ic { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.found { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.found .b { height: 40px; }
+.tile { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px; background: var(--accent); color: var(--on-accent); font: 600 21px Newsreader, Georgia, serif; }
+.grow { flex: 1; min-width: 0; }
+.name { display: block; font-size: 16px; font-weight: 600; }
+.sm { font-size: 13px; color: var(--muted); }
+#found-note { margin: 12px 0 0; }
+.note { display: flex; gap: 10px; margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--ink); font-size: 14px; }
+.note.e { background: var(--danger-soft); color: var(--danger-ink); }
+.foot { margin: 28px 0 0; }
+a { color: var(--accent-ink); font-weight: 600; }
+[hidden] { display: none !important; }

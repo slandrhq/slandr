@@ -1,0 +1,316 @@
+# Slandr from its published images alone (0.9.18): nothing built, nothing of the repository mounted, every setting from
+# the environment. The base of the one-click templates beside it (coolify/, dokploy/, casaos/, umbrel/), and usable as
+# it is anywhere that runs a Compose file with an environment (Portainer, a NAS's Compose apps):
+#   docker compose -f compose.yml --env-file slandr.env up -d
+# with slandr.env holding at least PUBLIC_URL, POSTGRES_PASSWORD, BETTER_AUTH_SECRET, LIVEKIT_API_KEY and
+# LIVEKIT_API_SECRET (README.md beside this says how to make them). HTTPS is outside: a proxy or tunnel you run forwards
+# plain HTTP to HTTP_BIND:HTTP_PORT (127.0.0.1:8080 unless you say otherwise), as deploy/setup.sh's "outside" mode.
+#
+# It follows deploy/compose.yml service for service, and deploy/test/templates.test.sh fails when they drift apart.
+# What differs, and why:
+#  - no Caddy (it reads its settings from deploy/caddy) and no host helper (a platform updates and restarts Slandr
+#    itself): no HELPER_DIR, no helper folders;
+#  - the server gets its settings here, not from deploy/.env (no env_file), and so does the backup service: it reads
+#    BETTER_AUTH_SECRET from its environment when there's no deploy/.env (copies off the machine are refused without
+#    it), and writes into the backups volume instead of deploy/backups;
+#  - the web container has no deploy/desktop or update-status folder (both answer 404);
+#  - LiveKit (voice here, on the host network as in deploy/compose.yml) is always on: set LIVEKIT_URL and LIVEKIT_HOST
+#    for a LiveKit elsewhere and remove the livekit service.
+# Images: SLANDR_TAG is the release (the templates name this file's version), SLANDR_REGISTRY where they come from.
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: ${LOG_MAX_SIZE:-10m}
+      max-file: '${LOG_MAX_FILE:-3}'
+
+# Each service with the least it needs (0.10.0, deploy/compose.yml): no capabilities, no gaining more, a read-only
+# filesystem but the folders it writes, a user of its own, a cap on its processes
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  read_only: true
+
+services:
+  postgres:
+    <<: [*restart, *logging, *hardened]
+    image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    user: postgres
+    tmpfs: ['/var/run/postgresql:uid=70,gid=70', /tmp]
+    # On the stores' network only, which has no way out (0.10.0)
+    networks: [data]
+    pids_limit: 200
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-slandr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-slandr}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-slandr} -d ${POSTGRES_DB:-slandr}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+  redis:
+    <<: [*restart, *logging, *hardened]
+    image: redis:7.4.12-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    # Its password on standard input, never on the command line (0.10.0, deploy/compose.yml)
+    user: redis
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command:
+      - sh
+      - -c
+      - |
+        exec redis-server - --appendonly yes --maxmemory ${REDIS_MAXMEMORY:-192mb} --maxmemory-policy noeviction <<EOF
+        requirepass $$REDISCLI_AUTH
+        EOF
+    tmpfs: [/tmp]
+    networks: [data]
+    pids_limit: 64
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  server:
+    <<: [*restart, *logging, *hardened]
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-server:${SLANDR_TAG:-1.0.0}
+    environment:
+      NODE_ENV: production
+      # How Slandr was installed, for a support report (0.10.0, K9-D4): set it to the platform's name (portainer, a NAS's)
+      # if you like; unset, the report says a one-click platform
+      SLANDR_INSTALL: ${SLANDR_INSTALL:-}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-slandr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-slandr}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      BETTER_AUTH_URL: ${PUBLIC_URL:?Set PUBLIC_URL to the https address people open}
+      CLIENT_URL: ${PUBLIC_URL}
+      # What deploy/.env gives the server in deploy/compose.yml (env_file)
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      # Earlier values of it, comma-separated, while a rotation is under way (0.10.0): what was kept under one is still read
+      BETTER_AUTH_PREVIOUS_SECRETS: ${BETTER_AUTH_PREVIOUS_SECRETS:-}
+      # …and when the rotation was made (seconds since 1970): signatures under an earlier one are taken 15 minutes after it
+      BETTER_AUTH_ROTATED_AT: ${BETTER_AUTH_ROTATED_AT:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      # The video meter's secret (0.10.0): the server and the meter share it
+      VIDEO_METER_SECRET: ${VIDEO_METER_SECRET:?Set VIDEO_METER_SECRET}
+      # The video meter: off unless on (0.10.0; on takes down video sent past the call's limits, at a cost in CPU)
+      VIDEO_METER: ${VIDEO_METER:-}
+      VIDEO_METER_SHARES: ${VIDEO_METER_SHARES:-}
+      BACKUP_NIGHTLY: ${BACKUP_NIGHTLY:-on}
+      BACKUP_TIME_UTC: ${BACKUP_TIME_UTC:-03:15}
+      # Under Compose, with voice here, for Control panel → Health (deploy/compose.yml's come from deploy/.env)
+      COMPOSE_PROFILES: voice
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
+      UPLOADS_DIR: /data/uploads
+      LOG_MAX_SIZE: ${LOG_MAX_SIZE:-10m}
+      LOG_MAX_FILE: ${LOG_MAX_FILE:-3}
+      # Whom the client's address is believed from (0.10.0, S123): Slandr's web container alone, by its name
+      TRUST_PROXY: web
+      RATE_LIMITS: ${RATE_LIMITS:-on}
+      API_REQUESTS_PER_ADDRESS: ${API_REQUESTS_PER_ADDRESS:-600}
+      # The sign-up check's outside provider (k4d): hcaptcha, or empty for none; not offered in 0.10.0 (accepted and ignored); the web
+      # container below takes the same value
+      SIGN_UP_CHECK_PROVIDER: ${SIGN_UP_CHECK_PROVIDER:-}
+      SOCKET_CONNECTS_PER_MINUTE: ${SOCKET_CONNECTS_PER_MINUTE:-120}
+      # OpenID Connect issuers on a private network a sign-in provider may use (0.10.0): host names, comma-separated
+      OIDC_PRIVATE_ISSUERS: ${OIDC_PRIVATE_ISSUERS:-}
+      LIVEKIT_HOST: ${LIVEKIT_HOST:-http://${LIVEKIT_BIND:-172.17.0.1}:7880}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      # The voice check names the ports LiveKit listens on
+      LIVEKIT_UDP_PORT: ${LIVEKIT_UDP_PORT-7882}
+      LIVEKIT_PORT_RANGE_START: ${LIVEKIT_PORT_RANGE_START:-40000}
+      LIVEKIT_PORT_RANGE_END: ${LIVEKIT_PORT_RANGE_END:-49999}
+      TURN: 'false'
+      TURN_DOMAIN: ''
+      CALL_PEOPLE_PER_SERVER: ${CALL_PEOPLE_PER_SERVER:-}
+      CALL_CAMERAS_PER_SERVER: ${CALL_CAMERAS_PER_SERVER:-}
+      CALL_SCREENS_PER_SERVER: ${CALL_SCREENS_PER_SERVER:-}
+      CALL_PEOPLE: ${CALL_PEOPLE:-}
+      CALL_CAMERAS: ${CALL_CAMERAS:-}
+      CALL_SCREENS: ${CALL_SCREENS:-}
+      CALL_TALKING: ${CALL_TALKING:-}
+      CALL_CHANNEL_PEOPLE: ${CALL_CHANNEL_PEOPLE:-}
+      CALL_SIZED_CORES: ${CALL_SIZED_CORES:-}
+      CAMERA_QUALITY: ${CAMERA_QUALITY:-}
+      SCREEN_QUALITY: ${SCREEN_QUALITY:-}
+      VOICE_QUALITY: ${VOICE_QUALITY:-}
+    volumes:
+      - uploads:/data/uploads
+      # Its temporary files, on disk (data downloads and archives can take gigabytes)
+      - server_tmp:/tmp
+      # The work volume it shares with the video service (0.10.0)
+      - video_work:/video
+    networks: [default, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      video: { condition: service_started }
+    pids_limit: 512
+    # The most memory it may use (0.10.2): SERVER_MEMORY, 768m without it (512m at least, a number with m or g)
+    mem_limit: ${SERVER_MEMORY:-768m}
+
+  # The video service (0.10.0): ffmpeg and ffprobe for the server's videos, as a user of their own, with no network, no
+  # secrets and only the work volume it shares with the server (deploy/compose.yml says more)
+  video:
+    <<: [*restart, *logging, *hardened]
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-video:${SLANDR_TAG:-1.0.0}
+    network_mode: none
+    environment:
+      VIDEO_MEMORY_MB: ${VIDEO_MEMORY_MB:-1536}
+    volumes:
+      - video_work:/video
+    pids_limit: 256
+    mem_limit: 768m
+
+  backup:
+    <<: [*restart, *logging, *hardened]
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-backup:${SLANDR_TAG:-1.0.0}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-slandr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-slandr}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
+      SLANDR_TAG: ${SLANDR_TAG:-1.0.0}
+      TZ: UTC
+      # There's no deploy/.env here: the server's secret from the environment, which it checks the server's jobs with
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      # Earlier values of it, comma-separated, while a rotation is under way (0.10.0): what was kept under one is still read
+      BETTER_AUTH_PREVIOUS_SECRETS: ${BETTER_AUTH_PREVIOUS_SECRETS:-}
+      # …and when the rotation was made (seconds since 1970): signatures under an earlier one are taken 15 minutes after it
+      BETTER_AUTH_ROTATED_AT: ${BETTER_AUTH_ROTATED_AT:-}
+    volumes:
+      - uploads:/uploads:ro
+      - backups:/backups
+      - backup_state:/state
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    tmpfs: [/tmp]
+    networks: [default, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    pids_limit: 128
+    mem_limit: 256m
+
+  web:
+    <<: [*restart, *logging, *hardened]
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-web:${SLANDR_TAG:-1.0.0}
+    ports:
+      - '${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80'
+    environment:
+      LIVEKIT_CSP: ${LIVEKIT_CSP:-}
+      LIVEKIT_UPSTREAM: ${LIVEKIT_BIND:-172.17.0.1}:7880
+      DESKTOP_DOWNLOADS: ${DESKTOP_DOWNLOADS:-signed-in}
+      SOCKETS_PER_ADDRESS: ${SOCKETS_PER_ADDRESS:-1000}
+      SOCKET_CONNECTS_PER_MINUTE: ${SOCKET_CONNECTS_PER_MINUTE:-120}
+      # hcaptcha: not offered in 0.10.0, accepted and ignored (k4d's frame page for its widget, k4e); empty, none
+      SIGN_UP_CHECK_PROVIDER: ${SIGN_UP_CHECK_PROVIDER:-}
+      REAL_IP_FROM: ${REAL_IP_FROM:-}
+    volumes:
+      - web_cache:/var/cache/nginx
+      - web_logs:/var/log/nginx/slandr
+    # As nginx's own user, allowed port 80 without a capability
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+      # Its connections to the server may reuse a local port still in TIME_WAIT (0.10.2): nginx opens one for each request
+      # it passes on, so one address's 1,447 requests a second used up its 28,232 ports in about 20 s, and every request
+      # then failed, everyone's (502)
+      net.ipv4.tcp_tw_reuse: 1
+    tmpfs: ['/etc/nginx/generated:uid=101,gid=101', /tmp]
+    pids_limit: 64
+    depends_on:
+      server: { condition: service_started }
+    mem_limit: 256m
+
+  livekit:
+    <<: [*restart, *logging, *hardened]
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-livekit:1.13.11-slandr.2
+    network_mode: host
+    user: '65534:65534'
+    tmpfs: [/tmp]
+    pids_limit: 512
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: ['127.0.0.1', '${LIVEKIT_BIND:-172.17.0.1}']
+        rtc:
+          tcp_port: 7881
+          udp_port: ${LIVEKIT_UDP_PORT-7882}
+          port_range_start: ${LIVEKIT_PORT_RANGE_START:-40000}
+          port_range_end: ${LIVEKIT_PORT_RANGE_END:-49999}
+          use_external_ip: true
+          congestion_control:
+            enabled: true
+            use_send_side_bwe: true
+        turn:
+          # On UDP only, as the browsers' STUN server: this machine's own, not Google's or Twilio's (0.9.19)
+          enabled: true
+          udp_port: ${LIVEKIT_TURN_UDP_PORT:-3478}
+          # Its relay goes to nobody (0.10.0): anyone in a call gets its credentials, and TURN on 443, the one use for a
+          # relay here, needs Caddy, which this file leaves out
+          deny_peer_cidrs: [0.0.0.0/0, '::/0']
+        # The codecs calls carry (0.10.0, K7): Opus (with RED), VP8 and H.264, what the app sends. The server checks each
+        # video's size and layers against the call's step, and VP9 and AV1 carry their layers inside one stream, where
+        # that check can't read them (a LiveKit elsewhere should carry the same list: docs/self-hosting/voice.md)
+        room:
+          enabled_codecs: [{ mime: audio/opus }, { mime: audio/red }, { mime: video/vp8 }, { mime: video/h264 }]
+        # Its warnings and errors only (0.9.19): at info it logs each connection's addresses, which Docker keeps by size
+        # alone; the request logs are kept 30 days at most
+        logging:
+          level: warn
+          pion_level: error
+        keys:
+          ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls: ['http://127.0.0.1:${HTTP_PORT:-8080}/api/voice/webhook']
+      GOMEMLIMIT: ${LIVEKIT_GOMEMLIMIT:-870MiB}
+    mem_limit: ${LIVEKIT_MEMORY:-1g}
+
+  # The video meter (0.10.0, K11; deploy/compose.yml says what it does): beside LiveKit, on Slandr's network next to the
+  # server it tells, LiveKit's signalling on the host's address on Docker's bridge, as LIVEKIT_HOST is. Off unless
+  # VIDEO_METER=on in the server's settings (0.10.0): until then it joins no call and asks the server once a minute
+  # whether it's on. On, it takes down video sent past the call's limits within seconds and costs CPU in every call
+  # (docs/admins/call-limits.md).
+  meter:
+    <<: [*restart, *logging, *hardened]
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-meter:${SLANDR_TAG:-1.0.0}
+    user: '65534:65534'
+    environment:
+      METER_API: http://server:3000
+      METER_LIVEKIT_URL: ws://${LIVEKIT_BIND:-172.17.0.1}:7880
+      VIDEO_METER_SECRET: ${VIDEO_METER_SECRET:?Set VIDEO_METER_SECRET}
+      METER_LOG: warn
+      GOMEMLIMIT: 200MiB
+    networks: [default]
+    depends_on:
+      server: { condition: service_healthy }
+    pids_limit: 128
+    mem_limit: 256m
+
+networks:
+  default:
+    enable_ipv6: true
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:
+  backups:
+  backup_state:
+  server_tmp:
+  video_work:
+  web_cache:
+  web_logs:

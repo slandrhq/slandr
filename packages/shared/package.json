@@ -1,0 +1,33 @@
+{
+  "name": "@slandr/shared",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm --filter @slandr/interface build && pnpm --filter @slandr/plugin build && tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@slandr/interface": "workspace:*",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "fast-check": "3.23.2",
+    "typescript": "^5.7.3"
+  }
+}

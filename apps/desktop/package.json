@@ -1,0 +1,27 @@
+{
+  "name": "@slandr/desktop",
+  "productName": "Slandr",
+  "version": "1.0.0",
+  "description": "Slandr on Windows and Linux: the web client in its own window, with what a browser tab can't do",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "desktopName": "app.slandr.Slandr.desktop",
+  "scripts": {
+    "dev": "electron .",
+    "spike": "node spike/run.mjs",
+    "desktop-entry": "bash linux/dev-desktop-entry.sh",
+    "test": "node --experimental-test-module-mocks --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "^44.10.2",
+    "electron-builder": "^26.15.3",
+    "electron-builder-squirrel-windows": "26.15.3"
+  },
+  "dependencies": {
+    "dbus-next": "0.10.2",
+    "electron-updater": "6.8.12",
+    "uiohook-napi": "1.5.5"
+  }
+}

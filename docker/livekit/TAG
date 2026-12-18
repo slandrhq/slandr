@@ -1,0 +1,8 @@
+# Slandr's LiveKit image's tag (0.10.0 k11f): LiveKit's release and Slandr's patch, not Slandr's version, so an update
+# makes LiveKit's container again (cutting calls in progress for about half a minute) only when this changes. Every
+# Compose file under deploy/ names it, and release.yml pushes the image under it once. sha256 is the image's inputs'
+# (the files the Dockerfile copies), as `sha256sum Dockerfile PATCHES.md go-licenses.sh go.mod go.sum meter.patch
+# source.sh | sha256sum` prints it here: change any of them and give the image a new tag (slandr.2, …) with the new
+# sum, or `pnpm check:pins` fails. Moving to another LiveKit release (repatch.sh) starts again at slandr.1.
+tag=1.13.11-slandr.2
+sha256=5a8f8d431b76799b0fba0d3c3572be80780ad9ef7474900386f4cd5311915783

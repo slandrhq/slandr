@@ -1,0 +1,77 @@
+# OSV-Scanner's accepted advisories (0.10.0 K6): every advisory in pnpm-lock.yaml, and since 0.10.2 in the desktop app's
+# staged lockfile (apps/desktop/scripts/scan-staged.sh reads this file too, so check that lock before pruning an
+# "unused ignore" the root scan prints), fails CI's check job unless it is
+# named here with a reason and an ignoreUntil at most 90 days out, so each accepted one comes back to be read.
+# scripts/check-advisories.mjs holds those rules, and that every GHSA pnpm-workspace.yaml's auditConfig.ignoreGhsas
+# names (pnpm audit --prod) is here and not past its date. How to triage one: CONTRIBUTING.md, Checks and tests.
+
+# The desktop app: dbus-next's xml2js 0.4.23 (1)
+# xml2js is vulnerable to prototype pollution
+[[IgnoredVulns]]
+id = "GHSA-776f-qx25-q3cc"
+ignoreUntil = 2027-02-05
+reason = "xml2js@0.4.23: The desktop app (dbus-next 0.10.2's xml2js 0.4.23, no fixed release on that line). On Linux it parses the introspection XML of the session bus's desktop portal, not anything from the network. Read again at the date."
+
+# The server: minio 8.0.7's stream-json and query-string (5)
+# stream-json: pick/ignore/filter/replace filters are O(depth²) on nested input — small crafted JSON blocks the event
+[[IgnoredVulns]]
+id = "GHSA-528h-pc64-c93x"
+ignoreUntil = 2027-02-05
+reason = "stream-json@1.9.1: The server (minio 8.0.7, the newest 8.x, with stream-json 1.9.1 and query-string 7's decode-uri-component 0.2.2; the fixes are in stream-json 3 and decode-uri-component 0.5, which minio 8 doesn't take). Only the answers of the storage endpoint an Admin sets, or the off-site backup endpoint, reach them (the walk, N3). Read again at the date."
+# stream-json: JSONC parser and verifier re-scan the whole accumulated comment on every input chunk
+[[IgnoredVulns]]
+id = "GHSA-hqr4-qq8f-hg3x"
+ignoreUntil = 2027-02-05
+reason = "stream-json@1.9.1: The server (minio 8.0.7, the newest 8.x, with stream-json 1.9.1 and query-string 7's decode-uri-component 0.2.2; the fixes are in stream-json 3 and decode-uri-component 0.5, which minio 8 doesn't take). Only the answers of the storage endpoint an Admin sets, or the off-site backup endpoint, reach them (the walk, N3). Read again at the date."
+# stream-json has a prototype pollution issue: Assembler writes this.current[this.key] on plain objects
+[[IgnoredVulns]]
+id = "GHSA-mjw6-4jj6-33hc"
+ignoreUntil = 2027-02-05
+reason = "stream-json@1.9.1: The server (minio 8.0.7, the newest 8.x, with stream-json 1.9.1 and query-string 7's decode-uri-component 0.2.2; the fixes are in stream-json 3 and decode-uri-component 0.5, which minio 8 doesn't take). Only the answers of the storage endpoint an Admin sets, or the off-site backup endpoint, reach them (the walk, N3). Read again at the date."
+# decode-uri-component vulnerable to denial of service via quadratic replacement of percent-encoded runs
+[[IgnoredVulns]]
+id = "GHSA-qr28-fpjm-wq7f"
+ignoreUntil = 2027-02-05
+reason = "decode-uri-component@0.2.2: The server (minio 8.0.7, the newest 8.x, with stream-json 1.9.1 and query-string 7's decode-uri-component 0.2.2; the fixes are in stream-json 3 and decode-uri-component 0.5, which minio 8 doesn't take). Only the answers of the storage endpoint an Admin sets, or the off-site backup endpoint, reach them (the walk, N3). Read again at the date."
+# decode-uri-component: Denial of service via exponential decoding of malformed percent-encoded input
+[[IgnoredVulns]]
+id = "GHSA-vcc3-ghjq-m6fr"
+ignoreUntil = 2027-02-05
+reason = "decode-uri-component@0.2.2: The server (minio 8.0.7, the newest 8.x, with stream-json 1.9.1 and query-string 7's decode-uri-component 0.2.2; the fixes are in stream-json 3 and decode-uri-component 0.5, which minio 8 doesn't take). Only the answers of the storage endpoint an Admin sets, or the off-site backup endpoint, reach them (the walk, N3). Read again at the date."
+
+# Zod 3.25.76 (the server, shared and the client), which has no fix on its line (1)
+# Zod can exhaust memory while validating oversized constrained collections
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+ignoreUntil = 2027-02-05
+reason = "zod@3.25.76: Zod 3.25.76 (server, shared, client): the zod 3 line has no fix (4.6.6 is the first fixed release); every array the API takes has a .max() since 0.10.0 F2 (S17). The zod 4 copies (Better Auth, and the Anthropic SDK the translation scripts use) are 4.6.7. The move to zod 4 is a batch of its own. Read again at the date."
+
+# Development, build and test only (4)
+# esbuild enables any website to send any requests to the development server and read the response
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2026-12-31
+reason = "esbuild@0.18.20: Development, build and test only: esbuild 0.18.20 under drizzle-kit 0.31's loader (@esbuild-kit), its development server's advisory; drizzle-kit is the server's development dependency (Better Auth also names it as an optional peer; the server image leaves it out, prune-deploy.mjs), and it only generates migrations. The fixes are in versions the tools named don't take yet (esbuild 0.25 for drizzle-kit's 0.18, esbuild 0.28); Dependabot proposes them once it runs. Read again at the date."
+# picomatch vulnerable to ReDoS through single-branch repeated extglobs
+[[IgnoredVulns]]
+id = "GHSA-fc5q-39xc-vjpf"
+ignoreUntil = 2026-12-31
+reason = "picomatch@2.3.2 picomatch@4.0.7: Development, build and test only: picomatch 2.3.2 (tailwindcss 3's chokidar, micromatch and fast-glob); picomatch 4.0.7 (vite 7, tinyglobby under typescript-eslint and sucrase). Nothing in a production install takes it (pnpm why --prod: none), and the globs it parses come from the repository's own configs, not from people. No fixed release yet (4.0.7 is the newest and affected). Read again at the date."
+# esbuild allows arbitrary file read when running the development server on Windows
+[[IgnoredVulns]]
+id = "GHSA-g7r4-m6w7-qqqr"
+ignoreUntil = 2026-12-31
+reason = "esbuild@0.27.7: Development, build and test only: esbuild 0.27.7 (tsx, and the server's and the backup service's builds), its development server's advisory; nothing runs esbuild's serve. The fixes are in versions the tools named don't take yet (esbuild 0.25 for drizzle-kit's 0.18, esbuild 0.28); Dependabot proposes them once it runs. Read again at the date."
+
+# glob: absolute ignore pattern silently bypassed when the root/cwd path contains braces
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-06
+reason = "glob@7.2.3: Development, build and test only: electron-builder 26's packaging tools (@electron/asar 3.4.1 under app-builder-lib and @electron/universal; electron-winstaller's temp and rimraf 2.6.3), run when the desktop packages are built, never in the app, the server or a production install (pnpm audit --prod: none). Its ignore patterns come from electron-builder's own config, and the build folder's path has no braces. No fixed release on glob 7 (14.0.6 is the first), and those tools don't take a newer glob. Accepted 2026-12-06. Read again at the date, or when electron-builder moves past glob 7."
+
+# Slandr's LiveKit (docker/livekit/source.sh's go.mod, read by CI's Go advisories step)
+# Gorilla WebSocket Uses Cryptographically Weak PRNG for WebSocket Mask Key (GHSA-w67g-5rqw-f597; its range reopened 1.5.3 on 2026-11-23)
+[[IgnoredVulns]]
+id = "GO-2026-6278"
+ignoreUntil = 2027-02-21
+reason = "github.com/gorilla/websocket@1.5.3: LiveKit 1.13.11's server only accepts WebSockets (Upgrader in pkg/service: rtcservice.go, agentws.go, wsprotocol.go) and never dials one outside its test code (test/agent.go, test/client); a mask key is made only by the dialing side, as servers never mask frames, so the weak one is never made in the image Slandr ships. The fix is an untagged commit (1.5.4-0.20240701034025-d67f41855da4); moving to it would give LiveKit's image a new tag and restart every deployment's LiveKit for an unreachable path. Accepted 2026-11-23. Read again at the date, or move past it when a LiveKit release does."

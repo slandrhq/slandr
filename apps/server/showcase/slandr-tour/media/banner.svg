@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500" viewBox="0 0 1500 500">
+<rect width="1500" height="500" fill="#efe6d2"/><line x1="0" y1="40" x2="1500" y2="40" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="76" x2="1500" y2="76" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="112" x2="1500" y2="112" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="148" x2="1500" y2="148" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="184" x2="1500" y2="184" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="220" x2="1500" y2="220" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="256" x2="1500" y2="256" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="292" x2="1500" y2="292" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="328" x2="1500" y2="328" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="364" x2="1500" y2="364" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="400" x2="1500" y2="400" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="436" x2="1500" y2="436" stroke="#e4d7bb" stroke-width="2"/><line x1="0" y1="472" x2="1500" y2="472" stroke="#e4d7bb" stroke-width="2"/><rect x="0" y="0" width="1500" height="14" fill="#1d5f86"/><rect x="0" y="486" width="1500" height="14" fill="#b4532a"/><g>
+  <path d="M148.6 183.5 L178.5 118.5 L224 161.4 Z" fill="#1d5f86"/>
+  <path d="M351.4 183.5 L321.5 118.5 L276 161.4 Z" fill="#1d5f86"/>
+  <ellipse cx="250" cy="255" rx="110.5" ry="130" fill="#1d5f86"/>
+  <circle cx="205.8" cy="226.4" r="39" fill="#fbf6ea"/>
+  <circle cx="294.2" cy="226.4" r="39" fill="#fbf6ea"/>
+  <circle cx="205.8" cy="229" r="16.9" fill="#2b2620"/>
+  <circle cx="294.2" cy="229" r="16.9" fill="#2b2620"/>
+  <path d="M250 252.4 L237 273.2 L263 273.2 Z" fill="#d9a441"/>
+  <ellipse cx="260.4" cy="326.5" rx="65" ry="16.9" fill="#fbf6ea" transform="rotate(-38 260.4 326.5)"/>
+  <path d="M200.6 374.6 L309.8 286.2" stroke="#d9a441" stroke-width="6.5" stroke-linecap="round"/>
+</g><text x="460" y="225" font-family="DejaVu Serif, Georgia, serif" font-weight="700" font-size="104" fill="#2b2620">Slandr Tour</text><text x="464" y="300" font-family="DejaVu Sans, Verdana, sans-serif" font-size="38" fill="#1d5f86">A made-up esports club, a channel per feature</text><text x="464" y="360" font-family="DejaVu Sans, Verdana, sans-serif" font-size="28" fill="#b4532a">The Quillmoor Esports Club · Quillmoor University (made up)</text>
+</svg>

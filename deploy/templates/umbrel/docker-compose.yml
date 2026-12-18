@@ -1,0 +1,269 @@
+# Slandr on umbrelOS (0.9.18): deploy/templates/compose.yml, the images-only base, as an Umbrel app: data in
+# ${APP_DATA_DIR}/data, secrets derived from the app's seed (exports.sh), umbrelOS's proxy in front on port 8780.
+# Built, not yet in umbrelOS's app store, and not run: umbrelOS installs only as its own
+# system. README.md beside this says what's missing before a store would take it (image digests) and how calls could
+# work. deploy/test/templates.test.sh keeps it in step with deploy/compose.yml.
+#  - Calls are off here (no LiveKit keys): browsers allow the microphone and camera only over HTTPS, which
+#    http://umbrel.local isn't, and the voice ports would have to be forwarded to the machine. With a tunnel giving the
+#    site HTTPS and a LiveKit elsewhere, set the LIVEKIT_* settings and the https address (README.md).
+#  - Updating and restarting are umbrelOS's: no host helper.
+
+services:
+  # umbrelOS's proxy in front of the web container (it signs people in to Umbrel first unless told otherwise; Slandr has
+  # its own accounts, so it's told otherwise)
+  app_proxy:
+    environment:
+      APP_HOST: slandr_web_1
+      APP_PORT: 80
+      PROXY_AUTH_ADD: 'false'
+
+  postgres:
+    image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    restart: on-failure
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: ${LOG_MAX_SIZE:-10m}
+        max-file: '${LOG_MAX_FILE:-3}'
+    environment:
+      POSTGRES_USER: slandr
+      POSTGRES_PASSWORD: ${APP_SLANDR_DB_PASSWORD}
+      POSTGRES_DB: slandr
+      TZ: UTC
+      PGTZ: UTC
+      # A folder of its own inside the mounted one, which holds the repository's .gitkeep (initdb wants an empty folder)
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U slandr -d slandr']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Started as the image starts it (root, then Postgres's own user), since the platform makes its data folder as
+    # another user: with only what that start needs (giving the folder to Postgres, reading it, switching
+    # user), and nothing once it runs (0.10.0)
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETUID, SETGID]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/var/run/postgresql:uid=70,gid=70', /tmp]
+    # On the stores' network only, which has no way out (0.10.0)
+    networks: [data]
+    pids_limit: 200
+    mem_limit: 1g
+
+  # Before each start of Redis (0.10.0): gives its data folder to umbrelOS's app user (uid 1000), as whom Redis runs.
+  # Before 0.10.0 Redis started through its image's root entrypoint, which gave the folder to the image's own redis user
+  # (uid 999), so after the update Redis couldn't open its files. The backup image with nothing of its own running: no
+  # network, no capabilities but giving files an owner and reading the folders it walks through, a read-only filesystem.
+  redis-folder:
+    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    restart: 'no'
+    network_mode: none
+    entrypoint: ['/bin/sh', '-euc']
+    command: ['chown -R 1000:1000 /redis']
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/redis
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    pids_limit: 16
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    restart: on-failure
+    logging: *logging
+    # Its password (exports.sh) on standard input, never on the command line (0.10.0, deploy/compose.yml). As umbrelOS's
+    # app user, who owns the data folder (the image's own redis user can't write there), once redis-folder has given it
+    # everything in it
+    user: '1000:1000'
+    environment:
+      REDISCLI_AUTH: ${APP_SLANDR_REDIS_PASSWORD}
+    command:
+      - sh
+      - -c
+      - |
+        exec redis-server - --appendonly yes --maxmemory ${REDIS_MAXMEMORY:-192mb} --maxmemory-policy noeviction <<EOF
+        requirepass $$REDISCLI_AUTH
+        EOF
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+    depends_on:
+      redis-folder: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [data]
+    pids_limit: 64
+    mem_limit: 256m
+
+  server:
+    image: ghcr.io/slandrhq/slandr-server:1.0.0
+    restart: on-failure
+    logging: *logging
+    environment:
+      NODE_ENV: production
+      # How Slandr was installed, for a support report (0.10.0, K9-D4): this template's name, never asked of anyone
+      SLANDR_INSTALL: umbrel
+      DATABASE_URL: postgresql://slandr:${APP_SLANDR_DB_PASSWORD}@postgres:5432/slandr
+      REDIS_URL: redis://:${APP_SLANDR_REDIS_PASSWORD}@redis:6379
+      BETTER_AUTH_URL: http://${DEVICE_DOMAIN_NAME}:8780
+      CLIENT_URL: http://${DEVICE_DOMAIN_NAME}:8780
+      BETTER_AUTH_SECRET: ${APP_SLANDR_AUTH_SECRET}
+      # Earlier values of it, comma-separated, while a rotation is under way (0.10.0): what was kept under one is still read
+      BETTER_AUTH_PREVIOUS_SECRETS: ${BETTER_AUTH_PREVIOUS_SECRETS:-}
+      # …and when the rotation was made (seconds since 1970): signatures under an earlier one are taken 15 minutes after it
+      BETTER_AUTH_ROTATED_AT: ${BETTER_AUTH_ROTATED_AT:-}
+      LIVEKIT_API_KEY: ''
+      LIVEKIT_API_SECRET: ''
+      BACKUP_NIGHTLY: ${BACKUP_NIGHTLY:-on}
+      BACKUP_TIME_UTC: ${BACKUP_TIME_UTC:-03:15}
+      COMPOSE_PROFILES: ''
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
+      UPLOADS_DIR: /data/uploads
+      LOG_MAX_SIZE: ${LOG_MAX_SIZE:-10m}
+      LOG_MAX_FILE: ${LOG_MAX_FILE:-3}
+      # Whom the client's address is believed from (0.10.0, S123): Slandr's web container alone, by its name
+      TRUST_PROXY: web
+      RATE_LIMITS: ${RATE_LIMITS:-on}
+      API_REQUESTS_PER_ADDRESS: ${API_REQUESTS_PER_ADDRESS:-600}
+      # The sign-up check's outside provider (k4d): hcaptcha, or empty for none; not offered in 0.10.0 (accepted and ignored); the web
+      # container below takes the same value
+      SIGN_UP_CHECK_PROVIDER: ${SIGN_UP_CHECK_PROVIDER:-}
+      SOCKET_CONNECTS_PER_MINUTE: ${SOCKET_CONNECTS_PER_MINUTE:-120}
+      # OpenID Connect issuers on a private network a sign-in provider may use (0.10.0): host names, comma-separated
+      OIDC_PRIVATE_ISSUERS: ${OIDC_PRIVATE_ISSUERS:-}
+      LIVEKIT_HOST: http://172.17.0.1:7880
+      LIVEKIT_URL: ''
+      LIVEKIT_UDP_PORT: '7882'
+      LIVEKIT_PORT_RANGE_START: '40000'
+      LIVEKIT_PORT_RANGE_END: '49999'
+      TURN: 'false'
+      TURN_DOMAIN: ''
+      CALL_PEOPLE_PER_SERVER: ${CALL_PEOPLE_PER_SERVER:-}
+      CALL_CAMERAS_PER_SERVER: ${CALL_CAMERAS_PER_SERVER:-}
+      CALL_SCREENS_PER_SERVER: ${CALL_SCREENS_PER_SERVER:-}
+      CALL_PEOPLE: ${CALL_PEOPLE:-}
+      CALL_CAMERAS: ${CALL_CAMERAS:-}
+      CALL_SCREENS: ${CALL_SCREENS:-}
+      CALL_TALKING: ${CALL_TALKING:-}
+      CALL_CHANNEL_PEOPLE: ${CALL_CHANNEL_PEOPLE:-}
+      CALL_SIZED_CORES: ${CALL_SIZED_CORES:-}
+      CAMERA_QUALITY: ${CAMERA_QUALITY:-}
+      SCREEN_QUALITY: ${SCREEN_QUALITY:-}
+      VOICE_QUALITY: ${VOICE_QUALITY:-}
+    volumes:
+      - ${APP_DATA_DIR}/data/uploads:/data/uploads
+      - server_tmp:/tmp
+      # The work volume it shares with the video service (0.10.0)
+      - video_work:/video
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      video: { condition: service_started }
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    networks: [default, data]
+    pids_limit: 512
+    # The most memory it may use (0.10.2): SERVER_MEMORY, 768m without it
+    mem_limit: ${SERVER_MEMORY:-768m}
+
+  # The video service (0.10.0): ffmpeg and ffprobe for the server's videos, as a user of their own, with no network, no
+  # secrets and only the work volume it shares with the server (deploy/compose.yml says more)
+  video:
+    image: ghcr.io/slandrhq/slandr-video:1.0.0
+    restart: on-failure
+    logging: *logging
+    network_mode: none
+    environment:
+      VIDEO_MEMORY_MB: ${VIDEO_MEMORY_MB:-1536}
+    volumes:
+      - video_work:/video
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    pids_limit: 256
+    mem_limit: 768m
+
+  backup:
+    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    restart: on-failure
+    logging: *logging
+    environment:
+      DATABASE_URL: postgresql://slandr:${APP_SLANDR_DB_PASSWORD}@postgres:5432/slandr
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
+      SLANDR_TAG: 1.0.0
+      TZ: UTC
+      # No deploy/.env on Umbrel: the server's secret, which it checks the server's jobs with
+      BETTER_AUTH_SECRET: ${APP_SLANDR_AUTH_SECRET}
+      # Earlier values of it, comma-separated, while a rotation is under way (0.10.0): what was kept under one is still read
+      BETTER_AUTH_PREVIOUS_SECRETS: ${BETTER_AUTH_PREVIOUS_SECRETS:-}
+      # …and when the rotation was made (seconds since 1970): signatures under an earlier one are taken 15 minutes after it
+      BETTER_AUTH_ROTATED_AT: ${BETTER_AUTH_ROTATED_AT:-}
+    volumes:
+      - ${APP_DATA_DIR}/data/uploads:/uploads:ro
+      - ${APP_DATA_DIR}/data/backups:/backups
+      - ${APP_DATA_DIR}/data/backup-state:/state
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [default, data]
+    pids_limit: 128
+    mem_limit: 256m
+
+  web:
+    image: ghcr.io/slandrhq/slandr-web:1.0.0
+    restart: on-failure
+    logging: *logging
+    environment:
+      LIVEKIT_CSP: ''
+      LIVEKIT_UPSTREAM: 172.17.0.1:7880
+      DESKTOP_DOWNLOADS: signed-in
+      SOCKETS_PER_ADDRESS: ${SOCKETS_PER_ADDRESS:-1000}
+      SOCKET_CONNECTS_PER_MINUTE: ${SOCKET_CONNECTS_PER_MINUTE:-120}
+      # hcaptcha: not offered in 0.10.0, accepted and ignored (k4d's frame page for its widget, k4e); empty, none
+      SIGN_UP_CHECK_PROVIDER: ${SIGN_UP_CHECK_PROVIDER:-}
+      REAL_IP_FROM: ${REAL_IP_FROM:-}
+    depends_on:
+      server: { condition: service_started }
+    volumes:
+      - web_cache:/var/cache/nginx
+      - web_logs:/var/log/nginx/slandr
+    # As nginx's own user, allowed port 80 without a capability (0.10.0)
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+      # Its connections to the server may reuse a local port still in TIME_WAIT (0.10.2): nginx opens one for each request
+      # it passes on, so one address's 1,447 requests a second used up its 28,232 ports in about 20 s, and every request
+      # then failed, everyone's (502)
+      net.ipv4.tcp_tw_reuse: 1
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/etc/nginx/generated:uid=101,gid=101', /tmp]
+    pids_limit: 64
+    mem_limit: 256m
+
+networks:
+  # Postgres and Redis (0.10.0): a network of their own with no way out, reached by the server and the backup service
+  data:
+    internal: true
+
+# Temporary files, nginx's cache and its logs (0.10.0): Docker's volumes, which start out owned by the images' users
+volumes:
+  server_tmp:
+  video_work:
+  web_cache:
+  web_logs:

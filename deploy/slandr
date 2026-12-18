@@ -1,0 +1,903 @@
+#!/usr/bin/env bash
+# One command for running Slandr (0.9.1); each does what its script does.
+#   deploy/slandr setup                 set up this machine (setup.sh)
+#   deploy/slandr update [--no-pull]    update to the newest release (update.sh)
+#   deploy/slandr backup                back up now (backup.sh)
+#   deploy/slandr restore <folder>      restore a backup (restore.sh)
+#   deploy/slandr voice …               voice channels (voice.sh)
+#   deploy/slandr tunnel …              the Cloudflare Tunnel (tunnel.sh)
+#   deploy/slandr status                what's running, and healthy
+#   deploy/slandr logs [service]        follow a log (server by default; web, backup, caddy, postgres, redis, livekit)
+#   deploy/slandr restart [service]     restart everything, or one service
+#   deploy/slandr doctor                check the machine, the containers, the site and voice
+#   deploy/slandr report [--print]      a support report for whoever helps: deploy/support-report-<time>.txt, secrets
+#                                       taken out, sent nowhere (--print: on the screen instead)
+#   deploy/slandr reset-link <email>    a one-time password reset link
+#   deploy/slandr setup-code            the first-run setup code again
+#   deploy/slandr rotate-secret         a new BETTER_AUTH_SECRET, with everything kept under the old one carried over
+#   deploy/slandr rotate-secret --finish  stop reading under the old one, once nothing is left under it
+#   deploy/slandr showcase [folder]     build Slandr Tour, or your own showcase from a seed folder, named first (--help)
+#   deploy/slandr login-message on|off  each login says where to finish first-run setup, until it's done (sudo)
+#   deploy/slandr firewall              let only Slandr's containers reach LiveKit's ports 7880 and 7883 (ufw; sudo asks)
+#   deploy/slandr helper install        let the Control panel restart, check and update Slandr (sudo, once)
+#   deploy/slandr helper uninstall      take that away again
+#   deploy/slandr helper status         whether it's installed, and what it did last
+#   deploy/slandr helper ping           try it the whole way through, without the server
+#   deploy/slandr helper run            handle the requests waiting now, by hand
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+# Where it was run from: lib.sh moves into deploy/, and a showcase's folder is named from here
+CALLER_PWD=$PWD
+cmd=${1:-help}; shift || true
+case $cmd in
+  setup|update|backup|restore|voice|tunnel) exec "$(dirname "$0")/$cmd.sh" "$@" ;;
+esac
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+# Everything a running instance can tell about itself: ✓ fine, ! worth a
+# look, ✗ broken. Exits 1 if anything is ✗. With --format kv (0.9.18, for
+# the host helper): one line per check, level=… area=… text=… (lib.sh,
+# kv_line), and result=ok or result=bad last.
+doctor() {
+  local failed='' domain services s state health site api profiles port id oom restarts started since redis_state='' pong why
+  if [ "${1:-}" = --format ] && [ "${2:-}" = kv ]; then export SLANDR_FORMAT=kv
+  elif [ -n "${1:-}" ]; then die "deploy/slandr doctor [--format kv]"; fi
+  require_docker
+  if [ "${SLANDR_FORMAT:-}" = kv ]; then printf 'version=%s\n' "$SLANDR_TAG"
+  else say "Slandr $SLANDR_TAG on $(hostname)"; fi
+  section machine "The machine"
+  check_machine || failed=1
+  # The host helper as your own units stops at logout unless systemd keeps it going (0.9.18)
+  [ "$(helper_mode)" != user ] || lingering || linger_warning
+  if [ ! -f .env ]; then
+    bad "deploy/.env is missing: this machine isn't set up (deploy/slandr setup)." || true
+    [ "${SLANDR_FORMAT:-}" != kv ] || printf 'result=bad\n'
+    return 1
+  fi
+  ok "deploy/.env is there"
+  ensure_secrets
+  for key in PUBLIC_URL BETTER_AUTH_SECRET POSTGRES_PASSWORD; do
+    [ -n "$(env_get "$key")" ] || { bad "$key is empty in deploy/.env" || failed=1; }
+  done
+  # The server's memory limit (0.10.2, lib.sh): one that isn't a size, or is under 512m, which every start refuses
+  why=$(server_memory_refusal)
+  [ -z "$why" ] || { bad "$why" || failed=1; }
+  # A rotation not finished (0.10.0, S97): harmless, but the old secret still opens what was under it
+  if [ -n "$(env_value BETTER_AUTH_PREVIOUS_SECRETS)" ]; then
+    warn "An earlier BETTER_AUTH_SECRET is still listed (BETTER_AUTH_PREVIOUS_SECRETS): deploy/slandr rotate-secret --finish once nothing is left under it."
+  fi
+  domain=$(site_domain)
+  section containers "The containers"
+  if network_needs_recreate; then
+    warn "The Compose network's settings differ from compose.yml; the next update recreates it (a moment's downtime)."
+  elif internal_networks_differ; then
+    warn "Postgres and Redis's network, or the tunnel's, isn't as compose.yml has it (from 1.0.0 the machine itself is kept off them); the next update, or deploy/update.sh --no-pull now, makes it again (what's on it stops for a moment: Postgres, Redis, the server and the backup service, or the server and cloudflared)."
+  fi
+  # The services this setup's profiles run (config --services lists only those), each as it is, stopped ones too (-a)
+  mapfile -t services < <(compose config --services 2>/dev/null)
+  for s in "${services[@]}"; do
+    state=$(compose ps -a --format '{{.State}}' "$s" 2>/dev/null | head -n 1)
+    [ "$s" != redis ] || redis_state=$state
+    health=$(compose ps -a --format '{{.Health}}' "$s" 2>/dev/null | head -n 1)
+    # Stopped for using more memory than its limit (0.9.18), from what Docker keeps of the container: OOMKilled stays
+    # true until it starts again, and a running container keeps it too when only something inside it (a Postgres
+    # backend, an nginx worker, Redis's background save) was stopped, so only a container that isn't running gets a ✗.
+    # A recent start by Docker itself (its restart policy, after the container stopped) is worth a look.
+    id=$(compose ps -aq "$s" 2>/dev/null | head -n 1)
+    oom='' restarts=0 started=''
+    if [ -n "$id" ]; then
+      read -r oom restarts started < <(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}} {{.State.StartedAt}}' "$id" 2>/dev/null) || true
+    fi
+    if [ "$oom" = true ] && [ "$state" != running ]; then
+      bad "$s was stopped for using too much memory (its limit is SERVER_MEMORY in deploy/.env for the server, LIVEKIT_MEMORY for voice, mem_limit in deploy/compose.yml for the others; deploy/slandr logs $s)" || failed=1
+      continue
+    fi
+    if [ "$oom" = true ]; then
+      warn "something inside $s was stopped for using too much memory (it's still running; deploy/slandr logs $s)"
+    fi
+    if [ "$state" = running ] && [ "${restarts:-0}" -gt 0 ] 2>/dev/null && [ -n "$started" ]; then
+      since=$(( $(date +%s) - $(date -d "$started" +%s 2>/dev/null || date +%s) ))
+      if [ "$since" -lt 86400 ]; then
+        warn "$s was started again by Docker $(( since / 3600 )) hour(s) ago: it had stopped by itself (deploy/slandr logs $s says why)"
+      fi
+    fi
+    case "$state:$health" in
+      running:healthy|running:) ok "$s is running${health:+ and $health}" ;;
+      running:*) bad "$s is running but $health" || failed=1 ;;
+      :*) bad "$s isn't running: it was never started, or was removed (deploy/slandr update --no-pull starts it)" || failed=1 ;;
+      *) bad "$s is $state (deploy/slandr logs $s says why; deploy/slandr update starts it again)" || failed=1 ;;
+    esac
+  done
+  # Redis refuses whoever hasn't its password (0.10.0): asked as anyone else on the network would ask, without it. Under
+  # this heading for people, in an area of its own for machines (Health ranks it with its problems; the containers
+  # area holds only each service's state)
+  if [ "$redis_state" = running ]; then
+    export SLANDR_AREA=redis
+    pong=$(compose exec -T redis sh -c 'unset REDISCLI_AUTH; redis-cli ping' 2>/dev/null < /dev/null || true)
+    case $pong in
+      NOAUTH*) ok "Redis asks for its password" ;;
+      PONG*) bad "Redis answers without its password (deploy/update.sh --no-pull starts it with the one in deploy/.env)" || failed=1 ;;
+      *) warn "Redis didn't answer whether it asks for its password (deploy/slandr logs redis)" ;;
+    esac
+    export SLANDR_AREA=containers
+  fi
+  section site "The site"
+  if [ -n "$domain" ]; then
+    check_dns "$domain" || true
+    profiles=$(env_get COMPOSE_PROFILES)
+    if [[ ",$profiles," == *,caddy,* || ",$profiles," == *,tunnel,* ]]; then
+      site=$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "https://$domain/" 2>/dev/null || true)
+      if [ "$site" = 200 ]; then ok "https://$domain answers"
+      else bad "https://$domain answered ${site:-nothing} (Caddy's certificate, the tunnel, or the web container: deploy/slandr logs web)" || failed=1; fi
+      api=$(curl -sS -m 10 "https://$domain/api/instance" 2>/dev/null | grep -o '"version":"[^"]*"' | head -n 1)
+      if [ -n "$api" ]; then ok "The API answers (${api#*:})"
+      else bad "The API doesn't answer at https://$domain/api/instance (deploy/slandr logs server)" || failed=1; fi
+    else
+      # HTTPS handled outside (option 3 at setup; 0.9.17): what this machine can
+      # prove is that the web container answers on HTTP_BIND:HTTP_PORT. The
+      # https:// address is the tunnel's or proxy's to provide, so until it does
+      # that's a warning, not a failure (before, a fresh install in this mode
+      # was ✗ with everything running: the OS drill of 2026-10-17).
+      port=$(env_get HTTP_PORT 80)
+      site=$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "http://127.0.0.1:$port/" 2>/dev/null || true)
+      if [ "$site" = 200 ]; then ok "The web container answers on port $port (the tunnel or proxy forwards to $(env_get HTTP_BIND 0.0.0.0):$port)"
+      else bad "The web container doesn't answer on port $port (answered ${site:-nothing}: deploy/slandr logs web)" || failed=1; fi
+      api=$(curl -sS -m 10 "http://127.0.0.1:$port/api/instance" 2>/dev/null | grep -o '"version":"[^"]*"' | head -n 1)
+      if [ -n "$api" ]; then ok "The API answers (${api#*:})"
+      else bad "The API doesn't answer at http://127.0.0.1:$port/api/instance (deploy/slandr logs server)" || failed=1; fi
+      site=$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "https://$domain/" 2>/dev/null || true)
+      if [ "$site" = 200 ]; then ok "https://$domain answers through the tunnel or proxy"
+      else warn "https://$domain answered ${site:-nothing}: the tunnel or proxy in front isn't forwarding here yet. People need it (Slandr's cookies only work over HTTPS)."; fi
+    fi
+  fi
+  real_ip_check
+  SLANDR_AREA=backups
+  if [ -d backups ] && [ -n "$(ls -A backups 2>/dev/null)" ]; then
+    local newest age
+    newest=$(ls -1dt backups/*/ 2>/dev/null | head -n 1)
+    age=$(( ( $(date +%s) - $(stat -c %Y "$newest") ) / 86400 ))
+    if [ "$age" -le 7 ]; then ok "Newest backup: ${newest#backups/} ($age day(s) ago)"
+    else warn "Newest backup is $age days old (${newest#backups/}); deploy/slandr backup, and Control panel → Backups turns on the nightly backup"; fi
+  else
+    warn "No backups yet in deploy/backups (deploy/slandr backup; Control panel → Backups turns on the nightly backup)"
+  fi
+  if [[ ",$(env_get COMPOSE_PROFILES)," == *,voice,* ]] || [ -n "$(env_get LIVEKIT_URL)" ]; then
+    section voice "Voice"
+    ./voice.sh check || failed=1
+    firewall_check || failed=1
+  fi
+  if [ "${SLANDR_FORMAT:-}" = kv ]; then
+    if [ -n "$failed" ]; then printf 'result=bad\n'; return 1; fi
+    printf 'result=ok\n'; return 0
+  fi
+  say ""
+  if [ -n "$failed" ]; then say "Something's wrong: see the ✗ lines above."; return 1; fi
+  say "All good."
+}
+
+# Whom nginx believes the visitor's address from (0.10.0, S94; lib.sh, web_trusts_network): what this machine's way in
+# needs, or, with a proxy elsewhere, whether it's named at all; and whether nginx's last 500 requests counted Caddy's or
+# the tunnel's own address as the visitor's (REAL_IP_FROM too narrow: everyone would share one address's limits)
+real_ip_check() {
+  local profiles have want ids own seen since
+  profiles=,$(env_get COMPOSE_PROFILES),
+  have=$(env_get REAL_IP_FROM)
+  if [[ $profiles == *,caddy,* || $profiles == *,tunnel,* || $(env_get HTTP_BIND 0.0.0.0) == 127.0.0.1 ]]; then
+    want=$(real_ip_wanted)
+    if [ -n "$want" ] && [ "$want" != "$have" ]; then
+      warn "nginx isn't told whom to believe the visitor's address from (REAL_IP_FROM is \"$have\", this machine's network needs \"$want\"): deploy/update.sh --no-pull writes it"
+    elif [ -n "$have" ]; then ok "nginx believes the visitor's address only from $(if [[ $profiles == *,caddy,* || $profiles == *,tunnel,* ]]; then echo "Caddy's or the tunnel's network"; else echo "the proxy on this machine"; fi) (REAL_IP_FROM)"
+    fi
+  elif [ -z "$have" ]; then
+    warn "nginx believes the visitor's address (X-Forwarded-For) from any private address, so anyone on your network can choose the address Slandr's limits count. Set REAL_IP_FROM in deploy/.env to the address your proxy connects from, then deploy/update.sh --no-pull"
+  else
+    ok "nginx believes the visitor's address only from $have (REAL_IP_FROM)"
+  fi
+  [[ $profiles == *,caddy,* || $profiles == *,tunnel,* ]] || return 0
+  mapfile -t ids < <(compose ps -q caddy cloudflared 2>/dev/null)
+  [ ${#ids[@]} -gt 0 ] && [ -n "${ids[0]}" ] || return 0
+  own=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.GlobalIPv6Address}} {{end}}' "${ids[@]}" 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9a-fA-F.:]*[.:][0-9a-fA-F.:]*$' | sort -u)
+  [ -n "$own" ] || return 0
+  # (only what it logged since it last started, with the REAL_IP_FROM it has now: nginx's times, [06/Nov/2026:22:09:01,
+  # as yyyymmddHHMMSS to compare with Docker's)
+  since=$(date -u -d "$(docker inspect -f '{{.State.StartedAt}}' "$(compose ps -q web 2>/dev/null | head -n 1)" 2>/dev/null)" +%Y%m%d%H%M%S 2>/dev/null || echo 0)
+  seen=$(compose exec -T web tail -n 500 /var/log/nginx/slandr/access.log 2>/dev/null < /dev/null \
+    | awk -v since="$since" 'BEGIN { m = "JanFebMarAprMayJunJulAugSepOctNovDec" }
+        { split(substr($4, 2), t, /[\/:]/); if (sprintf("%s%02d%s%s%s%s", t[3], (index(m, t[2]) + 2) / 3, t[1], t[4], t[5], t[6]) >= since) print $1 }' \
+    | grep -cxF -f <(printf '%s\n' "$own") || true)
+  if [ "${seen:-0}" -gt 0 ]; then
+    warn "nginx counted $seen of its last 500 requests as from Caddy's or the tunnel's own address ($(printf '%s' "$own" | paste -sd ' ')), not the visitor's: everyone there shares one address's limits. deploy/update.sh --no-pull writes REAL_IP_FROM again"
+  fi
+}
+
+# A part of doctor's checks: a heading for people, the area for machines.
+section() {
+  export SLANDR_AREA=$1
+  [ "${SLANDR_FORMAT:-}" = kv ] && return 0
+  say ""
+  say "$2"
+}
+
+# ---- The host helper (0.9.18, deploy/helper.sh): two systemd units, a path unit that watches the inbox and a oneshot
+# service that runs the helper as you when something arrives.
+
+# The helper's folders. The inbox: the server writes requests there, and only it and you can. The outbox: you write
+# the answers, it reads them. The helper's own state: yours alone. The server's user is uid 1000 in its image: when
+# that's you (most machines), both folders are yours alone (0700); otherwise they're shared with its group, 1000, and
+# nobody else (the inbox 2770, the outbox 2750). A request carries no secret, and the helper acts on none whose
+# signature it can't check, so what the modes keep out is noise; the signature is what keeps out forgeries.
+prepare_spool() { # "user" for units of your own (no sudo)
+  local d
+  mkdir -p helper/inbox helper/outbox helper/state helper/public
+  for d in helper helper/inbox helper/outbox helper/state helper/public; do
+    [ ! -L "$d" ] || die "deploy/$d is a link; the helper's folders must be real folders in deploy/. Remove it, then try again."
+    if [ ! -O "$d" ]; then
+      [ "${1:-}" != user ] || die "deploy/$d isn't yours (Docker made it before the helper did): sudo chown $(id -un) $PWD/$d, then try again."
+      as_root chown -h "$(id -u):$(id -g)" "$d"
+    fi
+  done
+  if [ "$(id -u)" != "$HELPER_SERVER_UID" ] && [ "$(stat -c %g helper/inbox)" != "$HELPER_SERVER_UID" ]; then
+    [ "${1:-}" != user ] || die "The server (uid $HELPER_SERVER_UID) can't write into a folder of yours without sudo: install it for the system instead (deploy/slandr helper install)."
+    as_root chgrp -h "$HELPER_SERVER_UID" helper/inbox helper/outbox
+  fi
+  chmod 0755 helper
+  chmod 0700 helper/state
+  # What the web server shows while Slandr restarts for an update (update.sh writes it): readable by its nginx
+  chmod 0755 helper/public
+  if [ "$(id -u)" = "$HELPER_SERVER_UID" ]; then chmod u=rwx,go=,g-s helper/inbox helper/outbox
+  else chmod 2770 helper/inbox; chmod 2750 helper/outbox; fi
+}
+
+# Where the units go, for the system or for you, and which of them is installed.
+units_dir() { if [ "${1:-}" = user ]; then printf '%s/systemd/user' "${XDG_CONFIG_HOME:-$HOME/.config}"; else printf /etc/systemd/system; fi; }
+helper_mode() {
+  if [ -f "$(units_dir)/$(helper_unit).path" ]; then printf system
+  elif [ -f "$(units_dir user)/$(helper_unit).path" ]; then printf user; fi
+}
+ctl() { # mode, systemctl's arguments…
+  local mode=$1; shift
+  if [ "$mode" = user ]; then systemctl --user "$@"; else as_root systemctl "$@"; fi
+}
+
+helper_install() {
+  local mode=system unit dir me group tmp hardening wanted
+  case ${1:-} in
+    --user) mode=user ;;
+    '') ;;
+    *) die "deploy/slandr helper install [--user]" ;;
+  esac
+  # Run through sudo, it would install a helper that runs as root: as you, it asks for sudo itself where it must
+  if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then
+    die "Run it without sudo (deploy/slandr helper install): the helper runs as whoever installs it, and it asks for sudo itself where it needs to."
+  fi
+  require_docker
+  require_env
+  has_systemd || die "This machine doesn't run systemd, which starts the helper. Updating and restarting stay on the command line here (deploy/slandr update, deploy/slandr restart)."
+  [ -n "$(env_get BETTER_AUTH_SECRET)" ] || die "BETTER_AUTH_SECRET is empty in deploy/.env: the helper checks every request against it."
+  dir=$PWD
+  [[ $dir =~ ^/[A-Za-z0-9/._-]+$ ]] || die "The helper needs Slandr in a folder whose path has no spaces or unusual characters; this one is $dir."
+  unit=$(helper_unit)
+  me=$(id -un); group=$(id -gn)
+  [ "$mode" = system ] && say "Installing the helper as two systemd units (sudo may ask for your password)…"
+  prepare_spool "$mode"
+  # The Docker snap starts through snap-confine, which has to gain privileges: there the service can't forbid that
+  hardening=$'NoNewPrivileges=yes\nProtectSystem=full\nPrivateTmp=yes'
+  [[ $(command -v docker) == /snap/* ]] && hardening=$'ProtectSystem=full\nPrivateTmp=yes'
+  if [ "$mode" = user ]; then wanted=default.target; else wanted=multi-user.target; fi
+  tmp=$(mktemp -d "$dir/helper/state/units.XXXXXX")
+  {
+    printf '# Written by deploy/slandr helper install (Slandr 0.9.18). Remove it with: deploy/slandr helper uninstall\n'
+    printf '[Unit]\nDescription=Slandr host helper: requests from the Control panel (%s)\n\n' "$dir"
+    printf '[Path]\nDirectoryNotEmpty=%s/helper/inbox\n\n' "$dir"
+    printf '[Install]\nWantedBy=%s\n' "$wanted"
+  } > "$tmp/$unit.path"
+  {
+    printf '# Written by deploy/slandr helper install (Slandr 0.9.18). Remove it with: deploy/slandr helper uninstall\n'
+    printf '[Unit]\nDescription=Slandr host helper (%s)\n' "$dir"
+    # No limit on how often it starts: systemd's default (five starts in ten seconds) would turn the path unit off for
+    # good after a few quick requests (a Creator going through Health). Each run ends when the inbox is empty, and the
+    # server takes back a request nobody picked up.
+    printf 'StartLimitIntervalSec=0\n'
+    if [ "$mode" = system ]; then printf 'After=docker.service\n'; fi
+    printf '\n[Service]\nType=oneshot\n'
+    if [ "$mode" = system ]; then printf 'User=%s\nGroup=%s\n' "$me" "$group"; fi
+    printf 'WorkingDirectory=%s\nExecStart=/bin/bash %s/helper.sh run\n' "$dir" "$dir"
+    # An update (0.9.18, later) backs up, downloads or builds, and starts everything again: on a Pi that takes a while
+    printf 'TimeoutStartSec=2h\nUMask=0027\nNice=5\n%s\n' "$hardening"
+  } > "$tmp/$unit.service"
+  if [ "$mode" = user ]; then
+    mkdir -p "$(units_dir user)"
+    install -m 0644 "$tmp/$unit.path" "$tmp/$unit.service" "$(units_dir user)/"
+  else
+    as_root install -m 0644 -o root -g root "$tmp/$unit.path" "$tmp/$unit.service" /etc/systemd/system/
+  fi
+  rm -rf -- "$tmp"
+  ctl "$mode" daemon-reload
+  ctl "$mode" enable --now "$unit.path"
+  env_put HOST_HELPER on
+  ok "Installed: $unit.path watches deploy/helper/inbox, and $unit.service runs the helper as $me."
+  # Your own units run only while you're logged in, unless systemd keeps them going: asked for here, without a
+  # password where polkit allows it, or through sudo where that needs none. Recorded when it's the helper that turned it
+  # on (helper/state/linger-by-helper), so uninstalling turns it off again only then.
+  if [ "$mode" = user ] && ! lingering; then
+    loginctl --no-ask-password enable-linger "$me" >/dev/null 2>&1 || sudo -n loginctl enable-linger "$me" >/dev/null 2>&1 || true
+    if lingering; then : > helper/state/linger-by-helper; ok "systemd keeps it going after you log out (loginctl enable-linger $me)."
+    else linger_warning; fi
+  fi
+  # Installed either way; a first ping that isn't answered says what to look at
+  helper_ping || true
+}
+
+helper_uninstall() {
+  local mode unit
+  mode=$(helper_mode); unit=$(helper_unit)
+  if [ -n "$mode" ]; then
+    ctl "$mode" disable --now "$unit.path" >/dev/null 2>&1 || true
+    ctl "$mode" stop "$unit.service" >/dev/null 2>&1 || true
+    ctl "$mode" reset-failed "$unit.path" "$unit.service" >/dev/null 2>&1 || true
+    if [ "$mode" = user ]; then rm -f -- "$(units_dir user)/$unit.path" "$(units_dir user)/$unit.service"
+    else as_root rm -f -- "/etc/systemd/system/$unit.path" "/etc/systemd/system/$unit.service"; fi
+    ctl "$mode" daemon-reload
+  fi
+  # systemd kept your units going after logout because the helper asked (helper install --user): no longer
+  if [ -f helper/state/linger-by-helper ]; then
+    if loginctl --no-ask-password disable-linger "$(id -un)" >/dev/null 2>&1 || sudo -n loginctl disable-linger "$(id -un)" >/dev/null 2>&1; then
+      rm -f -- helper/state/linger-by-helper
+      say "systemd no longer keeps your own units going after you log out (the helper had turned that on)."
+    else
+      say "The helper had asked systemd to keep your units going after you log out. To undo that: loginctl disable-linger $(id -un)"
+    fi
+  fi
+  # No helper.status means "not installed" to the server, and requests left waiting would never be answered
+  rm -f -- helper/outbox/helper.status
+  [ ! -d helper/inbox ] || find helper/inbox -mindepth 1 -delete 2>/dev/null || true
+  [ ! -f .env ] || env_put HOST_HELPER off
+  if [ -n "$mode" ]; then say "The helper is uninstalled. The Control panel can no longer restart, check or update Slandr; deploy/slandr still does it here."
+  else say "The helper wasn't installed."; fi
+  [ ! -d helper/state ] || say "Its log and what it handled stay in deploy/helper/state (deploy/slandr helper install takes them up again; delete the folder if you'd rather not)."
+}
+
+# Whether systemd keeps your own units going while you're logged out (loginctl enable-linger).
+lingering() { [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; }
+linger_warning() {
+  warn "The host helper runs only while you're logged in (it's installed as your own units). Keep it going: loginctl enable-linger $(id -un) (with sudo where that asks for a password)"
+}
+
+# A value from one of the helper's key=value files, or nothing.
+# Nothing (and no failure) while the file isn't there yet: helper ping looks before the helper has answered
+kv_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1 || true; }
+
+helper_status() {
+  local mode unit at waiting
+  local -a user_flag=()
+  mode=$(helper_mode); unit=$(helper_unit)
+  [ "$mode" != user ] || user_flag=(--user)
+  if [ -z "$mode" ]; then
+    say "The helper isn't installed. Install it with: deploy/slandr helper install"
+  elif systemctl "${user_flag[@]}" is-active --quiet "$unit.path"; then
+    ok "$unit.path is watching deploy/helper/inbox${user_flag[0]:+ (your own units)}"
+    [ "$mode" != user ] || lingering || linger_warning
+  elif systemctl "${user_flag[@]}" is-failed --quiet "$unit.path"; then
+    local sc='sudo systemctl'
+    [ "$mode" != user ] || sc='systemctl --user'
+    bad "$unit.path failed and stopped watching ($sc status $unit.path says why). Start it again: $sc reset-failed $unit.path $unit.service && $sc start $unit.path" || true
+  else
+    bad "$unit.path isn't running: systemctl ${user_flag[*]:+--user }status $unit.path" || true
+  fi
+  if [ -f helper/outbox/helper.status ]; then
+    at=$(kv_get helper/outbox/helper.status at)
+    if [[ $at =~ ^[0-9]+$ ]]; then ok "It last answered on $(date -d "@$at" '+%Y-%m-%d at %H:%M %Z') (helper version $(kv_get helper/outbox/helper.status helper))"; fi
+  fi
+  waiting=$(find helper/inbox -mindepth 1 -name '*.req' 2>/dev/null | wc -l || true)
+  [ "$waiting" -eq 0 ] || warn "$waiting request(s) waiting in deploy/helper/inbox"
+  [ ! -f helper/state/running ] || warn "Working on a $(cut -d' ' -f2 helper/state/running) now (or it was cut off, which its next run says)"
+  if [ -s helper/state/helper.log ]; then
+    say ""
+    say "What it did last (UTC):"
+    tail -n 15 helper/state/helper.log | sed 's/^/  /'
+  fi
+  helper_last_update
+  if [ -n "$mode" ]; then
+    say ""
+    if [ "$mode" = user ]; then say "Its runs, in systemd's journal: journalctl --user -u $unit.service -n 50"
+    else say "Its runs, in systemd's journal: journalctl -u $unit.service -n 50 (with sudo unless you're in the adm group)"; fi
+  fi
+}
+
+# The last update Instance admin asked for (0.9.18): how it ended, the end of its log, and, when it didn't finish
+# and couldn't go back by itself, the commands for going back.
+helper_last_update() {
+  local id st outcome tag folder backup
+  # Nothing yet on a fresh install (no update in the log): grep finds nothing, which mustn't end the script (pipefail)
+  id=$(grep -E '^[^ ]+ [0-9a-f-]{36} update ' helper/state/helper.log 2>/dev/null | tail -n 1 | cut -d' ' -f2 || true)
+  [[ $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || return 0
+  st="helper/outbox/$id.status"
+  [ -f "$st" ] || return 0
+  outcome=$(kv_get "$st" outcome)
+  say ""
+  say "The last update ($(kv_get "$st" from) to $(kv_get "$st" to)): $(kv_get "$st" state)${outcome:+, $outcome}. $(kv_get "$st" message)"
+  if [ -s "helper/state/update-last.log" ]; then
+    say "The end of its log (all of it: deploy/helper/state/update-last.log):"
+    tail -n 25 helper/state/update-last.log | sed 's/^/  /'
+  fi
+  if [ "$outcome" = stuck ] || [ "$outcome" = unknown ]; then
+    tag=$(kv_get "$st" goback_tag); folder=$(kv_get "$st" folder); backup=$(kv_get "$st" backup)
+    say ""
+    say "To go back, in ${folder:-the Slandr folder}:"
+    say "  git checkout ${tag:-<the version before>}"
+    say "  docker compose -f deploy/compose.yml down"
+    say "  deploy/slandr restore deploy/backups/${backup:-<the backup made just before the update>}"
+    say "The second line stops everything and removes Postgres and Redis's network, never the volumes, so the version before makes it again as it has it. Restoring loses what was written since that backup."
+  fi
+}
+
+# A ping signed as the server signs one, left in the inbox, and its answer waited for: the whole way through (the path
+# unit, the service, the helper) without the server.
+helper_ping() {
+  local id key expires body mac state
+  [ -d helper/inbox ] && [ -d helper/outbox ] || die "There's no deploy/helper/inbox: deploy/slandr helper install sets it up."
+  key=$(helper_key) || die "BETTER_AUTH_SECRET is empty in deploy/.env."
+  id=$(cat /proc/sys/kernel/random/uuid)
+  expires=$(( $(date +%s) + 120 ))
+  body=$(printf 'v=1\nid=%s\nop=ping\nby=command-line\nexpires=%s' "$id" "$expires")
+  mac=$(printf '%s\n' "$body" | hmac_sha256 "$key")
+  ( umask 022; printf '%s\nmac=%s\n' "$body" "$mac" > "helper/inbox/.$id.tmp" )
+  mv -f -- "helper/inbox/.$id.tmp" "helper/inbox/$id.req"
+  for _ in $(seq 30); do
+    state=$(kv_get "helper/outbox/$id.status" state)
+    case $state in
+      done) ok "The helper answered (version $(kv_get helper/outbox/helper.status helper), with Slandr $(kv_get helper/outbox/helper.status slandr) checked out)."; return 0 ;;
+      refused|failed) bad "The helper refused the ping ($(kv_get "helper/outbox/$id.status" reason)): deploy/slandr helper status"; return 1 ;;
+    esac
+    sleep 0.5
+  done
+  rm -f -- "helper/inbox/$id.req"
+  bad "No answer in 15 seconds. Is it installed and running? deploy/slandr helper status"
+}
+
+helper_cmd() {
+  local sub=${1:-}
+  shift || true
+  case $sub in
+    install) helper_install "$@" ;;
+    uninstall) helper_uninstall ;;
+    status) helper_status ;;
+    ping) helper_ping ;;
+    run) exec ./helper.sh run ;;
+    *) die "deploy/slandr helper install|uninstall|status|ping|run" ;;
+  esac
+}
+
+# A showcase server from a seed (0.9.19, docs/admins/showcase.md): the built-in Slandr Tour inside the running server
+# container, or a folder of your own (named first) mounted read-only into a one-off container beside it; --with <file>
+# adds an overlay's lines, mounted the same way. It asks for your password at a keyboard; SHOWCASE_EMAIL,
+# SHOWCASE_PASSWORD and SHOWCASE_COOKIE are passed through when they're set. One run at a time: a lock on this machine.
+# ---- Rotating the root secret (0.10.0, S97). BETTER_AUTH_SECRET is what every key Slandr keeps is made from: the
+# stored secrets (the mail password, sign-in providers', Klipy's and Twitch's keys, the push key, webhooks'), two-step
+# sign-in, the backup service's and the helper's signatures. rotate-secret writes a new one and keeps the old one first
+# in BETTER_AUTH_PREVIOUS_SECRETS, so everything is still read; the server writes it all again under the new one as it
+# starts (apps/server/src/lib/rootSecret.ts), and this waits for that. The backup service and the helper read
+# deploy/.env for each job and request, so neither needs restarting (and a backup running isn't cut off).
+
+# A setting written exactly as given (no sed: a secret may hold any character sed reads), every other copy of its line
+# dropped; deploy/.env keeps its owner and mode (written in place).
+env_set_exact() { # key, value
+  local tmp
+  tmp=$(mktemp .env.rotate.XXXXXX) || die "Couldn't write next to deploy/.env."
+  if KEY=$1 VALUE=$2 awk 'BEGIN { k = ENVIRON["KEY"]; v = ENVIRON["VALUE"] }
+      index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next }
+      { print }
+      END { if (!done) print k "=" v }' .env > "$tmp"; then
+    cat "$tmp" > .env
+  else
+    rm -f -- "$tmp"; die "Couldn't rewrite deploy/.env."
+  fi
+  rm -f -- "$tmp"
+}
+
+# How many values are still under an earlier secret, as the server counts them (empty when it can't be asked)
+earlier_count() {
+  { compose exec -T server node dist/scripts/earlier-secrets.js 2>/dev/null || true; } | tail -n 1 | tr -dc '0-9'
+}
+
+rotate_secret() {
+  local finish='' yes='' current earlier fresh n
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --finish) finish=1 ;;
+      --yes|-y) yes=1 ;;
+      *) die "deploy/slandr rotate-secret [--finish] [--yes]" ;;
+    esac
+    shift
+  done
+  # The server's memory limit (0.10.2, lib.sh), and Docker's version (1.0.0): both ways make the server again, so a bad
+  # one ends it before anything
+  server_memory_or_die
+  # One at a time (read F8 N3): two at once could each list the secret before them and leave the first new one
+  # unlisted, so what the server wrote under it in between couldn't be read
+  if command -v flock >/dev/null; then
+    exec 9>"${TMPDIR:-/tmp}/slandr-rotate-secret.lock"
+    flock -n 9 || die "Another deploy/slandr rotate-secret is running on this machine: one at a time. Nothing changed."
+  fi
+  require_docker
+  require_env
+  current=$(env_value BETTER_AUTH_SECRET)
+  earlier=$(env_value BETTER_AUTH_PREVIOUS_SECRETS)
+  [ -n "$current" ] || die "BETTER_AUTH_SECRET is empty in deploy/.env."
+  if [ -n "$finish" ]; then
+    [ -n "$earlier" ] || { say "Nothing to finish: BETTER_AUTH_PREVIOUS_SECRETS is empty."; return 0; }
+    # A server still starting (just restarted, as the refusal below says to) hasn't written everything again yet: its
+    # count is asked once Docker no longer calls it starting, three minutes at most, and nothing is started or made
+    # again here (f8e: --finish a second after deploy/slandr restart server counted 1; 20 seconds later, 0)
+    for _ in $(seq 90); do
+      [ "$(compose ps --format '{{.Health}}' server 2> /dev/null < /dev/null)" = starting ] || break
+      sleep 2
+    done
+    n=$(earlier_count)
+    [ -n "$n" ] || die "Couldn't ask the server how much is left under the earlier secret (is it running? deploy/slandr status). Nothing changed."
+    [ "$n" = 0 ] || die "$n value(s) are still under an earlier secret, so it stays listed (Control panel -> Health says so too; Recent errors for the server says why). Restart the server to try again: deploy/slandr restart server. Nothing changed."
+    env_set_exact BETTER_AUTH_PREVIOUS_SECRETS ''
+    env_set_exact BETTER_AUTH_ROTATED_AT ''
+    say "Restarting the server with only the current secret…"
+    compose up -d --no-deps --wait server || die "The server didn't start: deploy/slandr logs server. deploy/.env has BETTER_AUTH_PREVIOUS_SECRETS emptied."
+    ok "Finished: only the current BETTER_AUTH_SECRET is read now."
+    say "Ban-evasion signals kept under the earlier secret no longer match anyone (they age out on their own),"
+    say "and backups made before the rotation keep the earlier secret in their env file: restoring one says what to do."
+    return 0
+  fi
+  # Written into a comma-separated list, unquoted: a secret it can't carry safely is left for you to change by hand
+  case $current in
+    *[!A-Za-z0-9+/=_.~-]*) die "BETTER_AUTH_SECRET has a character rotate-secret can't carry over safely (a comma, a space, a quote, a #). Nothing changed." ;;
+  esac
+  say "Rotating BETTER_AUTH_SECRET. What happens:"
+  say "  - Everyone is signed out once: sessions are signed with the secret, and only the new one is checked."
+  say "  - Two-step sign-in, the mail password, sign-in providers' secrets and every other stored secret keep working:"
+  say "    the server reads them under the old secret and writes them again under the new one as it starts."
+  say "  - A sign-up in the middle of its check is asked again; \"Don't ask again on this device\" asks once more."
+  say "  - The old secret stays in BETTER_AUTH_PREVIOUS_SECRETS until deploy/slandr rotate-secret --finish. While it's"
+  say "    listed, what was sealed under it is still read and ban-evasion signals kept under it still match; a backup"
+  say "    job or a helper's request signed with it is taken only in the next 15 minutes (one in flight now)."
+  if [ -z "$yes" ]; then
+    [ -t 0 ] || die "Not at a keyboard: deploy/slandr rotate-secret --yes to go ahead. Nothing changed."
+    read -r -p "Go ahead? (y/n) [n] " REPLY || REPLY=n
+    case $REPLY in [yY]*) ;; *) die "Nothing changed." ;; esac
+  fi
+  fresh=$(secret)
+  # The old one listed first, then the new one written: stopped between the two, the server reads with the old one as before
+  env_set_exact BETTER_AUTH_PREVIOUS_SECRETS "$current${earlier:+,$earlier}"
+  # When: a signature under an earlier secret is taken only in the 15 minutes after (lib.sh, helper_keys)
+  env_set_exact BETTER_AUTH_ROTATED_AT "$(date +%s)"
+  env_set_exact BETTER_AUTH_SECRET "$fresh"
+  ok "Wrote a new BETTER_AUTH_SECRET; the old one is first in BETTER_AUTH_PREVIOUS_SECRETS."
+  say "Restarting the server with it…"
+  compose up -d --no-deps --wait server || die "The server didn't start: deploy/slandr logs server. deploy/.env has the new secret, and the old one in BETTER_AUTH_PREVIOUS_SECRETS."
+  for _ in $(seq 40); do
+    n=$(earlier_count)
+    [ "$n" != 0 ] || break
+    sleep 3
+  done
+  if [ "$n" = 0 ]; then
+    ok "Everything kept under the old secret is under the new one now."
+    say "When you're ready: deploy/slandr rotate-secret --finish, to stop reading under the old one."
+  else
+    warn "${n:-Some} value(s) are still under the old secret (Control panel -> Health counts them; Recent errors for the server says why)."
+    say "They're still read while it's listed. Restart the server to try again (deploy/slandr restart server); --finish waits for 0."
+  fi
+}
+
+showcase_cmd() {
+  local folder='' overlay='' tty=() envs=() mounts=() args=() v a prev=''
+  local usage="deploy/slandr showcase [folder] [--with <file>] [--check|--backdate|--rewrite <channel>|--reset] (--help for more)"
+  [ -t 0 ] && [ -t 1 ] || tty=(-T)
+  for v in SHOWCASE_EMAIL SHOWCASE_PASSWORD SHOWCASE_COOKIE; do [ -z "${!v:-}" ] || envs+=(-e "$v"); done
+  # A path as Docker's -v takes it: absolute, from where the command was run, and no ':' (it would split the mount)
+  abs_path() { case $1 in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$CALLER_PWD" "$1" ;; esac; }
+  if [ -n "${1:-}" ] && [ "${1#--}" = "$1" ]; then
+    folder=$(abs_path "$1")
+    [ -d "$folder" ] || die "No folder $1 ($usage)"
+    [ -f "$folder/seed.json" ] || die "$1 has no seed.json"
+    folder=$(cd "$folder" && pwd); shift
+    case $folder in *:*) die "The folder's path has a ':' in it, which Docker can't mount: move or rename it" ;; esac
+    mounts+=(-v "$folder:/seed:ro"); args+=(/seed)
+  fi
+  while [ $# -gt 0 ]; do
+    a=$1; shift
+    if [ "$a" = --with ]; then
+      [ -n "${1:-}" ] || die "--with needs a file ($usage)"
+      overlay=$(abs_path "$1"); shift
+      [ -f "$overlay" ] && [ ! -L "$overlay" ] || die "No plain file $overlay for --with (not a link)"
+      overlay="$(cd "$(dirname "$overlay")" && pwd)/$(basename "$overlay")"
+      case $overlay in *:*) die "The overlay's path has a ':' in it, which Docker can't mount: move or rename it" ;; esac
+      # Inside a folder of its own: the tool reads only plain files inside the overlay's folder
+      mounts+=(-v "$overlay:/seed-overlay/overlay.json:ro"); args+=(--with /seed-overlay/overlay.json)
+    elif [ "${a#--}" = "$a" ] && ! case $prev in --rewrite|--email|--cookie|--api|--origin|--database-url) true ;; *) false ;; esac; then
+      die "The folder goes first ($usage)"
+    else
+      args+=("$a")
+    fi
+    prev=$a
+  done
+  if command -v flock >/dev/null; then
+    exec 9>"${TMPDIR:-/tmp}/slandr-showcase.lock"
+    flock -n 9 || die "Another deploy/slandr showcase is running on this machine: one at a time."
+  fi
+  if [ ${#mounts[@]} -gt 0 ]; then
+    compose run --rm --no-deps "${tty[@]}" "${envs[@]}" -e SHOWCASE_API=http://server:3000 "${mounts[@]}" server node dist/scripts/showcase.js "${args[@]}"
+  else
+    compose exec "${tty[@]}" "${envs[@]}" server node dist/scripts/showcase.js "${args[@]}"
+  fi
+}
+
+# ---- The support report (0.10.0, K9; docs/self-hosting/troubleshooting.md, "Asking for help"): one file that says what
+# this instance is and what's wrong with it, for whoever helps, with every secret taken out. Made here and by the server
+# (dist/scripts/support-report.js, which knows the secrets kept in the database and cleans everything again), never sent.
+
+# The services whose last errors it holds: the helper's (helper.sh, LOG_SERVICES) and the video service's (ffmpeg's
+# failures are what "Videos stay Preparing" asks about). Only these: a program run beside them may log what people
+# asked it.
+REPORT_LOG_SERVICES=(server web video backup postgres redis livekit caddy cloudflared)
+# Each service's newest errors and warnings, and how much of each line is handed on once cleaned (Docker splits a line
+# at 16 KB anyway; the server cuts each at 1,000 characters after taking out the secrets it knows)
+REPORT_LOG_LINES=60
+REPORT_LINE_BYTES=16000
+# Where a test has this machine's /proc, /etc and /var (deploy/test/report.test.sh); empty everywhere else
+REPORT_ROOT=${SLANDR_TEST_ROOT:-}
+
+# How this was installed (K9-D4): SLANDR_INSTALL if a template or image wrote one, otherwise what the machine looks like.
+install_kind() {
+  local k
+  k=$(env_value SLANDR_INSTALL)
+  if [[ $k =~ ^[a-z]{1,20}$ ]]; then printf '%s' "$k"
+  elif grep -qs 'SLANDR_BUILD=never' "$REPORT_ROOT/var/lib/cloud/scripts/per-instance/001_onboot"; then printf digitalocean
+  elif [ -r "$REPORT_ROOT/proc/device-tree/model" ] && tr -d '\0' < "$REPORT_ROOT/proc/device-tree/model" | grep -q 'Raspberry Pi'; then printf pi
+  elif [[ ",$(env_value COMPOSE_PROFILES)," == *,tunnel,* ]]; then printf tunnel
+  else printf compose; fi
+}
+
+# One line of a section, as the machine's part has it
+kvl() { local s=${1//[$'\r\n']/ }; printf 'line=%s\n' "$s"; }
+
+# deploy/.env as the report's settings: each name, with its value only for the public settings (lib.sh,
+# PUBLIC_SETTINGS; the report shows a few of those, by name, packages/shared/src/supportReport.ts), "set" for any other
+# that is, nothing for one that's empty. Read as Compose reads it (quotes, a comment after it). A line whose name isn't
+# a setting's (a key's base64 split at its padding) is only counted, as "-".
+report_env() {
+  [ -f .env ] || { printf 'section=settings\nline=deploy/.env is missing: this machine isn'"'"'t set up (deploy/slandr setup).\n'; return 0; }
+  awk -v public="$PUBLIC_SETTINGS" '
+    BEGIN { n = split(public, p, /[ \n]+/); for (i = 1; i <= n; i++) if (p[i] != "") pub[p[i]] = 1 }
+    /^[ \t]*(#|$)/ { next }
+    {
+      eq = index($0, "="); k = substr($0, 1, eq - 1)
+      if (eq < 2 || k !~ /^[A-Z][A-Z0-9_]*$/ || length(k) > 64) { print "env=-="; next }
+      v = substr($0, eq + 1); q = substr(v, 1, 1)
+      if ((q == "\"" || q == "\047") && (e = index(substr(v, 2), q)) > 0) v = substr(v, 2, e - 1)
+      else { if (match(v, /[ \t]#/)) v = substr(v, 1, RSTART - 1); sub(/[ \t]+$/, "", v) }
+      if (k in pub) print "env=" k "=" v; else print "env=" k "=" (v == "" ? "" : "set")
+    }' .env
+}
+
+# Doctor's checks (deploy/slandr doctor --format kv), as lines: under each of its headings, voice's in a section of its own
+report_doctor() {
+  local out code=0
+  out=$(timeout 300 "$SELF" doctor --format kv < /dev/null 2> /dev/null) || code=$?
+  printf '%s\n' "$out" | awk -v code="$code" '
+    BEGIN { title["machine"] = "The machine"; title["containers"] = "The containers"; title["redis"] = "The containers"
+            title["site"] = "The site"; title["backups"] = "Backups" }
+    /^level=/ {
+      lv = $1; sub(/^level=/, "", lv); ar = $2; sub(/^area=/, "", ar)
+      t = $0; sub(/^level=[^ ]* area=[^ ]* text=/, "", t)
+      mark = lv == "ok" ? "✓" : lv == "bad" ? "✗" : lv == "warn" ? "!" : " "
+      if (ar == "voice") { v[++nv] = mark " " t; next }
+      h = (ar in title) ? title[ar] : ar
+      if (h != last) { d[++nd] = "-- " h " --"; last = h }
+      d[++nd] = mark " " t
+    }
+    /^result=/ { r = $0 }
+    END {
+      print "section=doctor"
+      for (i = 1; i <= nd; i++) print "line=" d[i]
+      if (r == "result=bad") print "line=Something is wrong: see the ✗ lines."
+      else if (r != "result=ok") print "line=Doctor didn'"'"'t get to its end (exit " code "): deploy/slandr doctor on the machine says why."
+      print "section=voice"
+      if (nv) for (i = 1; i <= nv; i++) print "line=" v[i]
+      else print "line=Not checked: voice isn'"'"'t on here (doctor checks it when it is)."
+    }'
+}
+
+# Each service's errors and warnings in the last day (lib.sh, service_log and only_problems), the newest of them,
+# cleaned as the helper's logs are (addresses cut too)
+report_logs() {
+  local s n problems
+  local -a known=()
+  mapfile -t known < <(compose config --services 2>/dev/null)
+  for s in "${REPORT_LOG_SERVICES[@]}"; do
+    in_list "$s" "${known[@]}" || continue
+    problems=$(service_log "$s" 2> /dev/null | only_problems || true)
+    n=0; [ -z "$problems" ] || n=$(printf '%s\n' "$problems" | wc -l)
+    printf 'log=%s\nseen=%s\n' "$s" "$n"
+    # (a line past REPORT_LINE_BYTES is cut at its last space before them, so no value the server takes out by itself
+    # is left half there: fix round 1)
+    [ "$n" -eq 0 ] || printf '%s\n' "$problems" | tail -n "$REPORT_LOG_LINES" | clean_log \
+      | LC_ALL=C awk -v max="$REPORT_LINE_BYTES" '{ if (length($0) > max) { $0 = substr($0, 1, max); sub(/[^ ]*$/, "") } print "line=" $0 }'
+  done
+}
+in_list() { local want=$1 x; shift; for x in "$@"; do [ "$x" = "$want" ] && return 0; done; return 1; }
+
+# The machine's part of a report, as key=value lines (apps/server/src/lib/supportReport.ts reads them): Slandr and the
+# machine, doctor's checks, deploy/.env's names, each service's last errors. Cleaned with every value in deploy/.env
+# and the shared rules' shapes, before the server cleans it again.
+report_kv() {
+  local tag commit kb services swap os model up docker_ok='' v c free size
+  ! docker info > /dev/null 2>&1 || docker_ok=1
+  printf 'v=1\n'
+  {
+    printf 'section=slandr\n'
+    kvl "Version: ${SLANDR_TAG:-not known}"
+    if has_checkout; then
+      tag=$(git -C .. describe --exact-match --tags HEAD 2>/dev/null || true)
+      commit=$(git -C .. rev-parse --short=12 HEAD 2>/dev/null || true)
+      kvl "Checked out: ${tag:-no release tag}${commit:+, commit $commit}"
+      if [ -z "$(git -C .. status --porcelain --untracked-files=no -- ':!deploy' 2>/dev/null || echo changed)" ]; then kvl "Changed outside deploy/: no"
+      else kvl "Changed outside deploy/: yes"; fi
+    else
+      kvl "Checked out: no git checkout (a one-click image, or files copied over)"
+    fi
+    case $(env_value SLANDR_BUILD) in
+      always) kvl "Images: built on this machine (SLANDR_BUILD=always)" ;;
+      never) kvl "Images: as they came, never built or downloaded here (SLANDR_BUILD=never)" ;;
+      *) if [ "$(env_get SLANDR_REGISTRY "$DEFAULT_REGISTRY")" = "$DEFAULT_REGISTRY" ]; then kvl "Images: Slandr's own, downloaded"
+         else kvl "Images: from another registry than Slandr's (SLANDR_REGISTRY)"; fi ;;
+    esac
+    if helper_installed; then kvl "Host helper: installed ($(helper_mode))"; else kvl "Host helper: not installed"; fi
+    printf 'install=%s\n' "$(install_kind)"
+    if [ -n "$docker_ok" ]; then
+      services=$(compose config --services 2>/dev/null | paste -sd, - | sed 's/,/, /g' || true)
+      if [ -n "$services" ]; then kvl "Services here: $services"
+      else kvl "Services here: none known (Compose couldn't read compose.yml with deploy/.env)"; fi
+    else
+      kvl "Docker: not answering (sudo systemctl status docker says why)"
+    fi
+
+    printf 'section=machine\n'
+    kb=$(awk '/^MemTotal:/ { print $2; exit }' "$REPORT_ROOT/proc/meminfo" 2>/dev/null || true)
+    printf 'memory=%s\n' "${kb:-0}"
+    swap=$(awk '/^SwapTotal:/ { printf "%d", $2 / 1024; exit }' "$REPORT_ROOT/proc/meminfo" 2>/dev/null || true)
+    kvl "Swap: ${swap:-0} MB"
+    kvl "Processors: $(nproc 2>/dev/null || echo 'not known') ($(uname -m 2>/dev/null || echo 'not known'))"
+    model=''
+    [ ! -r "$REPORT_ROOT/proc/device-tree/model" ] || model=$(tr -d '\0' < "$REPORT_ROOT/proc/device-tree/model" || true)
+    [ -z "$model" ] || kvl "Board: $model"
+    os=$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$REPORT_ROOT/etc/os-release" 2>/dev/null | head -n 1 || true)
+    kvl "System: ${os:-not known}, Linux $(uname -r 2>/dev/null || echo 'not known')"
+    up=$(awk '{ printf "%d", $1 / 86400 }' "$REPORT_ROOT/proc/uptime" 2>/dev/null || true)
+    [ -z "$up" ] || kvl "Up for $up day(s)"
+    if [ -n "$docker_ok" ]; then
+      v=$(docker_server_version)
+      c=$(docker compose version --short 2>/dev/null || true)
+      kvl "Docker: ${v:-not known}, Compose ${c:-not known}"
+      read -r free size < <(df -BG --output=avail,size "$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || echo /)" 2>/dev/null | tail -n 1 | tr -d G) || true
+      [ -z "${free:-}" ] || kvl "Disk: ${free} GB free of ${size} GB where Docker keeps its data"
+    fi
+    report_doctor
+  } | clean_secrets
+  report_env
+  [ -z "$docker_ok" ] || report_logs
+  printf 'result=ok\n'
+}
+
+# The report made here alone, when the server's part couldn't run (Docker down, no server image, the server failing at
+# its start): what the machine knows, the settings' names without a value, and no log line, only how many (K9-D2: the
+# secrets kept in the database couldn't be looked up). Its headings are the shared ones (report.test.sh compares them).
+report_alone() {
+  awk -v made="$(date -u '+%Y-%m-%d %H:%M UTC')" '
+    function add(id, s) { gsub(/`/, "\047", s); body[id] = body[id] s "\n" }
+    function mem(kb,   m, g, s) {
+      m = int(kb / 1024 + 0.5); if (m <= 0) return "not known"; if (m < 900) return m " MB"
+      g = int(m / 1024 + 0.5); s = m ""; while (s ~ /[0-9]{4}/) sub(/[0-9]{3}(,|$)/, ",&", s); sub(/,,/, ",", s); sub(/,$/, "", s)
+      return "about " g " GB (" s " MB seen)"
+    }
+    /^section=/ { sec = substr($0, 9); log_ = ""; next }
+    /^log=/ { log_ = substr($0, 5); sec = ""; order[++nl] = log_; next }
+    /^line=/ { t = substr($0, 6); if (log_ != "") count[log_]++; else if (sec != "") add(sec, t); next }
+    /^memory=/ { kb = substr($0, 8) + 0; next }
+    /^install=/ { add("slandr", "Install kind: " substr($0, 9)); next }
+    /^env=/ {
+      e = substr($0, 5); i = index(e, "="); k = substr(e, 1, i - 1); val = substr(e, i + 1)
+      if (k == "-") { others++; next }
+      if (!(k in env)) { names[++ne] = k; if (length(k) > w) w = length(k) }
+      env[k] = val; next
+    }
+    /^result=ok$/ { done = 1 }
+    END {
+      split("slandr machine doctor voice settings errors missing", ids, " ")
+      title["slandr"] = "Slandr and the install"; title["machine"] = "The machine"; title["doctor"] = "Doctor\047s checks"
+      title["voice"] = "Voice, checked from the machine"; title["settings"] = "Settings"
+      title["errors"] = "Errors in the last 24 hours"; title["missing"] = "Not in this report"
+      body["machine"] = "Memory: " mem(kb) "\n" body["machine"]
+      for (i = 1; i <= ne; i++) add("settings", sprintf("%-" (w + 2) "s%s", names[i], env[names[i]] == "" ? "unset" : "set"))
+      if (others) add("settings", "(" others " " (others == 1 ? "line" : "lines") " not named as a setting, left out)")
+      add("settings", "(no values: the server\047s part, which shows the few it may, couldn\047t run)")
+      c = ""; for (i = 1; i <= nl; i++) if (count[order[i]]) c = c (c == "" ? "" : ", ") order[i] " " count[order[i]]
+      add("errors", "Left out: " (c == "" ? "none were found anyway" : c) ".")
+      add("missing", "Every log line (the errors above are only counted): the server\047s part couldn\047t run, so the secrets kept in the database couldn\047t be looked up to take them out.")
+      add("missing", "Health as the server sees it, the mail server and the server\047s own errors: the server\047s part couldn\047t run (deploy/slandr logs server says why).")
+      add("missing", "The last voice check from a browser or phone: the machine can\047t see it.")
+      if (!done) add("missing", "The rest of the machine\047s part: it stopped before its end.")
+      add("missing", "What people wrote, their names, email addresses and files: never in a report.")
+      print "# Slandr support report"; print ""
+      print "Made " made ", on the machine (deploy/slandr report)."
+      print "Read it before you share it. Secrets were taken out by their names, their values and their shapes; one in a shape nobody listed could still be here. Nothing has been sent anywhere."
+      for (i = 1; i <= 7; i++) {
+        id = ids[i]; b = body[id]; if (b == "") b = "(nothing)\n"
+        printf "\n## %s\n\n```\n%s```\n", title[id], b
+      }
+    }'
+}
+
+# The server's part, from where it can run: inside the server's container, or in one of its own (compose run) when the
+# server isn't running. Prints the whole report, or nothing.
+report_server() { # the machine's part
+  local out=''
+  if compose ps --status running --services 2>/dev/null | grep -qx server; then
+    out=$(printf '%s\n' "$1" | timeout 120 docker compose -f compose.yml exec -T server node dist/scripts/support-report.js --machine 2> /dev/null) || out=''
+  fi
+  if [[ $out != '# Slandr support report'* ]]; then
+    out=$(printf '%s\n' "$1" | timeout 180 docker compose -f compose.yml run --rm --no-deps -T server node dist/scripts/support-report.js --machine --one-off 2> /dev/null) || out=''
+  fi
+  [[ $out == '# Slandr support report'* ]] && printf '%s\n' "$out"
+}
+
+report() {
+  local print='' machine='' format='' kv out file usage="deploy/slandr report [--print]"
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --print) print=1 ;;
+      --machine) machine=1 ;;
+      --format) [ "${2:-}" = kv ] || die "$usage"; format=kv; shift ;;
+      *) die "$usage" ;;
+    esac
+    shift
+  done
+  # The machine's part alone (the host helper's report operation): no server asked, nothing written
+  if [ -n "$machine" ] || [ -n "$format" ]; then
+    [ -n "$machine" ] && [ -n "$format" ] || die "--machine and --format kv go together (what the host helper asks for)"
+    report_kv
+    return 0
+  fi
+  [ -n "$print" ] || say "Making a support report: doctor's checks first, which can take a minute…"
+  kv=$(report_kv)
+  if docker info > /dev/null 2>&1; then out=$(report_server "$kv") || out=''; else out=''; fi
+  [ -n "$out" ] || out=$(printf '%s\n' "$kv" | report_alone)
+  if [ -n "$print" ]; then printf '%s\n' "$out"; return 0; fi
+  file=support-report-$(date -u +%Y-%m-%d-%H%M%S).txt
+  ( umask 077; set -o noclobber; printf '%s\n' "$out" > "$file" ) || die "Couldn't write deploy/$file"
+  chmod 600 "$file"
+  say "Wrote deploy/$file (only you can read it)."
+  say "Read it before you share it. Nothing has been sent anywhere."
+}
+
+case $cmd in
+  status) require_docker; require_env; compose ps ;;
+  logs) require_docker; require_env; compose logs -f --tail 200 "${1:-server}" ;;
+  # A rule left open for LiveKit is tried again after a restart too (0.10.0, S95; L's read, N3)
+  restart) require_docker; require_env; compose restart "$@"; livekit_firewall_follows ;;
+  # Run as root, doctor also removes a login message about first-run setup once setup is done (lib.sh)
+  doctor) rc=0; doctor "$@" || rc=$?; [ ! -f .env ] || login_message_tidy || true; exit "$rc" ;;
+  report) report "$@" ;;
+  helper) helper_cmd "$@" ;;
+  reset-link) require_docker; require_env; [ -n "${1:-}" ] || die "Whose? deploy/slandr reset-link you@example.com"; compose exec -T server node dist/scripts/reset-link.js "$1" ;;
+  setup-code) require_docker; require_env; compose exec -T server node dist/scripts/setup-code.js ;;
+  rotate-secret) rotate_secret "$@" ;;
+  firewall) firewall_cmd "$@" ;;
+  showcase) require_docker; require_env; showcase_cmd "$@" ;;
+  login-message)
+    require_env
+    case ${1:-} in
+      on) login_message_on && ok "Each login to this machine says where to finish first-run setup ($(login_message_file)), until it's done." ;;
+      off) login_message_off; say "No more login message about first-run setup." ;;
+      *) die "deploy/slandr login-message on|off" ;;
+    esac ;;
+  help|-h|--help) sed -n '2,/^SELF=/p' "$SELF" | sed '$d' | sed 's/^# \{0,1\}//' ;;
+  *) die "Unknown command: $cmd (deploy/slandr help)" ;;
+esac

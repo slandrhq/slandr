@@ -1,0 +1,8 @@
+{
+  // A plugin's view of Slandr (typed.ts): @slandr/plugin/server alone, as a plugin outside the tree sees it, with
+  // nothing of Slandr's own source in the program (so its additions to Fastify's types aren't there either)
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "noEmit": true },
+  "include": ["typed.ts"],
+  "exclude": []
+}
