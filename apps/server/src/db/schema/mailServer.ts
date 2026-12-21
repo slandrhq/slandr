@@ -1,4 +1,4 @@
-import { boolean, check, integer, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, index, integer, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { user } from './auth'
 
@@ -23,4 +23,4 @@ export const mailServerProposals = pgTable('mail_server_proposals', {
   proposedAt: timestamp('proposed_at', { withTimezone: true }).notNull().defaultNow(),
   // Whether the notice went out through the server in use when it was proposed
   toldOldServer: boolean('told_old_server').notNull().default(false),
-}, (t) => [check('mail_server_proposals_one', sql`${t.slot} = 1`)])
+}, (t) => [check('mail_server_proposals_one', sql`${t.slot} = 1`), index('mail_server_proposals_proposed_by_idx').on(t.proposedById)]) // (0185)

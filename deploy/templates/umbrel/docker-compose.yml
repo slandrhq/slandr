@@ -58,7 +58,7 @@ services:
   # (uid 999), so after the update Redis couldn't open its files. The backup image with nothing of its own running: no
   # network, no capabilities but giving files an owner and reading the folders it walks through, a read-only filesystem.
   redis-folder:
-    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    image: ghcr.io/slandrhq/slandr-backup:1.0.1
     restart: 'no'
     network_mode: none
     entrypoint: ['/bin/sh', '-euc']
@@ -106,7 +106,7 @@ services:
     mem_limit: 256m
 
   server:
-    image: ghcr.io/slandrhq/slandr-server:1.0.0
+    image: ghcr.io/slandrhq/slandr-server:1.0.1
     restart: on-failure
     logging: *logging
     environment:
@@ -180,7 +180,7 @@ services:
   # The video service (0.10.0): ffmpeg and ffprobe for the server's videos, as a user of their own, with no network, no
   # secrets and only the work volume it shares with the server (deploy/compose.yml says more)
   video:
-    image: ghcr.io/slandrhq/slandr-video:1.0.0
+    image: ghcr.io/slandrhq/slandr-video:1.0.1
     restart: on-failure
     logging: *logging
     network_mode: none
@@ -195,13 +195,13 @@ services:
     mem_limit: 768m
 
   backup:
-    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    image: ghcr.io/slandrhq/slandr-backup:1.0.1
     restart: on-failure
     logging: *logging
     environment:
       DATABASE_URL: postgresql://slandr:${APP_SLANDR_DB_PASSWORD}@postgres:5432/slandr
       STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
-      SLANDR_TAG: 1.0.0
+      SLANDR_TAG: 1.0.1
       TZ: UTC
       # No deploy/.env on Umbrel: the server's secret, which it checks the server's jobs with
       BETTER_AUTH_SECRET: ${APP_SLANDR_AUTH_SECRET}
@@ -225,7 +225,7 @@ services:
     mem_limit: 256m
 
   web:
-    image: ghcr.io/slandrhq/slandr-web:1.0.0
+    image: ghcr.io/slandrhq/slandr-web:1.0.1
     restart: on-failure
     logging: *logging
     environment:

@@ -330,7 +330,7 @@ export function GalleryViewer({ serverId, channel, posts: listed, tags, startId,
   )
   return (
     <>
-      <ViewerFrame label={titleOf(post)} title={titleOf(post)} subtitle={t('{{name}} · in {{channel}}', { name: author, channel: channel.name })} image={image} alt={image.altText ?? ''} imgAlt={image.altText || t('Picture')}
+      <ViewerFrame label={titleOf(post)} title={titleOf(post)} subtitle={t('{{name}} · in {{channel}}', { name: author, channel: channel.name })} image={image} alt={image.altText ?? ''} imgAlt={image.altText || (image.video ? post.title ?? '' : t('Picture'))}
         sensitive={sensitive} messageId={post.id} by={author} hasPrev={at > 0 || postAt > 0} hasNext={at < pics.length - 1 || postAt < posts.length - 1 || !!more} onStep={step} onClose={onClose}
         labelPrev={t('Previous picture or post')} labelNext={t('Next picture or post')} note={note} pager={pics.length > 1 ? t('{{number}} of {{total}}', { number: at + 1, total: pics.length }) : t('Post {{number}} of {{total}}', { number: postAt + 1, total: posts.length })}
         menu={{ copyLink, copied, report: me && post.author?.id && post.author.id !== me.id && !looksOnly ? () => setReporting(true) : undefined,

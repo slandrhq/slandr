@@ -467,9 +467,10 @@ export function Composer({ serverId, channelId, channelName, disabled: connectin
   const underLock = useRef(!!draft?.underLock)
   useEffect(() => {
     if (!text.trim()) underLock.current = false
-    else if (textOnly) underLock.current = true
+    // (a stage's chat is text only too, in a server, where nothing is ever encrypted: marked, it would never be sent)
+    else if (textOnly && !inServer) underLock.current = true
     keepDraft(myId, refusalKey, text, pickedNow, draftIn, underLock.current)
-  }, [myId, refusalKey, text, pickedNow, draftIn, textOnly])
+  }, [myId, refusalKey, text, pickedNow, draftIn, textOnly, inServer])
 
   // Mention from someone's menu (0.9.18): offered while this box can be written in; "@Name " where the cursor is, picked
   // as the list would pick it

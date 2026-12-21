@@ -75,20 +75,45 @@ export default function Login() {
 
   // Passkeys (1.11): the button, and the browser offering one in the email
   // field where it can (conditional UI).
-  const passkeyDone = async (res: { data?: unknown; error?: { code?: string; message?: string } | null }) => {
+  // `quiet`: the browser's own offer, which the person didn't ask for, never says it failed (an IP host's SecurityError,
+  // a server that won't give it options); it speaks only once they picked a passkey from it. The button always does.
+  // `asked`: verify was asked (a passkey was picked). The passkey client names a verify that threw (the network)
+  // AUTH_CANCELLED, as it does any error the browser's side throws that isn't WebAuthn's own: so AUTH_CANCELLED once
+  // verify was asked is the request failing after the passkey worked, and before it the passkey. Any other failure says
+  // the server's words; one with none is the server's 500 with no body ("Something went wrong. Try again.", as the
+  // password form says), or a proxy's 502–504 page in place of an API that's down or too slow (fix round 7, SHOULD-3)
+  const passkeyDone = async (res: { data?: unknown; error?: { code?: string; message?: string; status?: number } | null }, { quiet = false, asked = false } = {}) => {
     if (res.data) {
       // It answers with the session only: who that is comes from the session.
       const session = await authClient.getSession({ query: { disableCookieCache: true } })
       if (session.data?.user) done(session.data.user as AuthUser)
-    } else if (res.error && res.error.code !== 'AUTH_CANCELLED') {
-      setError(authWords(res.error, t('That passkey didn’t work.')))
+    } else if (res.error && (asked || !quiet)) {
+      const e = res.error
+      setError(e.code === 'AUTH_CANCELLED'
+        ? (asked ? t("Can't reach the server.") : t('That passkey didn’t work.'))
+        : authWords(e, [502, 503, 504].includes(e.status ?? 0) ? t("Can't reach the server.") : t('Something went wrong. Try again.')))
     }
   }
   const withPasskey = async () => {
     setError('')
+    // (no WebAuthn here: an insecure page, or a browser without it, as Playwright's Linux WebKit. The passkey client
+    // would throw before asking for one, and the button would go back without a word: fix round 5, N-6)
+    if (typeof window.PublicKeyCredential !== 'function') {
+      setError(t('This browser can’t use passkeys here.'))
+      return
+    }
     setOpening('passkey')
-    await passkeyDone(await authClient.signIn.passkey())
-    setOpening(null)
+    let asked = false
+    // (the passkey client asks for the options outside its own try, so a network failure there throws: the button said
+    // nothing and stayed on "Waiting for your passkey…", fix round 6, S-2)
+    try {
+      const res = await authClient.signIn.passkey({ fetchOptions: { onRequest: () => { asked = true } } })
+      await passkeyDone(res, { asked })
+    } catch {
+      setError(t("Can't reach the server."))
+    } finally {
+      setOpening(null)
+    }
   }
   useEffect(() => {
     // Not in the desktop app (0.9.16): Electron answers yes to conditional mediation but has no autofill to put a
@@ -97,7 +122,11 @@ export default function Login() {
     if (desktop) return
     const pk = window.PublicKeyCredential as (typeof PublicKeyCredential & { isConditionalMediationAvailable?: () => Promise<boolean> }) | undefined
     void pk?.isConditionalMediationAvailable?.().then((ok) => {
-      if (ok) void authClient.signIn.passkey({ autoFill: true }).then(passkeyDone)
+      if (!ok) return
+      // (verify is asked only after the person picked a passkey in the field's list)
+      let picked = false
+      // (its options request failing on the network throws, as the button's does: the quiet offer says nothing of it)
+      void authClient.signIn.passkey({ autoFill: true, fetchOptions: { onRequest: () => { picked = true } } }).then((res) => passkeyDone(res, { quiet: true, asked: picked }), () => {})
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

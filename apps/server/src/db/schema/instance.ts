@@ -239,4 +239,5 @@ export const instanceDocumentRevisions = pgTable('instance_document_revisions', 
 }, (t) => [
   index('instance_document_revisions_document_idx').on(t.document, t.id),
   check('instance_document_revisions_document_check', sql`${t.document} in ('front', 'privacy')`),
+  index('instance_document_revisions_saved_by_idx').on(t.savedBy).where(sql`saved_by is not null`), // (0185)
 ])

@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { io, type Socket } from 'socket.io-client'
 import { Refused, jsonOf, plainFile, readChecked, type CheckedFile } from './seedFiles.js'
+import { shown } from '../lib/terminalText.js'
 import {
-  CHANNEL_PERMISSIONS, Permissions, SHOWCASE_HOST, ShowcaseOverlaySchema, ShowcaseSeedSchema, mergeShowcaseOverlay, resolveSeedDate, seedText, seedWarnings,
-  type ShowcaseChannel, type ShowcaseEvent, type ShowcaseMessage, type ShowcasePage, type ShowcasePost, type ShowcaseReply, type ShowcaseSeed,
+  HELD_LISTED, CHANNEL_PERMISSIONS, Permissions, SHOWCASE_HOST, ShowcaseOverlaySchema, ShowcaseSeedSchema, isShowcaseVideo, mergeShowcaseOverlay, resolveSeedDate, seedText, seedWarnings,
+  type ShowcaseChannel, type ShowcaseEvent, type ShowcaseMessage, type ShowcasePage, type ShowcasePost, type ShowcaseReply, type ShowcaseSeed, type ReactionSummary,
 } from '@slandr/shared'
 
 // ---------------------------------------------------------------- settings
@@ -21,19 +22,22 @@ const HELP = `deploy/slandr showcase [folder] (0.9.19): builds a showcase server
 ShowcaseSeedSchema in packages/shared), through the API like anyone, as the instance Admin who runs it and as the
 seed's cast, demo accounts that post with tokens. With no folder it builds Slandr Tour (showcase/slandr-tour).
 
-Each run reconciles, never deletes: it finds the demo accounts by name (making the missing ones), the server by its
-name among the admin's own, and tops up what's missing, matched by author and text; events move to dates from the
-day it runs; the theme, topics and posting rules are put back as the seed has them. Real members' messages, the
-help channel and anything not in the seed are never touched (only the starting channels of a server it has just
-made go). Messages go over the socket; the rest through the API, so every rule the app has applies, and it backs off
+Each run reconciles, and without --rewrite or --reset deletes no message: it finds the demo accounts by name (making
+the missing ones), the server by its name among the admin's own, and tops up what's missing, matched by author and
+text; events move to dates from the day it runs; the theme, topics and posting rules are put back as the seed has
+them. Real people's messages (members', and yours where they aren't the seed's) are never deleted but by --reset, and
+the help channel isn't touched. A server it has just made loses its starting channels. Messages go over the socket; the rest through the API, so every rule the app has applies, and it backs off
 when the instance's rate limits answer 429.
 
   deploy/slandr showcase                        build Slandr Tour, or top it up
   deploy/slandr showcase ./my-tour              a seed of your own (mounted read-only into the server's container)
   … --check                                     only check the seed, and say what's in it
   … --backdate                                  also spread the cast's posts over past days (needs DATABASE_URL)
-  … --rewrite chat                              delete the cast's own posts in #chat and post them again (repeatable)
-  … --reset                                     delete the server and the cast's demo accounts (for development)
+  … --rewrite chat                              delete the seed's own posts in #chat and post them again (repeatable).
+                                                A post a real person replied under, reacted to or voted in stays as it
+                                                is, and is named. Pages are changed in place, with their comments. A line of yours in words the seed no longer
+                                                has stays beside the new one, and is named: delete it by hand
+  … --reset                                     delete the server, everyone's messages in it, and the cast's demo accounts
   … --keep-tokens                               leave the cast's tokens working at the end, and print them
 
 Signing in: an admin who holds Manage users and Public servers (the Creator holds everything), with
@@ -65,10 +69,12 @@ const ORIGIN = (opt('origin', 'SHOWCASE_ORIGIN', process.env.CLIENT_URL || 'http
 const REWRITE = new Set(all('rewrite'))
 const WITH = opt('with')
 
-const say = (s: string) => console.log(s)
+// (what it prints names members as they named themselves, and the instance's answers: each line escaped, lib/terminalText)
+const eachShown = (s: string) => s.split('\n').map(shown).join('\n')
+const say = (s: string) => console.log(eachShown(s))
 const made: string[] = []
 const left: string[] = []
-const note = (s: string) => { made.push(s); say(`  + ${s}`) }
+const note = (s: string) => { made.push(s); say(`  + ${shown(s)}`) }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // ---------------------------------------------------------------- the seed
@@ -103,11 +109,11 @@ function readSeed(folder: string): ShowcaseSeed {
   }
   const parsed = ShowcaseSeedSchema.safeParse(raw)
   if (!parsed.success) throw new Refused(problemsOf(parsed.error.issues, WITH ? 'seed with its overlay' : 'seed'))
-  for (const f of mediaOf(parsed.data)) files.set(f, plainFile(root, f, /\.(mp4|webm)$/.test(f) ? LIMITS.video : LIMITS.picture))
+  for (const f of mediaOf(parsed.data)) files.set(f, plainFile(root, f, isShowcaseVideo(f) ? LIMITS.video : LIMITS.picture))
   return parsed.data
 }
 
-/** Every file a seed names: its pictures' `file` fields, the server's icon and banner, the emoji, the video, and pages' pictures */
+/** Every file a seed names: its messages' and posts' `file` fields, the server's icon and banner, the emoji, the video, and pages' pictures */
 function mediaOf(seed: ShowcaseSeed) {
   const out = new Set<string>()
   const add = (f: string | undefined) => { if (f) out.add(f) }
@@ -150,11 +156,17 @@ async function request(who: Who | null, method: string, url: string, body?: { js
   }
 }
 const http = (who: Who | null, method: string, url: string, json?: unknown) => request(who, method, url, { json })
+/** An answer that wasn't a yes, with its status and code for whoever can go on without it */
+class Answered extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message) }
+}
 async function must(who: Who | null, method: string, url: string, json?: unknown) {
   const r = await http(who, method, url, json)
-  if (r.status < 200 || r.status > 299) throw new Error(`${method} ${url}: ${r.status} ${typeof r.json === 'string' ? r.json.slice(0, 200) : JSON.stringify(r.json)?.slice(0, 300)}`)
+  if (r.status < 200 || r.status > 299) throw new Answered(`${method} ${url}: ${r.status} ${typeof r.json === 'string' ? r.json.slice(0, 200) : JSON.stringify(r.json)?.slice(0, 300)}`, r.status, r.json?.code)
   return r.json
 }
+/** A video this instance couldn't take (over its file limit, no video tools, its service busy, or not one it can read): what it's in is left out, and said */
+class VideoRefused extends Error {}
 /** A multipart upload: fields first (the server reads only those before the file), then the file */
 async function upload(who: Who, url: string, bytes: Buffer, filename: string, type: string, fields: Record<string, string> = {}) {
   const r = await request(who, 'POST', url, {
@@ -165,11 +177,14 @@ async function upload(who: Who, url: string, bytes: Buffer, filename: string, ty
       return f
     },
   })
-  if (r.status < 200 || r.status > 299) throw new Error(`upload ${filename} to ${url.split('?')[0]}: ${r.status} ${JSON.stringify(r.json)?.slice(0, 300)}`)
+  if (String(r.json?.code).startsWith('VIDEO_')) throw new VideoRefused(r.json.message ?? r.json.code)
+  // Over the instance's file limit: its answer names the limit (a proxy's in front of it may not)
+  if (r.status === 413 && type.startsWith('video/')) throw new VideoRefused(r.json?.message ?? (r.json?.limitMb ? `Files can be up to ${r.json.limitMb} MB here.` : 'The file is too large for it.'))
+  if (r.status < 200 || r.status > 299) throw new Answered(`upload ${filename} to ${url.split('?')[0]}: ${r.status} ${JSON.stringify(r.json)?.slice(0, 300)}`, r.status, r.json?.code)
   return r.json
 }
 
-/** A picture from the seed's folder, ready to upload: an SVG becomes a PNG */
+/** A picture or a video from the seed's folder, ready to upload: an SVG becomes a PNG (the server makes a video's poster) */
 async function picture(file: string) {
   const checked = files.get(file)
   if (!checked) throw new Error(`${file} wasn’t checked`)
@@ -177,6 +192,7 @@ async function picture(file: string) {
   const base = path.basename(file).replace(/\.[a-z]+$/, '')
   if (file.endsWith('.svg')) return { bytes: await sharp(bytes).png().toBuffer(), filename: `${base}.png`, type: 'image/png' }
   const ext = path.extname(file).slice(1)
+  if (isShowcaseVideo(file)) return { bytes, filename: path.basename(file), type: `video/${ext}` }
   return { bytes, filename: path.basename(file), type: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg' }
 }
 
@@ -299,6 +315,8 @@ function socketOf(who: Who & { id: string }) {
   }
   return s
 }
+/** A message the server refused, with the code it gave */
+class SendRefused extends Error { constructor(message: string, readonly code?: string) { super(message) } }
 type Ack = { success: boolean; messageId?: string; error?: string; code?: string; limit?: { seconds?: number }; held?: boolean }
 /** Send as someone over the socket, waiting out a rate limit or slow mode. */
 async function send(who: Who & { id: string; name?: string }, message: Record<string, unknown>): Promise<string> {
@@ -310,7 +328,7 @@ async function send(who: Who & { id: string; name?: string }, message: Record<st
     if (ack.success && ack.messageId) return ack.messageId
     if (ack.success && ack.held) throw new Error(`a message by ${who.name ?? 'the admin'} was held by the server’s filters`)
     if (['RATE_LIMITED', 'SLOW_MODE', 'TIMEOUT'].includes(ack.code ?? '')) { await sleep(Math.min(60, ack.limit?.seconds ?? 2 ** Math.min(attempt, 5)) * 1000); continue }
-    throw new Error(`${who.name ?? 'the admin'} couldn’t post: ${ack.error}${ack.code ? ` (${ack.code})` : ''}`)
+    throw new SendRefused(`${who.name ?? 'the admin'} couldn’t post: ${ack.error}${ack.code ? ` (${ack.code})` : ''}`, ack.code)
   }
   throw new Error(`${who.name ?? 'the admin'} couldn’t post: still refused after retries`)
 }
@@ -341,12 +359,14 @@ async function react(ctx: Ctx, messageId: string, reactions: Record<string, stri
   }
 }
 
-type Seen = { id: string; authorId: string | null; content: string; files: string; replies: number; poll?: { id: string; question: string; answers: { id: string; text: string }[] }; forward?: unknown; pinnedAt?: string | null; post?: { title: string; pinned?: boolean; pinnedAt?: string | null } }
+type Seen = { id: string; authorId: string | null; by: string; content: string; files: string; states: string[]; reactions: ReactionSummary[]; poll?: { id: string; question: string; total: number; answers: { id: string; text: string }[] }; forward?: unknown; pinnedAt?: string | null; post?: { title: string; pinned?: boolean; pinnedAt?: string | null } }
 const seenOf = (m: Json): Seen => ({
-  id: m.id, authorId: m.author?.id ?? m.authorId ?? null, content: (m.content ?? '').trim(), replies: Number(m.replyCount ?? m.replies ?? 0),
+  id: m.id, authorId: m.author?.id ?? m.authorId ?? null, by: m.author?.name ?? m.importedAuthor ?? 'a deleted account', content: (m.content ?? '').trim(),
+  // A video's, until it's ready: preparing, or failed
+  states: (m.attachments ?? []).map((a: { state?: string }) => a.state).filter(Boolean),
   // By name without its extension: the server may store a picture in another format (a PNG as WebP)
   files: (m.attachments ?? []).map((a: { filename?: string }) => (a.filename ?? '').replace(/\.[a-z0-9]+$/i, '')).join(','),
-  poll: m.poll, forward: m.forward, pinnedAt: m.pinnedAt, post: m.post,
+  reactions: m.reactions ?? [], poll: m.poll, forward: m.forward, pinnedAt: m.pinnedAt, post: m.post,
 })
 
 /** Every top-level message in a channel (paged, newest first, until there are no more), deleted ones left out */
@@ -362,95 +382,332 @@ async function topLevel(ctx: Ctx, channelId: string): Promise<Seen[]> {
   }
   return out
 }
+/** A message's replies, all of them. Never a guess: a thread that can't be read stops the run, as --rewrite deletes by what's in it */
 async function threadOf(ctx: Ctx, channelId: string, parentId: string): Promise<Seen[]> {
-  const r = await http(ctx.admin, 'GET', `${ctx.base}/channels/${channelId}/messages/${parentId}/thread`)
-  return r.status === 200 ? (r.json.replies ?? []).filter((m: Json) => !m.deleted).map(seenOf) : []
+  return (await must(ctx.admin, 'GET', `${ctx.base}/channels/${channelId}/messages/${parentId}/thread`)).replies.filter((m: Json) => !m.deleted).map(seenOf)
 }
 
-/** Whether a seed message is this one on the instance: the same author, and the same words (or poll, or forward) */
-function matches(ctx: Ctx, m: ShowcaseMessage | ShowcaseReply | ShowcasePost, seen: Seen, fileNames: string) {
+type Line = ShowcaseMessage | ShowcaseReply | ShowcasePost
+/** Whether a seed's line says what this one on the instance does: the same author and the same words (or title, poll, forward), whatever its files */
+function sameWords(ctx: Ctx, m: Line, seen: Seen) {
   if (seen.authorId !== authorOf(ctx, m.by).id) return false
   if ('poll' in m && m.poll) return seen.poll?.question === m.poll.question
   if ('forward' in m && m.forward) return !!seen.forward && seen.content === textOf(ctx, m.text)
   if ('title' in m) return seen.post?.title === m.title
-  return seen.content === textOf(ctx, m.text) && seen.files === fileNames && !seen.forward && !seen.poll
+  return seen.content === textOf(ctx, m.text) && !seen.forward && !seen.poll && (!!seen.content || seen.files === fileNamesOf(filesOf(m)))
+}
+const filesOf = (m: Line) => ('files' in m ? m.files : undefined)
+/** Whether it's this one: the same words, and the same files by name */
+const matches = (ctx: Ctx, m: Line, seen: Seen) => sameWords(ctx, m, seen) && (('poll' in m && !!m.poll) || ('forward' in m && !!m.forward) || 'title' in m || seen.files === fileNamesOf(filesOf(m)))
+/**
+ * The seed's line among what's there. One with the same words and other files is an earlier version of it (a picture
+ * renamed): it's the same post, unless another of the seed's lines is that one.
+ */
+function findLine(ctx: Ctx, m: Line, pool: Seen[], lines: Line[]) {
+  return pool.find((s) => matches(ctx, m, s))
+    ?? pool.find((s) => sameWords(ctx, m, s) && !Object.values(ctx.real).includes(s.id) && !lines.some((o) => o !== m && matches(ctx, o, s)))
 }
 const fileNamesOf = (files: { file: string }[] | undefined) => (files ?? []).map((f) => path.basename(f.file).replace(/\.[a-z0-9]+$/i, '')).join(',')
 
-async function attach(ctx: Ctx, who: Person, channelId: string, files: { file: string; alt?: string }[] | undefined) {
+async function attach(ctx: Ctx, who: Person, channelId: string, files: { file: string; alt?: string }[] | undefined): Promise<{ attachmentIds?: string[]; alts?: Record<string, string> }> {
   const ids: string[] = [], alts: Record<string, string> = {}
   for (const f of files ?? []) {
     const pic = await picture(f.file)
-    const { attachment } = await upload(who, `/api/attachments?channelId=${channelId}`, pic.bytes, pic.filename, pic.type)
-    ids.push(attachment.id)
-    if (f.alt) alts[attachment.id] = f.alt
+    try {
+      const { attachment } = await upload(who, `/api/attachments?channelId=${channelId}`, pic.bytes, pic.filename, pic.type)
+      ids.push(attachment.id)
+      if (f.alt) alts[attachment.id] = f.alt
+    } catch (e) {
+      if (e instanceof VideoRefused) await unattach(who, ids)
+      throw e
+    }
   }
   return ids.length ? { attachmentIds: ids, ...(Object.keys(alts).length && { alts }) } : {}
 }
 
-/** --rewrite: the cast's own posts here go (the host's too, where they're the seed's), to be posted again */
-async function rewrite(ctx: Ctx, ch: ShowcaseChannel, channelId: string) {
-  const cast = new Set(Object.values(ctx.people).map((p) => p.id))
-  const hostTexts = new Set((ch.messages ?? []).filter((m) => m.by === SHOWCASE_HOST).map((m) => textOf(ctx, m.text)))
-  let gone = 0
-  if (ch.type === 'pages') {
-    const { pages = [] } = await must(ctx.admin, 'GET', `/api/channels/${channelId}/pages`)
-    const titles = new Set((ch.pages ?? []).map((p) => p.title.toLowerCase()))
-    // Only a page the cast or the one running this saved last: one a real member has edited stays
-    const ours = new Set([...cast, ctx.admin.id])
-    for (const p of pages) if (titles.has(p.title.toLowerCase()) && p.updatedBy && ours.has(p.updatedBy.id)) { await must(ctx.admin, 'DELETE', `/api/channels/${channelId}/pages/${p.id}`); gone++ }
-  } else {
-    const ours = (m: Seen) => (m.authorId && cast.has(m.authorId)) || (m.authorId === ctx.host.id && hostTexts.has(m.content))
-    for (const m of await topLevel(ctx, channelId)) {
-      // Its thread's replies by the cast first: a thread keeps its replies when the message it hangs off goes
-      if (m.replies) for (const r of await threadOf(ctx, channelId, m.id)) if (r.authorId && cast.has(r.authorId)) { await must(ctx.admin, 'DELETE', `${ctx.base}/channels/${channelId}/messages/${r.id}`); gone++ }
-      if (ours(m)) { await must(ctx.admin, 'DELETE', `${ctx.base}/channels/${channelId}/messages/${m.id}`); gone++ }
+/** Files uploaded for a post that isn't made after all */
+async function unattach(who: Person, ids: string[]) {
+  for (const id of ids) await http(who, 'DELETE', `/api/attachments/${id}`)
+}
+
+/** The first words of a message, as a line of what's left for the host quotes them: its mentions as the names they show */
+const quote = (ctx: Ctx, words: string) => `“${words.replace(/<@([^<>]+)>/g, (_, id) => `@${[ctx.host, ...Object.values(ctx.people)].find((p) => p.id === id)?.name ?? 'someone'}`).replace(/\s+/g, ' ').slice(0, 60)}”`
+const wordsOf = (m: Seen) => m.post?.title || m.poll?.question || m.content || 'a post with no words'
+/** How such a line names a message or a post */
+const nameOf = (ctx: Ctx, m: Seen) => `${quote(ctx, wordsOf(m))} by ${m.by}`
+
+/** The messages this run left out for want of a video, and the replies and forwards that hang off them, by the seed's ids */
+const without = new Set<string>()
+/**
+ * The same, or null when the instance couldn't take a video of it: the rest goes on, and a later run tries again.
+ * `old`, when --rewrite would put it in the place of one that's there: that one stays.
+ */
+async function attachOrSay(ctx: Ctx, who: Person, ch: ShowcaseChannel, channelId: string, m: ShowcaseMessage | ShowcasePost, old?: Seen) {
+  try { return await attach(ctx, who, channelId, m.files) } catch (e) {
+    if (!(e instanceof VideoRefused)) throw e
+    const what = `#${ch.name}: ${'title' in m ? `“${m.title}”` : m.id}`
+    if (old) left.push(`${what} stays as it was, as this instance couldn’t take its video: “${e.message}” Run this again with --rewrite ${ch.name} once it can.`)
+    else left.push(`${what} wasn’t posted, as this instance couldn’t take its video: “${e.message}” Run this again once it can.`)
+    return null
+  }
+}
+
+// ---------------------------------------------------------------- whose it is
+// The cast's lines, and the seed's lines posted as whoever runs this, are the seed's. Everything else is a real
+// person's: a member's, a bot's, and what the one running this wrote in the app.
+const isCast = (ctx: Ctx, id: string | null) => !!id && Object.values(ctx.people).some((p) => p.id === id)
+const hasVideo = (m: Line) => !!filesOf(m)?.some((f) => isShowcaseVideo(f.file))
+/** What a channel's seed has at its top level: its messages outside threads, and its posts */
+const topLines = (ch: ShowcaseChannel) => [...(ch.messages ?? []).filter((m) => !m.thread), ...(ch.posts ?? [])]
+/** The seed's replies under one of those (or a page); under one the seed hasn't (an older version of it), every reply the channel's seed has */
+const replyLines = (ch: ShowcaseChannel, of?: ShowcaseMessage | ShowcasePost | ShowcasePage): (ShowcaseMessage | ShowcaseReply)[] =>
+  !of ? [...(ch.messages ?? []).filter((m) => m.thread), ...(ch.posts ?? []).flatMap((p) => p.replies ?? []), ...(ch.pages ?? []).flatMap((p) => p.replies ?? [])]
+    : 'title' in of ? of.replies ?? [] : (ch.messages ?? []).filter((m) => m.thread === of.id)
+/** Whether a reply says one of these lines (or the seed's own words, where an overlay's stand in for them) */
+const isLine = (ctx: Ctx, lines: (ShowcaseMessage | ShowcaseReply)[], r: Seen) =>
+  lines.some((l) => sameWords(ctx, l, r) || (replacedText.has(l.id) && sameWords(ctx, { ...l, text: replacedText.get(l.id)! }, r)))
+/** Whether a reply is one of the seed's: the cast's, or the host's in the seed's words */
+const isSeeds = (ctx: Ctx, lines: (ShowcaseMessage | ShowcaseReply)[], r: Seen) => isCast(ctx, r.authorId) || (r.authorId === ctx.host.id && isLine(ctx, lines, r))
+/** One message as it is now, read by `who`; null when it's gone */
+const oneOf = async (ctx: Ctx, who: Who, channelId: string, id: string): Promise<Json | null> =>
+  (await must(who, 'GET', `${ctx.base}/channels/${channelId}/messages?around=${id}&limit=5`)).messages?.find((m: Json) => m.id === id) ?? null
+/** The real people who reacted to any of these messages, by name ('you' for the host, where the seed's line hasn't that reaction of yours) */
+async function reactors(ctx: Ctx, seen: Seen[], lines: Line[]) {
+  const names = new Set<string>()
+  for (const m of seen) {
+    const line = lines.find((l) => sameWords(ctx, l, m))
+    for (const { emoji, count } of m.reactions) {
+      const yours = Object.entries(line?.reactions ?? {}).some(([e, who]) => who.includes(SHOWCASE_HOST) && emojiOf(ctx, e) === emoji)
+      const { people } = await must(ctx.admin, 'GET', `/api/messages/${m.id}/reactions/${encodeURIComponent(emoji)}`) as { people: { id: string; name: string }[] }
+      for (const p of people) if (!isCast(ctx, p.id) && !(p.id === ctx.host.id && yours)) names.add(p.id === ctx.host.id ? 'you' : p.name)
+      // (it names the first 100: more than the cast there are)
+      if (count > people.length && !names.size) names.add(`${count} people`)
     }
   }
-  note(`#${ch.name}: deleted the seed’s ${gone} post${gone === 1 ? '' : 's'}, to post again`)
+  return [...names]
 }
+/** How many real people have voted in a message's poll: everyone counted but the cast (each asked for their own votes, as an anonymous poll names nobody), and the host where the seed has them vote */
+async function voters(ctx: Ctx, channelId: string, m: Seen, line: Line | undefined) {
+  if (!m.poll?.total) return 0
+  let seeds = 0
+  for (const who of Object.values(ctx.people)) if ((await oneOf(ctx, who, channelId, m.id))?.poll?.myVotes?.length) seeds++
+  const yours = !!line && 'poll' in line && !!line.poll?.answers.some((a) => a.votes?.includes(SHOWCASE_HOST))
+  if (yours && (await oneOf(ctx, ctx.admin, channelId, m.id))?.poll?.myVotes?.length) seeds++
+  return Math.max(0, m.poll.total - seeds)
+}
+/**
+ * A thread a real person has replied or reacted in, with a line of the cast's the seed no longer has: the seed's lines
+ * there were changed since, and the old ones stay for the person's sake, so the new ones aren't added beside them.
+ * `root`: the message or post the thread hangs off (a page has none to react to).
+ */
+async function settled(ctx: Ctx, ch: ShowcaseChannel, channelId: string, of: ShowcaseMessage | ShowcasePost | ShowcasePage, thread: Seen[], root?: string) {
+  const lines = replyLines(ch, of)
+  if (!thread.some((r) => isCast(ctx, r.authorId) && !isLine(ctx, lines, r)) || lines.every((l) => findLine(ctx, l, thread, lines))) return false
+  if (thread.some((r) => !isSeeds(ctx, lines, r)) || (await reactors(ctx, thread, lines)).length) return true
+  const top = root && await oneOf(ctx, ctx.admin, channelId, root)
+  if (!top) return false
+  const seen = seenOf(top), line = of as ShowcaseMessage | ShowcasePost
+  return (await reactors(ctx, [seen], [line])).length > 0 || (await voters(ctx, channelId, seen, line)) > 0
+}
+const saySettled = (ch: ShowcaseChannel, what: string) => left.push(`#${ch.name}: ${what} has a real person’s replies or reactions and older lines of the seed’s under it, so the seed’s newer replies there weren’t added.`)
+
+/** Where the seed has replies that a lock kept out, and how many: said once each, at the end */
+const locked = new Map<string, number>()
+/** Sends one of the seed's replies. Null where a moderator locked the thread or the post, or turned its replies off: left out, and said */
+async function reply(ctx: Ctx, who: Person, channelId: string, parentId: string, body: Record<string, unknown>, where: string): Promise<string | null> {
+  try { return await send(who, { channelId, parentId, ...body }) } catch (e) {
+    if (!(e instanceof SendRefused)) throw e
+    // (replies turned off on a pinned message have no code of their own: the message says so)
+    const off = async () => (await must(ctx.admin, 'GET', `${ctx.base}/channels/${channelId}/messages?around=${parentId}&limit=5`)).messages?.find((m: Json) => m.id === parentId)?.repliesLocked
+    if (e.code !== 'THREAD_LOCKED' && !await off()) throw e
+    locked.set(where, (locked.get(where) ?? 0) + 1)
+    return null
+  }
+}
+
+// ---------------------------------------------------------------- --rewrite
+/** The posts left up for that, by channel: said in one line each, at the end */
+const unsure = new Map<string, string[]>()
+/** What --rewrite leaves up until the video in its newer version has been taken: the seed's id, and what's there */
+const replacing = new Map<string, Seen>()
+
+/**
+ * Deletes one of the seed's posts and the seed's replies under it. Not when a real person replied there, reacted to any
+ * of it or voted in its poll, as all that would go with it: it stays as it is, and is named
+ */
+async function takeDown(ctx: Ctx, ch: ShowcaseChannel, channelId: string, m: Seen, of: ShowcaseMessage | ShowcasePost | undefined, check = false) {
+  const lines = replyLines(ch, of)
+  const look = async () => {
+    const thread = await threadOf(ctx, channelId, m.id)
+    // A reply the server's filters hold for a moderator is under it too
+    const { held = [] } = await must(ctx.admin, 'GET', `${ctx.base}/held`)
+    const theirs = thread.filter((r) => !isSeeds(ctx, lines, r)), mine = theirs.filter((r) => r.authorId === ctx.host.id)
+    const names = [...new Set([
+      ...theirs.map((r) => (r.authorId === ctx.host.id ? 'you' : r.by)),
+      ...held.filter((h: Json) => h.parentId === m.id && !isCast(ctx, h.author?.id)).map((h: Json) => `${h.author?.name} (a reply waiting for a moderator)`),
+    ])]
+    const now = await oneOf(ctx, ctx.admin, channelId, m.id)
+    const top = now ? seenOf(now) : m
+    const reacted = await reactors(ctx, [top, ...thread.filter((r) => isSeeds(ctx, lines, r))], [...(of ? [of] : []), ...lines])
+    const voted = await voters(ctx, channelId, top, of)
+    if (names.length || reacted.length || voted) {
+      const some = (who: string[]) => `${who.slice(0, 5).join(', ')}${who.length > 5 ? ` and ${who.length - 5} more` : ''}`
+      const did = [names.length && `${some(names)} replied there`, reacted.length && `${some(reacted)} reacted there`, voted && `${voted === 1 ? 'one real person' : `${voted} real people`} voted in it`].filter(Boolean).join('; ')
+      const gone = [names.length && 'their replies then hang off a deleted post', (reacted.length || voted) && 'their reactions and votes go with it'].filter(Boolean).join(', and ')
+      const older = mine.length && lines.some((l) => l.by === SHOWCASE_HOST) ? ` If your ${quote(ctx, wordsOf(mine[0]))} there is an older line of the seed’s, delete that one first.` : ''
+      left.push(`#${ch.name}: ${nameOf(ctx, m)} stays as it is, with what’s under it: ${did}.${of ? ` To put the seed’s in its place, delete it in the app and run this again: ${gone}.${older}` : ' The seed no longer has it in those words, so its newer version, if it has one, is posted as well.'}`)
+      return null
+    }
+    // As many as the list gives: there may be more it doesn't say
+    if (held.length >= HELD_LISTED) { unsure.set(ch.name, [...(unsure.get(ch.name) ?? []), nameOf(ctx, m)]); return null }
+    return thread
+  }
+  const thread = await look()
+  if (!thread) return null
+  if (check) return 0
+  // Its replies first, so a run stopped in between finds the post and adds what's missing under it
+  for (const r of thread) await must(ctx.admin, 'DELETE', `${ctx.base}/channels/${channelId}/messages/${r.id}`)
+  // Someone may have replied or reacted meanwhile: it stays after all, and the cast's replies are added to it again
+  if (thread.length && !await look()) return null
+  await must(ctx.admin, 'DELETE', `${ctx.base}/channels/${channelId}/messages/${m.id}`)
+  return thread.length + 1
+}
+
+/**
+ * --rewrite: the seed's own posts here go (the cast's, and the host's in the seed's words), to be posted again. One a
+ * real person replied under, reacted to or voted in stays, and one whose new version has a video waits until the instance has taken it. Pages
+ * are changed in place (postPages).
+ */
+async function rewrite(ctx: Ctx, ch: ShowcaseChannel, channelId: string) {
+  if (ch.type === 'pages') return
+  let gone = 0
+  const yours: Seen[] = []
+  for (const m of await topLevel(ctx, channelId)) {
+    const of = topLines(ch).find((l) => matches(ctx, l, m)) ?? topLines(ch).find((l) => sameWords(ctx, l, m))
+    if (!isCast(ctx, m.authorId) && !(of && m.authorId === ctx.host.id)) {
+      // (a line an overlay's words are about to take the place of is the seed's still)
+      if (m.authorId === ctx.host.id && !isLine(ctx, ch.messages ?? [], m)) yours.push(m)
+      continue
+    }
+    const waits = !!of && hasVideo(of) && !replacing.has(of.id)
+    const n = await takeDown(ctx, ch, channelId, m, of, waits)
+    if (n === null) continue
+    if (waits) replacing.set(of!.id, m)
+    gone += n
+  }
+  if (gone) note(`#${ch.name}: deleted ${gone} of the seed’s posts and replies, to post again`)
+  // What the one running this wrote can't be told from a line of theirs the seed had in other words: both stay, and are named
+  if (yours.length) left.push(`#${ch.name}: ${yours.length === 1 ? 'a post of yours there isn’t one of the seed’s lines, so it stays' : `${yours.length} posts of yours there aren’t the seed’s lines, so they stay`}: ${yours.slice(0, 5).map((m) => quote(ctx, wordsOf(m))).join(', ')}${yours.length > 5 ? ` and ${yours.length - 5} more` : ''}. If the seed had ${yours.length === 1 ? 'it' : 'one'} before you changed its words, delete it in the app.`)
+}
+
+/**
+ * One of the seed's posts, made: its files first. With an older one in its place (--rewrite), that one goes once the
+ * files are up; when they can't be, or someone has just replied there, it stays and is the one that's there.
+ */
+async function postNew(ctx: Ctx, ch: ShowcaseChannel, channelId: string, m: ShowcaseMessage | ShowcasePost, body: Record<string, unknown>, under?: { id: string; where: string }) {
+  const who = authorOf(ctx, m.by), old = replacing.get(m.id)
+  replacing.delete(m.id)
+  const carried = await attachOrSay(ctx, who, ch, channelId, m, old)
+  if (!carried) return old ? { old } : null
+  if (old && await takeDown(ctx, ch, channelId, old, m) === null) {
+    await unattach(who, carried.attachmentIds ?? [])
+    return { old }
+  }
+  if (!under) return { id: await send(who, { channelId, ...body, ...carried }) }
+  const id = await reply(ctx, who, channelId, under.id, { ...body, ...carried }, under.where)
+  if (!id) await unattach(who, carried.attachmentIds ?? [])
+  return id ? { id } : null
+}
+
+// ---------------------------------------------------------------- forwards
+/** How long a forward waits for the video it carries to be prepared (seconds; the tests set it) */
+const VIDEO_WAIT = Number(process.env.SHOWCASE_VIDEO_WAIT_SECONDS) || 600
+
+/** Forwards an earlier message, once its video (if it has one) is prepared. Null when there's nothing to forward or the waiting ran out: left out, and said */
+async function forward(ctx: Ctx, ch: ShowcaseChannel, channelId: string, m: ShowcaseMessage) {
+  const of = m.forward!.of
+  const not = (why: string) => { left.push(`#${ch.name}: ${m.id} wasn’t posted, as ${why}`); return null }
+  const source = ctx.real[of]
+  if (!source) return not(`${of}, which it forwards, isn’t posted.`)
+  // Where it is, to read how its video is getting on: in its channel, or in a thread there
+  const from = channelsOf(ctx.seed).find((c) => [...topLines(c), ...replyLines(c)].some((l) => l.id === of))!
+  const line = from.messages?.find((l) => l.id === of)
+  const at = `${ctx.base}/channels/${ctx.channels.get(from.name)!.id}/messages`
+  const states = async () => {
+    const list = line?.thread ? (await must(ctx.admin, 'GET', `${at}/${ctx.real[line.thread]}/thread`)).replies : (await must(ctx.admin, 'GET', `${at}?around=${source}&limit=5`)).messages
+    return list.map(seenOf).find((x: Seen) => x.id === source)?.states ?? []
+  }
+  const until = Date.now() + VIDEO_WAIT * 1000
+  for (let told = false; ; ) {
+    const now: string[] = await states()
+    if (now.includes('failed')) return not(`this instance couldn’t prepare the video in ${of}, which it forwards. Try that video in another format, then run this again with --rewrite ${from.name}${from.name === ch.name ? '' : ` --rewrite ${ch.name}`}.`)
+    let wait = 2000
+    if (!now.includes('preparing')) {
+      const r = await http(authorOf(ctx, m.by), 'POST', `/api/messages/${source}/forward`, { to: [channelId], note: textOf(ctx, m.text) })
+      const done = r.json?.results?.[0]
+      if (done?.messageId) return done.messageId as string
+      // Started again since, or sending too fast: the same waiting
+      if (['RATE_LIMITED', 'SLOW_MODE'].includes(done?.code)) wait = 10_000
+      else if (r.json?.code !== 'VIDEO_PREPARING') throw new Error(`${m.id} couldn’t be forwarded: ${r.status} ${JSON.stringify(r.json)?.slice(0, 300)}`)
+    }
+    if (Date.now() + wait > until) return not(`the video in ${of}, which it forwards, wasn’t ready after ${VIDEO_WAIT < 120 ? `${VIDEO_WAIT} seconds` : `${Math.round(VIDEO_WAIT / 60)} minutes`}. Run this again once it is.`)
+    if (!told) { say(`    (${m.id} waits while the video it forwards is prepared)`); told = true }
+    await sleep(wait)
+  }
+}
+
+/** The words of the message a thread of the seed's hangs off */
+const threadWords = (ctx: Ctx, ch: ShowcaseChannel, id: string) => { const of = ch.messages!.find((l) => l.id === id)!; return of.poll?.question ?? (textOf(ctx, of.text) || 'a post with no words') }
 
 async function postMessages(ctx: Ctx, ch: ShowcaseChannel, channelId: string) {
   const existing = await topLevel(ctx, channelId)
-  const threads = new Map<string, Seen[]>()
+  const threads = new Map<string, { replies: Seen[]; settled: boolean }>()
   let added = 0
   for (const m of ch.messages ?? []) {
+    if (m.thread && without.has(m.thread)) { without.add(m.id); continue }
     const who = authorOf(ctx, m.by)
     const parent = m.thread ? ctx.real[m.thread] : undefined
     if (m.thread && !parent) throw new Error(`#${ch.name}: ${m.id}’s thread (${m.thread}) isn’t there`)
-    let pool: Seen[] = existing
+    let pool: Seen[] = existing, lines: Line[] = topLines(ch), kept = false
     if (parent) {
-      if (!threads.has(parent)) threads.set(parent, await threadOf(ctx, channelId, parent))
-      pool = threads.get(parent)!
+      const of = topLines(ch).find((l) => l.id === m.thread)!
+      if (!threads.has(parent)) {
+        const replies = await threadOf(ctx, channelId, parent)
+        threads.set(parent, { replies, settled: await settled(ctx, ch, channelId, of, replies, parent) })
+        if (threads.get(parent)!.settled) saySettled(ch, of.id)
+      }
+      pool = threads.get(parent)!.replies
+      kept = threads.get(parent)!.settled
+      lines = replyLines(ch, of)
     }
-    let found = pool.find((s) => matches(ctx, m, s, fileNamesOf(m.files)))
+    let found = replacing.has(m.id) ? undefined : findLine(ctx, m, pool, lines)
     // An overlay's line in place of one of the seed's: posted already with the seed's words, it's edited to the overlay's
     const was = replacedText.get(m.id)
     if (!found && was && !m.poll && !m.forward && !m.files) {
-      const old = pool.find((s) => matches(ctx, { ...m, text: was }, s, ''))
+      const old = pool.find((s) => matches(ctx, { ...m, text: was }, s))
       if (old) {
         await must(who, 'PATCH', `${ctx.base}/channels/${channelId}/messages/${old.id}`, { content: textOf(ctx, m.text) })
         note(`#${ch.name}: ${m.id} edited to the overlay’s words`)
         found = old
       }
     }
+    if (!found && kept) { without.add(m.id); continue }
     let id = found?.id
     if (!id) {
       if (m.forward) {
-        const source = ctx.real[m.forward.of]
-        if (!source) throw new Error(`${m.id} forwards ${m.forward.of}, which isn’t there`)
-        await must(who, 'POST', `/api/messages/${source}/forward`, { to: [channelId], note: textOf(ctx, m.text) })
-        // The forward's id: the newest message here by its author
-        const latest = (await must(ctx.admin, 'GET', `${ctx.base}/channels/${channelId}/messages?limit=5`)).messages.filter((x: Json) => (x.author?.id ?? x.authorId) === who.id && x.forward)
-        id = latest[latest.length - 1]?.id
+        const forwarded = await forward(ctx, ch, channelId, m)
+        if (!forwarded) { without.add(m.id); continue }
+        id = forwarded
       } else if (m.poll) {
         id = await send(who, { channelId, content: '', poll: { question: m.poll.question, answers: m.poll.answers.map((a) => ({ text: a.text, ...(a.emoji && { emoji: a.emoji }) })), multiple: !!m.poll.multiple, minutes: (m.poll.days ?? 7) * 1440 } })
       } else {
-        id = await send(who, { channelId, content: textOf(ctx, m.text), ...(parent && { parentId: parent }), ...(await attach(ctx, who, channelId, m.files)) })
+        const posted = await postNew(ctx, ch, channelId, m, { content: textOf(ctx, m.text) }, parent ? { id: parent, where: `#${ch.name}: ${quote(ctx, threadWords(ctx, ch, m.thread!))}` } : undefined)
+        if (!posted) { without.add(m.id); continue }
+        found = posted.old
+        id = posted.id ?? posted.old!.id
       }
-      added++
+      if (!found) added++
     }
-    if (!id) throw new Error(`#${ch.name}: ${m.id} wasn’t found after it was posted`)
     ctx.real[m.id] = id
     await react(ctx, id, m.reactions)
     if (m.poll) {
@@ -488,18 +745,27 @@ async function postPosts(ctx: Ctx, ch: ShowcaseChannel, channelId: string) {
     const who = authorOf(ctx, p.by)
     const found = posts.find((x) => x.title === p.title && x.author?.id === who.id)
     let id = found?.id
-    if (!id) {
-      id = await send(who, { channelId, title: p.title, content: textOf(ctx, p.text), tagIds: (p.tags ?? []).map((t) => tagIds[t]).filter(Boolean), ...(await attach(ctx, who, channelId, p.files)) })
-      added++
+    if (!id || replacing.has(p.id)) {
+      const posted = await postNew(ctx, ch, channelId, p, { title: p.title, content: textOf(ctx, p.text), tagIds: (p.tags ?? []).map((t) => tagIds[t]).filter(Boolean) })
+      if (!posted) { for (const x of [p, ...(p.replies ?? [])]) without.add(x.id); continue }
+      id = posted.id ?? posted.old!.id
+      if (posted.id) added++
     }
     ctx.real[p.id] = id
     await react(ctx, id, p.reactions)
-    if (p.pin && !(found?.pinned || found?.pinnedAt)) await must(ctx.admin, 'PATCH', `${forum}/posts/${id}`, { pinned: true })
-    const thread = found ? await threadOf(ctx, channelId, id) : []
+    if (p.pin && !(id === found?.id && (found.pinned || found.pinnedAt))) await must(ctx.admin, 'PATCH', `${forum}/posts/${id}`, { pinned: true })
+    const thread = id === found?.id ? await threadOf(ctx, channelId, id) : []
+    const kept = await settled(ctx, ch, channelId, p, thread, id)
+    if (kept) saySettled(ch, `“${p.title}”`)
     for (const r of p.replies ?? []) {
       const rWho = authorOf(ctx, r.by)
-      let rid = thread.find((s) => matches(ctx, r, s, ''))?.id
-      if (!rid) { rid = await send(rWho, { channelId, content: textOf(ctx, r.text), parentId: id }); replies++ }
+      let rid = thread.find((s) => matches(ctx, r, s))?.id
+      if (!rid && kept) { without.add(r.id); continue }
+      if (!rid) {
+        rid = await reply(ctx, rWho, channelId, id, { content: textOf(ctx, r.text) }, `#${ch.name}: “${p.title}”`) ?? undefined
+        if (!rid) { without.add(r.id); continue }
+        replies++
+      }
       ctx.real[r.id] = rid
       await react(ctx, rid, r.reactions)
     }
@@ -507,40 +773,76 @@ async function postPosts(ctx: Ctx, ch: ShowcaseChannel, channelId: string) {
   if (added || replies) note(`#${ch.name}: ${added} post${added === 1 ? '' : 's'}, ${replies} repl${replies === 1 ? 'y' : 'ies'}`)
 }
 
+const PICTURE = /!\[[^\]]*\]\(([^)\s]+)\)/g
+/** A page's text as the seed has it, saved as a new version: its pictures uploaded to the page first, and pointed at */
+async function savePage(ctx: Ctx, url: string, page: Json, p: ShowcasePage) {
+  const who = authorOf(ctx, p.by)
+  let md = textOf(ctx, p.text)
+  for (const file of new Set([...p.text.matchAll(PICTURE)].map((m) => m[1]))) {
+    const pic = await picture(file)
+    const { file: stored } = await upload(who, `${url}/${page.id}/files`, pic.bytes, pic.filename, pic.type)
+    md = md.split(`](${file})`).join(`](${stored.url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`)
+  }
+  return (await must(who, 'PUT', `${url}/${page.id}`, { title: p.title, content: md, baseVersion: page.version })).page
+}
+
 async function postPages(ctx: Ctx, ch: ShowcaseChannel, channelId: string) {
   const url = `/api/channels/${channelId}/pages`
   const { pages: have = [] } = await must(ctx.admin, 'GET', url)
-  let added = 0, replies = 0
+  let added = 0, replies = 0, changed = 0, gone = 0
+  // A page's own text while its pictures go up: one that still says only this is a run's that was stopped there
+  const UNFINISHED = '…'
   for (const p of ch.pages ?? [] as ShowcasePage[]) {
-    const who = authorOf(ctx, p.by)
-    let page = have.find((x: { title: string }) => x.title.toLowerCase() === p.title.toLowerCase())
-    if (page) page = (await must(ctx.admin, 'GET', `${url}/${page.id}`)).page
-    else {
-      const pictures = [...p.text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map((m) => m[1])
-      page = (await must(who, 'POST', url, { title: p.title, content: pictures.length ? '…' : textOf(ctx, p.text) })).page
-      if (pictures.length) {
-        let md = textOf(ctx, p.text)
-        for (const file of new Set(pictures)) {
-          const pic = await picture(file)
-          const { file: stored } = await upload(who, `${url}/${page.id}/files`, pic.bytes, pic.filename, pic.type)
-          md = md.split(`](${file})`).join(`](${stored.url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`)
-        }
-        const current = (await must(who, 'GET', `${url}/${page.id}`)).page
-        page = (await must(who, 'PUT', `${url}/${page.id}`, { title: p.title, content: md, baseVersion: current.version })).page ?? current
+    const listed = have.find((x: { title: string }) => x.title.toLowerCase() === p.title.toLowerCase())
+    let page = listed && (await must(ctx.admin, 'GET', `${url}/${listed.id}`)).page
+    const pictures = p.text.match(PICTURE)?.length ?? 0
+    // Only a page the cast or the one running this saved last is the seed's to change: one a real member has edited stays
+    const ours = !!page?.updatedBy && (isCast(ctx, page.updatedBy.id) || page.updatedBy.id === ctx.admin.id)
+    const unfinished = ours && page.content.trim() === UNFINISHED
+    if (page && REWRITE.has(ch.name) && !ours) left.push(`#${ch.name}: the page “${page.title}” stays as it is, as ${page.updatedBy?.name ?? 'a deleted account'} saved it last. To put the seed’s in its place, save it once yourself (its History keeps what they wrote) and run this again.`)
+    else if (page && (REWRITE.has(ch.name) || unfinished)) {
+      const was = await threadOf(ctx, channelId, page.threadRootId)
+      const lines = replyLines(ch, p)
+      const older = async () => { for (const r of was) if (isCast(ctx, r.authorId) && !isLine(ctx, lines, r) && !(await reactors(ctx, [r], lines)).length) { await must(ctx.admin, 'DELETE', `${ctx.base}/channels/${channelId}/messages/${r.id}`); gone++ } }
+      try {
+        // In place, as a new version: its comments stay, and its History has the text before
+        if (pictures || page.title !== p.title || page.content.trim() !== textOf(ctx, p.text)) { page = await savePage(ctx, url, page, p); changed++ }
+        await older()
+      } catch (e) {
+        if (!(e instanceof Answered)) throw e
+        if (e.code === 'PAGE_FILES_FULL') {
+          // Never made again in its place, whoever has been there: its History and what waits for a moderator would go with it
+          left.push(`#${ch.name}: the page “${page.title}” keeps its text and its pictures: it holds as many pictures as a page may, its earlier versions’ among them. To have the seed’s, delete it in the app (its comments and its History go with it) and run this again.`)
+          await older()
+        } else if (e.status === 423 || e.status === 409) left.push(`#${ch.name}: the page “${page.title}” stays as it is, as someone is editing it now. Run this again with --rewrite ${ch.name} once they’re done.`)
+        else throw e
       }
+    }
+    if (!page) {
+      page = (await must(authorOf(ctx, p.by), 'POST', url, { title: p.title, content: pictures ? UNFINISHED : textOf(ctx, p.text) })).page
+      if (pictures) page = await savePage(ctx, url, page, p)
       added++
     }
     const root = page.threadRootId
     ctx.real[p.id] = root
     if (!root) continue
     const thread = await threadOf(ctx, channelId, root)
+    const kept = await settled(ctx, ch, channelId, p, thread)
+    if (kept) saySettled(ch, `the page “${p.title}”`)
     for (const r of p.replies ?? []) {
-      let rid = thread.find((s) => matches(ctx, r, s, ''))?.id
-      if (!rid) { rid = await send(authorOf(ctx, r.by), { channelId, content: textOf(ctx, r.text), parentId: root }); replies++ }
+      let rid = thread.find((s) => matches(ctx, r, s))?.id
+      if (!rid && kept) { without.add(r.id); continue }
+      if (!rid) {
+        rid = await reply(ctx, authorOf(ctx, r.by), channelId, root, { content: textOf(ctx, r.text) }, `#${ch.name}: the discussion of the page “${p.title}”`) ?? undefined
+        if (!rid) { without.add(r.id); continue }
+        replies++
+      }
       ctx.real[r.id] = rid
       await react(ctx, rid, r.reactions)
     }
   }
+  if (changed) note(`#${ch.name}: ${changed} page${changed === 1 ? '' : 's'} changed in place, with ${changed === 1 ? 'its' : 'their'} comments kept`)
+  if (gone) note(`#${ch.name}: deleted ${gone} of the cast’s older comments`)
   if (added || replies) note(`#${ch.name}: ${added} page${added === 1 ? '' : 's'}, ${replies} repl${replies === 1 ? 'y' : 'ies'}`)
 }
 
@@ -652,12 +954,15 @@ async function tidyChannels(ctx: Ctx) {
       const id = ctx.channels.get(ch.name)?.id
       if (!id) continue
       ordered.push(id)
-      if (category) parents[id] = category.id
+      if (category && list.find((c) => c.id === id)?.parentId !== category.id) parents[id] = category.id
     }
   }
   for (const c of byPosition) if (!ordered.includes(c.id)) ordered.push(c.id)
   if (ordered.join() !== byPosition.map((c) => c.id).join()) {
-    await must(ctx.admin, 'PUT', `${ctx.base}/channels/order`, { channelIds: ordered, parents })
+    // (five moves between categories at a time, as a later version takes no more in one reorder. They're in place already, as
+    // a rule: main() puts each channel in its category first)
+    const moves = Object.entries(parents)
+    for (let i = 0; i === 0 || i < moves.length; i += 5) await must(ctx.admin, 'PUT', `${ctx.base}/channels/order`, { channelIds: ordered, parents: Object.fromEntries(moves.slice(i, i + 5)) })
     note('the channels in the seed’s order')
   }
 }
@@ -738,7 +1043,7 @@ async function backdate(ctx: Ctx) {
     const ours = new Set(Object.values(ctx.real))
     // A forward comes after what it forwards: seed id -> the forwarded message's seed id
     const forwards = new Map<string, string>()
-    for (const ch of channelsOf(ctx.seed)) for (const m of ch.messages ?? []) if (m.forward) forwards.set(ctx.real[m.id], ctx.real[m.forward.of])
+    for (const ch of channelsOf(ctx.seed)) for (const m of ch.messages ?? []) if (m.forward && ctx.real[m.id]) forwards.set(ctx.real[m.id], ctx.real[m.forward.of])
     const when = new Map<string, number>()
     const end = Date.now() - 20 * 60_000
     /** n times between two instants, in order, at waking hours mostly, a minute apart at least */
@@ -892,7 +1197,7 @@ async function main() {
     if (spamWasOn) {
       state.spamBase = base
       await http(admin, 'PATCH', `${base}/safety`, { spamLimits: false })
-    }
+    } else left.push('The server’s spam limits are off, and this run left them so. If you didn’t turn them off, a run that was killed did: turn them on in Server settings → Safety.')
 
     try {
       // ---------------------------------------------------------- roles and emoji
@@ -1019,9 +1324,12 @@ async function main() {
       if (!isPublic) left.push(`The tour video (${seed.video.file}) goes on a public server’s page: once it’s public, run this again.`)
       else if (!tour) {
         const bytes = readChecked(files.get(seed.video.file)!)
-        await upload(admin, `${base}/tour`, bytes, path.basename(seed.video.file), seed.video.file.endsWith('.webm') ? 'video/webm' : 'video/mp4')
-        note('the tour video')
-        if (seed.video.poster_at !== undefined) left.push(`The tour video’s poster: pick the frame at ${seed.video.poster_at}s in Server settings → Overview → Search and sharing.`)
+        const up = await upload(admin, `${base}/tour`, bytes, path.basename(seed.video.file), seed.video.file.endsWith('.webm') ? 'video/webm' : 'video/mp4').then(() => true, (e) => {
+          if (!(e instanceof VideoRefused)) throw e
+          left.push(`The tour video wasn’t put up, as this instance couldn’t take it: “${e.message}” Run this again once it can.`)
+        })
+        if (up) note('the tour video')
+        if (up && seed.video.poster_at !== undefined) left.push(`The tour video’s poster: pick the frame at ${seed.video.poster_at}s in Server settings → Overview → Search and sharing.`)
       }
     }
 
@@ -1038,6 +1346,9 @@ async function main() {
       }
     }
 
+    for (const [where, n] of locked) left.push(`${where} is locked, or its replies are turned off, so ${n === 1 ? 'one of the seed’s replies there wasn’t added' : `${n} of the seed’s replies there weren’t added`}. Unlock it in the app and run this again to have ${n === 1 ? 'it' : 'them'}.`)
+    for (const [ch, posts] of unsure) left.push(`#${ch}: ${posts.slice(0, 5).join(', ')}${posts.length > 5 ? ` and ${posts.length - 5} more` : ''} ${posts.length === 1 ? 'stays as it is' : 'stay as they are'}: ${HELD_LISTED} messages or more wait for a moderator on this server, too many for this run to see whether one is a reply there. Answer some (the server’s Reports → Held), then run this again with --rewrite ${ch}.`)
+
     if (has('backdate')) { say('· backdating'); await backdate(ctx) }
 
     // ------------------------------------------------------------ the summary
@@ -1047,8 +1358,8 @@ async function main() {
     say(`open it     ${ORIGIN}/channels/${S}`)
     say(`cast        ${Object.values(people).map((p) => p.name).join(', ')} (demo accounts)`)
     say(`made or changed this run (${made.length})${made.length ? '' : ': nothing, it was all there'}`)
-    for (const m of made) say(`  + ${m}`)
-    if (left.length) { say(`left for you (${left.length})`); for (const l of left) say(`  - ${l}`) }
+    for (const m of made) say(`  + ${shown(m)}`)
+    if (left.length) { say(`left for you (${left.length})`); for (const l of left) say(`  - ${shown(l)}`) }
     say('to remove it (development): the same command with --reset')
   } finally {
     await cleanup()
@@ -1113,7 +1424,7 @@ main().then(async () => {
   process.exit(state.stopped ?? 0)
 }, async (err) => {
   // Stopped: what failed after is the stop's doing (a socket closed, a token revoked); the stop says so itself
-  if (!state.stopped) console.error(`\nshowcase: ${err instanceof Refused ? err.message : err?.stack ?? err}`)
+  if (!state.stopped) console.error(eachShown(`\nshowcase: ${err instanceof Refused ? err.message : err?.stack ?? err}`))
   await cleanup().catch(() => {})
   process.exit(state.stopped ?? 1)
 })

@@ -28,7 +28,7 @@ export const hostGrants = pgTable('host_grants', {
   endedToRoleId: uuid('ended_to_role_id').references(() => instanceRoles.id, { onDelete: 'set null' }),
   // Ended because the Host above them lost it with "They become Users too"
   endedChain: boolean('ended_chain').notNull().default(false),
-}, (t) => [index('host_grants_by_idx').on(t.byId)])
+}, (t) => [index('host_grants_by_idx').on(t.byId), index('host_grants_ended_by_idx').on(t.endedById).where(sql`ended_by_id is not null`), index('host_grants_ended_from_role_idx').on(t.endedFromRoleId).where(sql`ended_from_role_id is not null`), index('host_grants_ended_to_role_idx').on(t.endedToRoleId).where(sql`ended_to_role_id is not null`)]) // (0185)
 
 // Ask to host: one open request a person (the partial unique index), the note (300 characters), the answer with an
 // optional reply, and when the Dashboard's line showed a decline. Withdrawn ones are kept as such (no wait after them).
@@ -47,6 +47,8 @@ export const hostRequests = pgTable('host_requests', {
 }, (t) => [
   uniqueIndex('host_requests_open_idx').on(t.userId).where(sql`${t.status} = 'open'`),
   index('host_requests_status_idx').on(t.status, t.createdAt),
+  index('host_requests_answered_by_idx').on(t.answeredById).where(sql`answered_by_id is not null`), // (0185)
+  index('host_requests_user_idx').on(t.userId), // (0185)
 ])
 
 // Hosts invite Hosts: each host invite a Host makes, counted in the calendar month it was made. One that expires, is
@@ -58,4 +60,4 @@ export const hostInviteCounts = pgTable('host_invite_counts', {
   inviteId: uuid('invite_id').references(() => invites.id, { onDelete: 'set null' }),
   countedAt: timestamp('counted_at', { withTimezone: true }).notNull().defaultNow(),
   usedAt: timestamp('used_at', { withTimezone: true }),
-}, (t) => [index('host_invite_counts_user_idx').on(t.userId, t.countedAt)])
+}, (t) => [index('host_invite_counts_user_idx').on(t.userId, t.countedAt), index('host_invite_counts_invite_idx').on(t.inviteId).where(sql`invite_id is not null`)]) // (0185)

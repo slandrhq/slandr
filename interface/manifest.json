@@ -1,8 +1,8 @@
 {
-  "slandr": "1.0.0",
-  "released": "2026-12-18",
+  "slandr": "1.0.1",
+  "released": "2026-12-21",
   "pluginApi": "1.0.0",
-  "interface": "1.0.0",
+  "interface": "1.0.1",
   "entryPoints": [
     {
       "name": "@slandr/plugin/server",

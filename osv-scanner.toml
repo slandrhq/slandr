@@ -46,23 +46,7 @@ id = "GHSA-mrhx-c7xc-m3w5"
 ignoreUntil = 2027-02-05
 reason = "zod@3.25.76: Zod 3.25.76 (server, shared, client): the zod 3 line has no fix (4.6.6 is the first fixed release); every array the API takes has a .max() since 0.10.0 F2 (S17). The zod 4 copies (Better Auth, and the Anthropic SDK the translation scripts use) are 4.6.7. The move to zod 4 is a batch of its own. Read again at the date."
 
-# Development, build and test only (4)
-# esbuild enables any website to send any requests to the development server and read the response
-[[IgnoredVulns]]
-id = "GHSA-67mh-4wv8-2f99"
-ignoreUntil = 2026-12-31
-reason = "esbuild@0.18.20: Development, build and test only: esbuild 0.18.20 under drizzle-kit 0.31's loader (@esbuild-kit), its development server's advisory; drizzle-kit is the server's development dependency (Better Auth also names it as an optional peer; the server image leaves it out, prune-deploy.mjs), and it only generates migrations. The fixes are in versions the tools named don't take yet (esbuild 0.25 for drizzle-kit's 0.18, esbuild 0.28); Dependabot proposes them once it runs. Read again at the date."
-# picomatch vulnerable to ReDoS through single-branch repeated extglobs
-[[IgnoredVulns]]
-id = "GHSA-fc5q-39xc-vjpf"
-ignoreUntil = 2026-12-31
-reason = "picomatch@2.3.2 picomatch@4.0.7: Development, build and test only: picomatch 2.3.2 (tailwindcss 3's chokidar, micromatch and fast-glob); picomatch 4.0.7 (vite 7, tinyglobby under typescript-eslint and sucrase). Nothing in a production install takes it (pnpm why --prod: none), and the globs it parses come from the repository's own configs, not from people. No fixed release yet (4.0.7 is the newest and affected). Read again at the date."
-# esbuild allows arbitrary file read when running the development server on Windows
-[[IgnoredVulns]]
-id = "GHSA-g7r4-m6w7-qqqr"
-ignoreUntil = 2026-12-31
-reason = "esbuild@0.27.7: Development, build and test only: esbuild 0.27.7 (tsx, and the server's and the backup service's builds), its development server's advisory; nothing runs esbuild's serve. The fixes are in versions the tools named don't take yet (esbuild 0.25 for drizzle-kit's 0.18, esbuild 0.28); Dependabot proposes them once it runs. Read again at the date."
-
+# Development, build and test only (1)
 # glob: absolute ignore pattern silently bypassed when the root/cwd path contains braces
 [[IgnoredVulns]]
 id = "GHSA-c6wh-w8c3-cv3g"

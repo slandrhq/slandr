@@ -26,6 +26,7 @@ export const badges = pgTable('badges', {
   uniqueIndex('badges_builtin_idx').on(t.builtin).where(sql`builtin IS NOT NULL`),
   uniqueIndex('badges_name_idx').using('btree', sql`coalesce(${t.serverId}::text, 'instance')`, sql`lower(${t.name})`),
   index('badges_server_idx').on(t.serverId),
+  index('badges_created_by_idx').on(t.createdBy).where(sql`created_by is not null`), // (0185)
 ])
 
 // A badge given by hand: when, by whom, and when its holder saw it (their dashboard's line). serverId is the badge's,
@@ -44,10 +45,11 @@ export const badgeHolders = pgTable('badge_holders', {
   primaryKey({ name: 'badge_holders_pk', columns: [t.badgeId, t.userId] }),
   foreignKey({ name: 'badge_holders_member_fk', columns: [t.userId, t.serverId], foreignColumns: [serverMembers.userId, serverMembers.serverId] }).onDelete('cascade'),
   index('badge_holders_user_idx').on(t.userId),
+  index('badge_holders_given_by_idx').on(t.givenBy).where(sql`given_by is not null`), // (0185)
 ])
 
 // A badge its holder keeps off their card (Profile → Your badges). Staff is shown whatever this says while it's theirs.
 export const badgeHidden = pgTable('badge_hidden', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   badgeId: uuid('badge_id').notNull().references(() => badges.id, { onDelete: 'cascade' }),
-}, (t) => [primaryKey({ name: 'badge_hidden_pk', columns: [t.userId, t.badgeId] })])
+}, (t) => [primaryKey({ name: 'badge_hidden_pk', columns: [t.userId, t.badgeId] }), index('badge_hidden_badge_idx').on(t.badgeId)]) // (0185)

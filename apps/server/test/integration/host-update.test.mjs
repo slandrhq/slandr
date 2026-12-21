@@ -16,6 +16,7 @@
 import path from 'node:path'
 import { createHmac, hkdfSync } from 'node:crypto'
 import { createRequire } from 'node:module'
+import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { BASE, REPO, check, finish, cleanupLeftovers, signUp, deleteAccount, http, connect, sleep, query, setRank, confirm, notConfirmed,
   envVar, takeOverEmail, restoreEmail, emailOn, inbox } from './helpers.mjs'
@@ -176,6 +177,38 @@ try {
     [cr.status, cr.json?.job?.kind, crDone?.status, crDone?.result?.latest, crDone?.result?.current])
   check('…an Admin, a member and nobody signed in can\'t ask', [403, 403, 401],
     [(await http(A.cookie, 'POST', '/api/instance/host/check-release')).status, (await http(U.cookie, 'POST', '/api/instance/host/check-release')).status, (await http(null, 'POST', '/api/instance/host/check-release')).status])
+
+  // ------------------------------------------------------------ the hourly sweep, while the helper is busy (1.0.1)
+  // The sweep as the server runs it (lib/versionCheck.ts), twice in one process with this server's settings: with another
+  // job in the host lane the first time, and with the lane free an hour later
+  await query(`update instance_settings set version_checked_at = null where id = 1`)
+  const [{ id: holding }] = await query(`insert into instance_jobs (lane, runner, kind, status, payload, started_at, heartbeat_at) values ('host', 'helper', 'logs', 'running', $1, now(), now()) returning id`, [{ expires: now() + 300 }])
+  const askedBefore = fake.seen.filter((r) => r.kv.op === 'check-release').length
+  const sweeps = spawnSync(`${REPO}/apps/server/node_modules/.bin/tsx`, ['--eval', `(async () => {
+    const { default: Redis } = await import('ioredis')
+    const { getDb } = await import('./src/db/index.ts')
+    const { sql } = await import('drizzle-orm')
+    const { sweepVersionCheck } = await import('./src/lib/versionCheck.ts')
+    const room = { emit() {} }, said = []
+    const app = { db: getDb(), redis: new Redis(process.env.REDIS_URL), io: { to: () => room, local: { to: () => room } },
+      log: { info: (...a) => said.push(a.at(-1)), warn: (...a) => said.push(a.at(-1)), error: (...a) => said.push(a.at(-1)) } }
+    const jobs = async () => (await app.db.execute(sql\`select count(*)::int n from instance_jobs where kind = 'check-release' and created_at > now() - interval '1 minute'\`)).rows[0].n
+    const before = await jobs()
+    await sweepVersionCheck(app)
+    const busy = await jobs() - before
+    await app.db.execute(sql\`update instance_jobs set status = 'done', finished_at = now() where id = \${process.argv.at(-1)}\`)
+    await sweepVersionCheck(app)
+    const free = await jobs() - before
+    await sweepVersionCheck(app)
+    console.log('sweeps ' + JSON.stringify([busy, free, await jobs() - before, said.filter((s) => /next sweep asks again/.test(s)).length]))
+    process.exit(0)
+  })()`, holding], { cwd: `${REPO}/apps/server`, encoding: 'utf8', timeout: 60_000, env: { ...process.env, HELPER_DIR: DIR, HOST_HELPER: '', RELEASES_TEST_ENDPOINTS: 'on', DATABASE_URL: envVar('DATABASE_URL'), REDIS_URL: envVar('REDIS_URL'), BETTER_AUTH_SECRET: envVar('BETTER_AUTH_SECRET') } })
+  const counted = JSON.parse(/^sweeps (.+)$/m.exec(sweeps.stdout ?? '')?.[1] ?? 'null')
+  if (!counted) console.log((sweeps.stderr ?? '').slice(-1500))
+  check('a daily check that finds the helper busy asks nothing, and the next sweep asks (once: the one after it doesn\'t)', [0, 1, 1, 1], counted)
+  check('…the helper took that question', true, await until(() => fake.seen.filter((r) => r.kv.op === 'check-release').length === askedBefore + 1))
+  await query(`update instance_jobs set status = 'done', finished_at = now() where id = $1 or (kind = 'check-release' and status in ('queued', 'running'))`, [holding])
+  await query(`update instance_settings set version_checked_at = now() where id = 1`)
 
   // ------------------------------------------------------------ Update now: who, and what it refuses
   check('an Admin, a member and nobody signed in can\'t update', [403, 403, 401],

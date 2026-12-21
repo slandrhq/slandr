@@ -22,6 +22,7 @@ import { socketT } from '../../lib/i18n.js'
 import { READINGS_BUSY, ReadingsBusy } from '../../lib/heavyTurns.js'
 import type { Translate } from '@slandr/shared'
 import { sayFailed, storeFailure } from '../../lib/stores.js'
+import { holdsNul } from '../../lib/longLists.js'
 
 export function registerMessageHandlers(
   io: Server,
@@ -37,7 +38,8 @@ export function registerMessageHandlers(
       return ack?.({ success: false, error: t("You're sending messages too fast. Wait a moment."), code: 'RATE_LIMITED' })
     }
     const result = SendMessageSchema.safeParse(data)
-    if (!result.success) {
+    // (a NUL anywhere in it, which the database can't keep, is refused as app.ts refuses one in a request: 1.0.1)
+    if (!result.success || holdsNul(result.data)) {
       return ack?.({ success: false, error: t('Invalid message data') })
     }
 

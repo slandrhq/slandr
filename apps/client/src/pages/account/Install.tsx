@@ -5,7 +5,7 @@ import { isIos, isStandalone, promptInstall, usePwaStore } from '../../lib/pwa'
 import { useInstanceStore } from '../../stores/instanceStore'
 import { known } from '../../lib/known'
 import { primaryButton, secondaryButton } from '../../components/ui/Modal'
-import { DESKTOP_SOURCE_INDEX, desktopHref, desktopPlatform, desktopSourceHref, useDesktopDownloads, type DesktopDownloads, type DesktopFile } from '../../lib/desktopDownloads'
+import { DESKTOP_SITE, DESKTOP_SOURCE_INDEX, desktopHref, desktopPlatform, desktopSourceHref, useDesktopDownloads, type DesktopDownloads, type DesktopFile } from '../../lib/desktopDownloads'
 import { fileSize } from '../../lib/uploads'
 import { useTouch } from '../../lib/media'
 import { PageHeader, sectionHeading } from '../../components/layout/SettingsPage'
@@ -147,7 +147,7 @@ const stepsHeading = 'mb-2.5 text-[15px] font-semibold'
  * use): On your phone first on every device (a phone gets its own steps, a
  * computer a QR code of this instance's address and both phones' steps), then
  * On your computer (the desktop app, then the browser's install as the smaller
- * choice; on a Mac, which has no desktop app yet, the browser's way leads; on a
+ * choice; where the instance has no packages, a line naming slandr.dev's; on a Mac, which has no desktop app yet, the browser's way leads; on a
  * phone, one line). Each says briefly why.
  */
 export function InstallSettings() {
@@ -215,6 +215,9 @@ export function InstallSettings() {
         ) : (
           <>
             {mac && <p className="mb-4 text-[15px] leading-relaxed text-ink-soft">{t('There’s no desktop app for the Mac yet. Your browser installs {{name}} as an app of its own:', { name })}</p>}
+            {!mac && downloads === null && (
+              <p className="mb-4 text-[15px] leading-relaxed text-ink-soft"><Trans t={t}>For Windows and Linux there’s a desktop app: download it from <a href={DESKTOP_SITE} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink underline-offset-2 hover:underline">{{ site: DESKTOP_SITE.replace('https://', '') }}</a>, and enter <strong className="break-all text-ink">{{ host: window.location.host }}</strong> when it asks where your Slandr is.</Trans></p>
+            )}
             {browserWay}
           </>
         )}

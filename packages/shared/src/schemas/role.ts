@@ -4,6 +4,8 @@ import { hasInvisible, readsAs } from '../lookalike.js'
 import { FILLED_IN_LATER, tk } from '../i18n/index.js'
 
 export const EVERYONE_ROLE = '@everyone'
+/** Roles in one server, @everyone included: what an import takes (ARCHIVE_LIMITS) and what Discord has */
+export const MAX_ROLES_PER_SERVER = 250
 
 export const RoleNameSchema = z
   .string()

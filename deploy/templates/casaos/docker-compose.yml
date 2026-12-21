@@ -27,7 +27,7 @@ services:
   # The backup image, with nothing of its own running: no network, no capabilities but giving the files to the server's
   # user (uid 1000) and reading Postgres's 0700 folder, a read-only filesystem.
   secrets:
-    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    image: ghcr.io/slandrhq/slandr-backup:1.0.1
     restart: 'no'
     network_mode: none
     entrypoint: ['/bin/sh', '-euc']
@@ -171,7 +171,7 @@ services:
     mem_limit: 256m
 
   server:
-    image: ghcr.io/slandrhq/slandr-server:1.0.0
+    image: ghcr.io/slandrhq/slandr-server:1.0.1
     restart: unless-stopped
     logging: *logging
     # The secrets from the secrets folder (Redis's in REDIS_URL, 0.10.0) and CLIENT_URL from BETTER_AUTH_URL, then the image's own command (migrations,
@@ -265,7 +265,7 @@ services:
   # The video service (0.10.0): ffmpeg and ffprobe for the server's videos, as a user of their own, with no network, no
   # secrets and only the work volume it shares with the server (deploy/compose.yml says more)
   video:
-    image: ghcr.io/slandrhq/slandr-video:1.0.0
+    image: ghcr.io/slandrhq/slandr-video:1.0.1
     restart: unless-stopped
     logging: *logging
     network_mode: none
@@ -280,7 +280,7 @@ services:
     mem_limit: 768m
 
   backup:
-    image: ghcr.io/slandrhq/slandr-backup:1.0.0
+    image: ghcr.io/slandrhq/slandr-backup:1.0.1
     restart: unless-stopped
     logging: *logging
     # No deploy/.env on CasaOS: the server's secret (which it checks the server's jobs with) and the database's password
@@ -296,7 +296,7 @@ services:
       STORAGE_DRIVER: disk
       BETTER_AUTH_PREVIOUS_SECRETS: ''
       BETTER_AUTH_ROTATED_AT: ''
-      SLANDR_TAG: 1.0.0
+      SLANDR_TAG: 1.0.1
       TZ: UTC
     volumes:
       - /DATA/AppData/$AppID/uploads:/uploads:ro
@@ -316,7 +316,7 @@ services:
     mem_limit: 256m
 
   web:
-    image: ghcr.io/slandrhq/slandr-web:1.0.0
+    image: ghcr.io/slandrhq/slandr-web:1.0.1
     restart: unless-stopped
     logging: *logging
     environment:
@@ -431,7 +431,7 @@ services:
   meter:
     restart: unless-stopped
     logging: *logging
-    image: ghcr.io/slandrhq/slandr-meter:1.0.0
+    image: ghcr.io/slandrhq/slandr-meter:1.0.1
     user: '1000:1000'
     environment:
       METER_API: http://server:3000
@@ -471,7 +471,7 @@ x-casaos:
   author: Candr Software LLC
   developer: Candr Software LLC
   category: Social
-  version: '1.0.0'
+  version: '1.0.1'
   icon: https://slandr.dev/favicon.svg
   tagline:
     en_US: A community chat you run yourself

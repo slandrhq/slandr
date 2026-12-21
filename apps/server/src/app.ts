@@ -2,7 +2,7 @@
 import { nodeEnvWasSet } from './lib/environment.js'
 import './lib/bigintJson.js'
 import { sql } from 'drizzle-orm'
-import { listTooLong } from './lib/longLists.js'
+import { holdsNul, listTooLong } from './lib/longLists.js'
 import { refreshAllCards } from './lib/serverCard.js'
 import serverRoutes from './routes/servers/index.js'
 import channelRoutes from './routes/channels/index.js'
@@ -296,8 +296,8 @@ async function buildApp() {
     return tooMany(fastify, reply, name, who, { code: 'TOO_MANY_REQUESTS' })
   })
 
-  // Server, channel, invite, role and message ids are UUIDs. Anything else can't exist, and letting
-  // it reach Postgres turns a bad URL into a 500 (invalid uuid syntax).
+  // Server, channel, invite, role and message ids are UUIDs (and reports', filters', polls', held messages', emoji's and
+  // pages'). Anything else can't exist, and letting it reach Postgres turns a bad URL into a 500 (invalid uuid syntax).
   fastify.decorateRequest('serverAccess', null)
   // Reports about a server's only moderator go to the Admins after changes made where no app is at hand (0.9.18)
   bindReports(fastify)
@@ -308,10 +308,24 @@ async function buildApp() {
       return reply.status(400).send({ error: request.t('Validation failed'), code: 'LIST_TOO_LONG' })
     }
     const params = request.params as Record<string, string> | undefined
-    for (const key of ['serverId', 'channelId', 'inviteId', 'roleId', 'messageId', 'reportId', 'filterId']) {
+    // A NUL in any part of the path (1.0.1) names nothing: Postgres can't hold it in text, so it would be a 500 (an
+    // account's id, a reset request's)
+    if (params && Object.values(params).some((v) => typeof v === 'string' && v.includes('\0'))) {
+      return reply.status(404).send({ error: request.t('Not found') })
+    }
+    // …nor can what's in a body or a query string be kept or looked up with one (1.0.1). A body read as text (a signed
+    // event's, LiveKit's) is left as it came, for its signature: its route parses it.
+    if (holdsNul(request.query) || (request.body && typeof request.body === 'object' && holdsNul(request.body))) {
+      return reply.status(400).send({ error: request.t('Validation failed') })
+    }
+    for (const key of ['serverId', 'channelId', 'inviteId', 'roleId', 'messageId', 'reportId', 'filterId', 'pollId', 'heldId', 'emojiId', 'pageId']) {
       if (params?.[key] !== undefined && !UUID.test(params[key])) {
         return reply.status(404).send({ error: request.t('Not found') })
       }
+    }
+    // A role named in a channel's permissions or access is a UUID too (a person there is their account's id, any text)
+    if (params?.kind === 'role' && params.subjectId !== undefined && !UUID.test(params.subjectId)) {
+      return reply.status(404).send({ error: request.t('Not found') })
     }
   })
 

@@ -50,6 +50,8 @@ const ANSWER_MS = 10_000
 // Taken out of the inbox, but no word in this long: the helper refused it before checking its signature (it answers
 // nothing it can't trust), or stopped before it began; its log says which (it says "running" as soon as it starts)
 const TAKEN_MS = 30_000
+// A job dated further ahead than this was asked while the clock was ahead (then put right)
+const AHEAD_MS = 10 * 60_000
 // What a host job found (a log's lines, doctor's checks) is kept this long, then only that it ran
 const KEEP_RESULTS = sql`interval '30 days'`
 // Past its expiry, how long each may still be running before it counts as cut off
@@ -386,12 +388,17 @@ async function mirror(fastify: FastifyInstance, job: InstanceJob): Promise<boole
   const st = await readKv(outboxFile(`${job.id}.status`))
   if (!st || st.v !== '1' || !st.state) {
     const age = Date.now() - job.createdAt.getTime()
-    if (job.status === 'queued' && age > ANSWER_MS && (await withdraw(job.id))) {
-      await end(fastify, job, 'failed', null, NOT_ANSWERING)
+    // (asked while the clock was ahead, then put right, its age is negative: one dated more than 10 minutes ahead is
+    // too old, or it would hold the host lane until real time passed it)
+    const ahead = age < -AHEAD_MS
+    // (logged once, by the node whose end wins)
+    const logAhead = ahead ? async () => { fastify.log.info({ job: job.id, createdAt: job.createdAt.toISOString() }, 'an open helper job dated ahead (asked while the clock was ahead) was ended as not answered') } : undefined
+    if (job.status === 'queued' && (age > ANSWER_MS || ahead) && (await withdraw(job.id))) {
+      await end(fastify, job, 'failed', null, NOT_ANSWERING, logAhead)
       return false
     }
-    if (age > TAKEN_MS) {
-      await end(fastify, job, 'failed', null, TAKEN_SILENT)
+    if (age > TAKEN_MS || ahead) {
+      await end(fastify, job, 'failed', null, TAKEN_SILENT, logAhead)
       return false
     }
     if (Date.now() > longest) {

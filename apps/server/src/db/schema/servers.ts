@@ -19,6 +19,7 @@ export const settingLocks = pgTable('setting_locks', {
 }, (t) => [
   uniqueIndex('setting_locks_scope_key_idx').on(sql`coalesce(${t.serverId}, '00000000-0000-0000-0000-000000000000'::uuid)`, t.key),
   index('setting_locks_server_idx').on(t.serverId),
+  index('setting_locks_locked_by_idx').on(t.lockedBy).where(sql`locked_by is not null`), // (0185)
 ])
 
 /** What the last look at someone's Discord membership of an imported server found (0.9.10). */
@@ -136,7 +137,12 @@ export const servers = pgTable('servers', {
   ownerTitle: text('owner_title'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('servers_discord_guild_idx').on(t.discordGuildId), index('servers_public_idx').on(t.public)])
+}, (t) => [
+  index('servers_discord_guild_idx').on(t.discordGuildId), index('servers_public_idx').on(t.public),
+  index('servers_owner_idx').on(t.ownerId), index('servers_locked_down_by_idx').on(t.lockedDownBy).where(sql`locked_down_by is not null`), // (0179)
+  index('servers_public_decided_by_idx').on(t.publicDecidedBy).where(sql`public_decided_by is not null`), // (0179)
+  index('servers_demo_help_channel_idx').on(t.demoHelpChannelId).where(sql`demo_help_channel_id is not null`), // (0179)
+])
 
 export const roles = pgTable('roles', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -159,6 +165,9 @@ export const roles = pgTable('roles', {
   seeded: text('seeded').$type<'provost' | 'proctor'>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
+  // A server's roles (1.0.x, migration 0184): before it, a server's roles and its @everyone (read for every message
+  // sent) were found by reading up to every role on the instance.
+  index('roles_server_idx').on(t.serverId),
   // As migration 0140 made them
   uniqueIndex('roles_seeded_unique').on(t.serverId, t.seeded).where(sql`${t.seeded} is not null`),
   check('roles_seeded_check', sql`${t.seeded} IN ('provost', 'proctor')`),
@@ -212,6 +221,7 @@ export const memberRoles = pgTable('member_roles', {
   primaryKey({ columns: [t.userId, t.roleId] }),
   // Someone's roles in a server (0.9.0): each member's top role and color
   index('member_roles_server_idx').on(t.serverId, t.userId),
+  index('member_roles_role_idx').on(t.roleId), // (0179)
 ])
 
 export const invites = pgTable('invites', {
@@ -250,6 +260,9 @@ export const invites = pgTable('invites', {
   uniqueIndex('invites_vanity_idx').on(t.serverId).where(sql`${t.vanity}`),
   // The daily retention sweep finds long-expired ones by it (0.9.19, migration 0131)
   index('invites_expires_at_idx').on(t.expiresAt),
+  index('invites_channel_idx').on(t.channelId).where(sql`channel_id is not null`), // (0179)
+  index('invites_server_idx').on(t.serverId).where(sql`server_id is not null`), // (0179)
+  index('invites_created_by_idx').on(t.createdById), // (0185)
 ])
 
 // A join held for an account (0.10.0, F4 fix round 5, migration 0149): a sign-up through an 18+ server's invite takes the
@@ -262,7 +275,7 @@ export const heldJoins = pgTable('held_joins', {
   inviteId: uuid('invite_id').notNull().references(() => invites.id, { onDelete: 'cascade' }),
   serverId: uuid('server_id').notNull().references(() => servers.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('held_joins_server_idx').on(t.serverId), index('held_joins_invite_idx').on(t.inviteId)]) // (0179, 0185)
 
 export type Server = typeof servers.$inferSelect
 export type Role = typeof roles.$inferSelect
@@ -287,7 +300,7 @@ export const ownershipTransfers = pgTable('ownership_transfers', {
   keepRoleId: uuid('keep_role_id').references(() => roles.id, { onDelete: 'set null' }),
   keepRoleName: text('keep_role_name'),
   keepNone: boolean('keep_none').notNull().default(false),
-}, (t) => [uniqueIndex('ownership_transfers_one_pending').on(t.serverId).where(sql`${t.status} = 'pending'`)])
+}, (t) => [uniqueIndex('ownership_transfers_one_pending').on(t.serverId).where(sql`${t.status} = 'pending'`), index('ownership_transfers_server_idx').on(t.serverId), index('ownership_transfers_keep_role_idx').on(t.keepRoleId).where(sql`keep_role_id is not null`), index('ownership_transfers_from_user_idx').on(t.fromUserId), index('ownership_transfers_to_user_idx').on(t.toUserId)]) // (0179, 0185, 0185)
 
 export type OwnershipTransfer = typeof ownershipTransfers.$inferSelect
 
@@ -303,7 +316,7 @@ export const notificationSettings = pgTable('notification_settings', {
   // Muted (0.7.5): nothing from the server notifies you or shows a dot until
   // then; far in the future means until you turn it back on.
   mutedUntil: timestamp('muted_until', { withTimezone: true }),
-}, (t) => [primaryKey({ columns: [t.userId, t.serverId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.serverId] }), index('notification_settings_server_idx').on(t.serverId)]) // (0179)
 
 // A channel's own notifications for someone (0.7.5): its level instead of
 // the server's (null: the server's), and muted until when.
@@ -312,7 +325,7 @@ export const channelNotifications = pgTable('channel_notifications', {
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   level: text('level'),
   mutedUntil: timestamp('muted_until', { withTimezone: true }),
-}, (t) => [primaryKey({ columns: [t.userId, t.channelId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.channelId] }), index('channel_notifications_channel_idx').on(t.channelId)]) // (0179)
 
 // A server's own emoji (0.7.7): :name: in its messages and reactions, only
 // there. Stored small as WebP (animated ones stay animated).
@@ -326,7 +339,7 @@ export const serverEmoji = pgTable('server_emoji', {
   // Brought in by an import (0.9.19): 'discord' or 'archive'; null for one uploaded here
   importedFrom: text('imported_from').$type<'discord' | 'archive'>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex('server_emoji_name_idx').on(t.serverId, t.name)])
+}, (t) => [uniqueIndex('server_emoji_name_idx').on(t.serverId, t.name), index('server_emoji_created_by_idx').on(t.createdBy).where(sql`created_by is not null`)]) // (0185)
 
 // A server's own GIFs (0.7.7), in its GIF picker; added and removed with
 // Manage emoji and GIFs. Stored as animated WebP.
@@ -339,7 +352,7 @@ export const serverGifs = pgTable('server_gifs', {
   alt: text('alt').notNull().default(''),
   createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('server_gifs_server_idx').on(t.serverId), index('server_gifs_created_by_idx').on(t.createdBy).where(sql`created_by is not null`)]) // (0179, 0185)
 
 // Your GIFs (0.7.7): uploaded, or saved from a message (a copy, so it stays
 // when the message or the server's GIF goes). Klipy's can't be kept.
@@ -352,7 +365,7 @@ export const savedGifs = pgTable('saved_gifs', {
   // Where it was saved from (its address in the message), so the star shows as saved
   source: text('source'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('saved_gifs_user_idx').on(t.userId)]) // (0185)
 
 // Scheduled events (0.9.11): something happening in a server at a time, in
 // a stage, a voice channel or a place outside Slandr. One-off; Duplicate
@@ -373,13 +386,13 @@ export const serverEvents = pgTable('server_events', {
   // The people who marked it Interested were told it started
   notifiedAt: timestamp('notified_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('server_events_server_idx').on(t.serverId, t.startsAt)])
+}, (t) => [index('server_events_server_idx').on(t.serverId, t.startsAt), index('server_events_channel_idx').on(t.channelId).where(sql`channel_id is not null`), index('server_events_created_by_idx').on(t.createdBy).where(sql`created_by is not null`)]) // (0179, 0185)
 
 export const serverEventInterest = pgTable('server_event_interest', {
   eventId: uuid('event_id').notNull().references(() => serverEvents.id, { onDelete: 'cascade' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.eventId, t.userId] })])
+}, (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index('server_event_interest_user_idx').on(t.userId)]) // (0185)
 
 // A server's soundboard sounds (0.9.11): short audio (5 seconds and 1 MB at
 // most) played into a call from a button. Added, renamed and removed with
@@ -393,7 +406,7 @@ export const serverSounds = pgTable('server_sounds', {
   bytes: integer('bytes').notNull(),
   createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('server_sounds_server_idx').on(t.serverId, t.createdAt)])
+}, (t) => [index('server_sounds_server_idx').on(t.serverId, t.createdAt), index('server_sounds_created_by_idx').on(t.createdBy).where(sql`created_by is not null`)]) // (0185)
 
 
 /**
@@ -416,5 +429,5 @@ export const serverTours = pgTable('server_tours', {
   posterAtMs: integer('poster_at_ms'),
   uploadedBy: text('uploaded_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('server_tours_uploaded_by_idx').on(t.uploadedBy).where(sql`uploaded_by is not null`)]) // (0185)
 export type ServerTourRow = typeof serverTours.$inferSelect

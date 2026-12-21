@@ -33,6 +33,7 @@ export const instanceJobs = pgTable('instance_jobs', {
   uniqueIndex('instance_jobs_lane_busy_idx').on(t.lane).where(sql`${t.status} in ('queued', 'running')`),
   index('instance_jobs_lane_idx').on(t.lane, t.createdAt),
   index('instance_jobs_queued_idx').on(t.runner, t.createdAt).where(sql`${t.status} = 'queued'`),
+  index('instance_jobs_requested_by_idx').on(t.requestedBy).where(sql`requested_by is not null`), // (0185)
 ])
 
 export type InstanceJob = typeof instanceJobs.$inferSelect

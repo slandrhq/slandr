@@ -287,8 +287,9 @@ export async function joinPublicServer(fastify: FastifyInstance, userId: string,
     const refusal = await joinRefusal(tx, serverId, userId)
     if (refusal?.kind === 'banned') return { status: 403 as const, ...refusalWords(refusal), banned: { reason: refusal.reason, expiresAt: refusal.expiresAt } }
     if (refusal) return { status: 423 as const, ...refusalWords(refusal) }
-    await addMember(tx, userId, serverId)
-    return { status: 200 as const, channelId: await landingChannel(tx, { serverId, channelId: null }), alreadyMember: false }
+    // (false when another tab of theirs joined at the same moment, 1.0.1: announced once, by that one)
+    const joined = await addMember(tx, userId, serverId)
+    return { status: 200 as const, channelId: await landingChannel(tx, { serverId, channelId: null }), alreadyMember: !joined }
   })
   if (outcome.status !== 200) throw Object.assign(new PublicRefused(outcome.phrase, outcome.status, outcome.values), 'banned' in outcome ? { banned: outcome.banned } : {}, 'wait' in outcome ? { wait: outcome.wait } : {})
   return { serverId, channelId: outcome.channelId, alreadyMember: outcome.alreadyMember }

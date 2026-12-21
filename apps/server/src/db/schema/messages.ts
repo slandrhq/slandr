@@ -69,6 +69,8 @@ export const messages = pgTable('messages', {
   index('messages_sealed_idx').on(t.channelId).where(sql`e2ee_epoch is not null and deleted_at is null`),
   // Someone's own messages (0.9.13): the threads they started or replied in, for the lists of threads they follow
   index('messages_author_idx').on(t.authorId, t.parentId),
+  index('messages_pinned_by_idx').on(t.pinnedBy).where(sql`pinned_by is not null`), // (0185)
+  index('messages_thread_locked_by_idx').on(t.threadLockedBy).where(sql`thread_locked_by is not null`), // (0185)
 ])
 
 // How far each participant has read a thread (the unseen dot on "N
@@ -77,7 +79,7 @@ export const threadReads = pgTable('thread_reads', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   parentId: uuid('parent_id').notNull().references(() => messages.id, { onDelete: 'cascade' }),
   lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.parentId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.parentId] }), index('thread_reads_parent_idx').on(t.parentId)]) // (0185)
 
 // A file in a message (3.18, 3.19). Uploaded first (message_id null until it
 // goes out with a message; unsent ones are removed after a day), stored under
@@ -100,6 +102,8 @@ export const messageForwards = pgTable('message_forwards', {
   sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
 }, (t) => [
   index('message_forwards_source_idx').on(t.sourceMessageId).where(sql`source_message_id is not null`),
+  index('message_forwards_source_channel_idx').on(t.sourceChannelId).where(sql`source_channel_id is not null`), // (0179)
+  index('message_forwards_author_idx').on(t.authorId).where(sql`author_id is not null`), // (0185)
 ])
 
 export const attachments = pgTable('attachments', {
@@ -150,6 +154,9 @@ export const attachments = pgTable('attachments', {
   index('attachments_page_idx').on(t.pageId).where(sql`page_id is not null`),
   // The Media view (0.9.18): the pictures sent, newest first
   index('attachments_media_idx').on(sql`${t.sentAt} desc`, t.createdAt, t.id).where(sql`sent_at is not null and width is not null and removed_at is null and page_id is null and encrypted = false`),
+  index('attachments_channel_idx').on(t.channelId), // (0179)
+  index('attachments_uploader_idx').on(t.uploaderId).where(sql`uploader_id is not null`), // (0185)
+  index('attachments_held_idx').on(t.heldId).where(sql`held_id is not null`), // (0185)
 ])
 
 // Link previews (3.21), cached a week (a failed one, an hour), one row per
@@ -184,7 +191,7 @@ export const voiceInvites = pgTable('voice_invites', {
   inviteeId: text('invitee_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   endedAt: timestamp('ended_at', { withTimezone: true }),
-}, (t) => [index('voice_invites_open_idx').on(t.channelId).where(sql`ended_at is null`)])
+}, (t) => [index('voice_invites_open_idx').on(t.channelId).where(sql`ended_at is null`), index('voice_invites_channel_idx').on(t.channelId).where(sql`channel_id is not null`), index('voice_invites_server_idx').on(t.serverId).where(sql`server_id is not null`), index('voice_invites_invitee_idx').on(t.inviteeId), index('voice_invites_inviter_idx').on(t.inviterId).where(sql`inviter_id is not null`)]) // (0179, 0185, 0185)
 
 export type Message = typeof messages.$inferSelect
 export type NewMessage = typeof messages.$inferInsert
@@ -236,7 +243,7 @@ export const forumPosts = pgTable('forum_posts', {
   closedAt: timestamp('closed_at', { withTimezone: true }),
   closedBy: text('closed_by').references(() => user.id, { onDelete: 'set null' }),
   pinnedAt: timestamp('pinned_at', { withTimezone: true }),
-}, (t) => [index('forum_posts_channel_idx').on(t.channelId, t.closedAt)])
+}, (t) => [index('forum_posts_channel_idx').on(t.channelId, t.closedAt), index('forum_posts_closed_by_idx').on(t.closedBy).where(sql`closed_by is not null`)]) // (0185)
 
 // A forum's tags, up to 20: a name, a color, and whether only moderators
 // (Manage threads) set it ("Solved").
@@ -302,6 +309,7 @@ export const videoJobs = pgTable('video_jobs', {
   index('video_jobs_attachment_idx').on(t.attachmentId).where(sql`attachment_id is not null`),
   index('video_jobs_server_idx').on(t.serverId).where(sql`server_id is not null`),
   index('video_jobs_owner_idx').on(t.ownerId).where(sql`state in ('waiting', 'preparing')`),
+  index('video_jobs_owner_any_idx').on(t.ownerId).where(sql`owner_id is not null`), // (0185)
 ])
 export type VideoJobRow = typeof videoJobs.$inferSelect
 

@@ -171,6 +171,8 @@ const PATTERNS = [
 ]
 // Alone whatever the patterns say (with why)
 const ALONE = {
+  // (1.0.1) deletions take turns on the whole instance, so beside another suite's big one a deletion is answered 202 and goes on
+  'channel-deletion-races.test.mjs': 'counts what its deletions left as soon as they answer',
   'first-run.test.mjs': 'the first-run setup',
   'server-import.test.mjs': 'counts every account on the instance ("no accounts were made")',
   'redis-instances.test.mjs': 'restarts the API under test (and starts a second one beside it)',
@@ -179,6 +181,8 @@ const ALONE = {
   // (0.10.0, K3) its cast makes a Creator of its own (cast.mjs, not the suite's text, so the patterns miss it)
   'access-matrix.test.mjs': 'asks every instance route as every member of its cast, a Creator of its own among them; a missing guard would change what other suites share',
   'mass-assignment.test.mjs': 'its cast makes a Creator and an instance role, and it counts every instance role before and after each write',
+  // (1.0.1) the instance's slow mode locked for every server for a moment, and other requests timed while a failure is logged
+  'odd-requests.test.mjs': 'locks a setting on every server, and times how long other requests wait',
   // (0.10.0, S123) the limits' counts cleared, and this machine's live connections counted to their most
   'trust-proxy.test.mjs': 'clears every limit\'s counts and fills this address\'s live connections for the minute',
 }

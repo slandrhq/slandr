@@ -22,7 +22,6 @@ const SECRET_NAME = /SECRET|PASSWORD|PASSWD|TOKEN|_KEY$|^DATABASE_URL$|^REDIS_UR
 // webhooks has its others caught when they're next opened.
 const KNOWN_MAX = 5_000
 const known = new Set<string>()
-let secretValues: string[] | null = null
 
 /**
  * The forms a secret takes in a line (fix round 1): as it is; inside a JSON string (a quote, a backslash or a control
@@ -44,9 +43,13 @@ function formsOf(value: string) {
 /** A value to take out of every line cleaned from now on (8 characters or more; shorter would cut ordinary words). */
 export function knownSecret(value: string | null | undefined) {
   if (typeof value !== 'string' || value.length < 8 || known.has(value)) return
-  if (known.size >= KNOWN_MAX) known.delete(known.values().next().value as string)
+  if (known.size >= KNOWN_MAX) {
+    const oldest = known.values().next().value as string
+    known.delete(oldest)
+    for (const form of formsOf(oldest)) forget(form)
+  }
   known.add(value)
-  secretValues = null
+  for (const form of formsOf(value)) keep(stored, form)
 }
 
 /**
@@ -65,29 +68,80 @@ function addressPasswords() {
   })
 }
 
-/** This process's secret settings' values and the stored ones it knows, longest first (so one inside another doesn't leave the rest showing). */
-function secrets() {
-  if (!secretValues) {
-    secretValues = [...new Set([
-      ...Object.entries(process.env).filter(([k, v]) => SECRET_NAME.test(k) && typeof v === 'string' && v.length >= 8).flatMap(([, v]) => formsOf(v as string)),
-      // The earlier root secrets (0.10.0, S97), each on its own too: a line may carry one without the others
-      ...(process.env.BETTER_AUTH_PREVIOUS_SECRETS ?? '').split(',').map((v) => v.trim()).filter((v) => v.length >= 8).flatMap(formsOf),
-      ...addressPasswords().flatMap(formsOf),
-      ...[...known].flatMap(formsOf),
-    ])].sort((a, b) => b.length - a.length)
-  }
-  return secretValues
+/**
+ * The secrets looked for, every form of each, by its first 8 characters (1.0.1). A text is read once, each place in it
+ * looked up here, however many there are: looking for each secret in turn through the whole text took longer with every
+ * outgoing webhook on the instance (a page of Recent errors: seconds, at the 5,000 kept), on the server's one thread.
+ */
+type Forms = Map<string, string[]>
+const START = 8
+const stored: Forms = new Map()
+function keep(forms: Forms, form: string) {
+  const start = form.slice(0, START)
+  const list = forms.get(start)
+  if (list) list.push(form)
+  else forms.set(start, [form])
+}
+// (one of it: another secret's form may be the same)
+function forget(form: string) {
+  const start = form.slice(0, START)
+  const list = stored.get(start) ?? []
+  const at = list.indexOf(form)
+  if (at >= 0) list.splice(at, 1)
+  if (!list.length) stored.delete(start)
 }
 
+/** This process's secret settings' values, read the first time they're needed */
+let settings: Forms | null = null
+function settingSecrets() {
+  if (settings) return settings
+  settings = new Map()
+  const values = [
+    ...Object.entries(process.env).filter(([k, v]) => SECRET_NAME.test(k) && typeof v === 'string' && v.length >= 8).map(([, v]) => v as string),
+    // The earlier root secrets (0.10.0, S97), each on its own too: a line may carry one without the others
+    ...(process.env.BETTER_AUTH_PREVIOUS_SECRETS ?? '').split(',').map((v) => v.trim()).filter((v) => v.length >= 8),
+    ...addressPasswords(),
+  ]
+  for (const form of new Set(values.flatMap(formsOf))) keep(settings, form)
+  return settings
+}
+
+/** The first `most` characters of `text` with every secret known taken out, one that begins in them whole */
+function withoutSecrets(text: string, most: number) {
+  const own = settingSecrets()
+  let out = ''
+  let from = 0 // what's before it is in `out`, or was a secret
+  for (let i = 0; i < most && i <= text.length - START; i++) {
+    const start = text.slice(i, i + START)
+    let length = 0
+    for (const forms of [own, stored]) for (const form of forms.get(start) ?? []) if (form.length > length && text.startsWith(form, i)) length = form.length
+    if (!length) continue
+    // (one that begins inside another: both go, under one mark)
+    if (i >= from) out += `${text.slice(from, i)}‹secret›`
+    from = Math.max(from, i + length)
+  }
+  return out + text.slice(from, Math.max(from, most))
+}
+
+/** How much of one text is cleaned: no pattern ever sees more (1.0.1). A line is cut at 1,000 after. */
+export const TEXT_MOST = 10_000
+
 /**
- * A text cleaned as a line is, not cut: an error's stack in the server's own log (0.10.0, F7, S99: lib/errorLog.ts's
- * errForLog). What a failed query was given is taken out before it comes here, up to the stack's first frame; here
- * "params: " would take everything after it.
+ * A text as the patterns are given it (1.0.1): without the secrets this process knows, and no longer than `most`. A
+ * longer one loses the word the cut fell in as well, which may be the start of something only its whole shape gives
+ * away (a token, an address with a password).
  */
+export function cutText(text: string, most = TEXT_MOST) {
+  const out = withoutSecrets(text, most)
+  if (text.length <= most) return out
+  let end = out.length
+  while (end > 0 && !/\s/.test(out[end - 1])) end--
+  return `${out.slice(0, end)}…`
+}
+
+/** A text cleaned as a line is, not cut at a line's length (at TEXT_MOST). */
 export function cleanText(text: string, { addresses = true }: { addresses?: boolean } = {}) {
-  let out = text
-  for (const s of secrets()) out = out.split(s).join('‹secret›')
-  return scrubLogLine(out, { addresses })
+  return scrubLogLine(cutText(text), { addresses })
 }
 
 /** One line, cleaned (and cut at 1,000 characters). `addresses: false` leaves addresses (the machine's own, in doctor's checks). */

@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { and, asc, count, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
-import { FILLED_IN_LATER, HELD_DAYS, Permissions, SocketEvents, hasPermission, inEnglish, tk, type HeldMine, type HeldView, type Translate } from '@slandr/shared'
+import { FILLED_IN_LATER, HELD_DAYS, HELD_LISTED, Permissions, SocketEvents, hasPermission, inEnglish, tk, type HeldMine, type HeldView, type Translate } from '@slandr/shared'
 import { Refusal, wordsFor } from './i18n.js'
-import { attachments, channelModerators, channels, forumTags, heldMessages, memberRoles, messages, roles, serverMembers, user, userNotices } from '../db/index.js'
+import { attachments, channelModerators, channels, forumTags, heldMessages, memberRoles, messages, roles, serverMembers, servers, user, userNotices } from '../db/index.js'
 import { actsBy, can, channelPermissionsIn, getChannelAccess, getServerAccess, saidAdult, type ServerAccess } from './access.js'
 import { removeUnsent } from './attachments.js'
 import { auditServer } from './audit.js'
@@ -66,11 +66,13 @@ async function answersIn(fastify: FastifyInstance, userId: string, channelId: st
 /** A server's waiting messages, for one moderator: those in channels where they hold Manage messages. */
 export async function heldFor(fastify: FastifyInstance, serverId: string, userId: string, t: Translate = inEnglish): Promise<HeldView[]> {
   const db = fastify.db
-  const rows = await db.select().from(heldMessages).where(and(eq(heldMessages.serverId, serverId), eq(heldMessages.status, 'waiting'))).orderBy(asc(heldMessages.createdAt)).limit(200)
-  if (!rows.length) return []
-  const answers = new Map<string, boolean>()
-  for (const id of new Set(rows.map((r) => r.channelId))) answers.set(id, await answersIn(fastify, userId, id))
-  const seen = rows.filter((r) => answers.get(r.channelId))
+  // Their channels first, then the oldest there: cut the other way round, 200 waiting in channels they don't answer in
+  // would hide every one in theirs
+  const waiting = and(eq(heldMessages.serverId, serverId), eq(heldMessages.status, 'waiting'))
+  const theirs: string[] = []
+  for (const { id } of await db.selectDistinct({ id: heldMessages.channelId }).from(heldMessages).where(waiting)) if (await answersIn(fastify, userId, id)) theirs.push(id)
+  if (!theirs.length) return []
+  const seen = await db.select().from(heldMessages).where(and(waiting, inArray(heldMessages.channelId, theirs))).orderBy(asc(heldMessages.createdAt)).limit(HELD_LISTED)
   if (!seen.length) return []
   const names = new Map((await db.select({ id: channels.id, name: channels.name }).from(channels).where(inArray(channels.id, [...new Set(seen.map((r) => r.channelId))]))).map((c) => [c.id, c.name]))
   const authorIds = [...new Set(seen.map((r) => r.authorId))]
@@ -142,8 +144,8 @@ async function toAnswer(fastify: FastifyInstance, serverId: string, heldId: stri
 }
 
 /** Only one answer counts: the row moves on from 'waiting' once. */
-async function settle(fastify: FastifyInstance, h: Row, change: Partial<Row>) {
-  const [done] = await fastify.db.update(heldMessages).set({ ...change, handledAt: new Date() })
+async function settle(db: Pick<FastifyInstance['db'], 'update'>, h: Row, change: Partial<Row>) {
+  const [done] = await db.update(heldMessages).set({ handledAt: new Date(), ...change })
     .where(and(eq(heldMessages.id, h.id), eq(heldMessages.status, 'waiting'))).returning({ id: heldMessages.id })
   if (!done) throw new HeldRefused(tk('Someone answered it first.'))
 }
@@ -170,11 +172,27 @@ async function tellNotPosted(fastify: FastifyInstance, h: Row, how: { note: stri
 }
 
 /**
+ * Posting a held message failed (1.0.1): whether the message was written after all, by this very answer (`at`, its time
+ * on the row). Null when it wasn't, and it's still waiting. The row says which, as it's marked posted in the message's
+ * own transaction; locked to read it, so a transaction whose connection broke as it committed has ended first. Not
+ * decided by the nonce alone: the sender chose it, and one that an earlier message has makes the insert fail.
+ */
+async function postedAnyway(fastify: FastifyInstance, h: Row, byId: string, at: Date): Promise<{ id: string } | null> {
+  const [now] = await fastify.db.select({ status: heldMessages.status, byId: heldMessages.handledById, at: heldMessages.handledAt }).from(heldMessages).where(eq(heldMessages.id, h.id)).for('update')
+  if (now?.status !== 'posted' || now.byId !== byId || now.at?.getTime() !== at.getTime()) return null
+  const [message] = await fastify.db.select({ id: messages.id }).from(messages)
+    .where(and(sql`${messages.nonce} = ${h.nonce}::uuid`, eq(messages.channelId, h.channelId), eq(messages.authorId, h.authorId))).limit(1)
+  return message ?? null
+}
+
+/**
  * Post a held message: it arrives as new, with the time it was really sent
  * kept beside it. The sender must still be able to post there; a thread
- * that has since been locked or deleted can't take it.
+ * that has since been locked or deleted can't take it. It stops waiting in
+ * the transaction that writes the message (1.0.1), so one that can't be
+ * written still waits.
  */
-export async function postHeld(fastify: FastifyInstance, serverId: string, heldId: string, byId: string) {
+export async function postHeld(fastify: FastifyInstance, serverId: string, heldId: string, byId: string): Promise<{ id: string }> {
   const db = fastify.db
   const h = await toAnswer(fastify, serverId, heldId, byId)
   const access = await getChannelAccess(db, h.authorId, h.channelId)
@@ -200,17 +218,33 @@ export async function postHeld(fastify: FastifyInstance, serverId: string, heldI
   // The tags that still exist; the files that are still there.
   const tags = h.tagIds.length ? (await db.select({ id: forumTags.id }).from(forumTags).where(and(eq(forumTags.channelId, h.channelId), inArray(forumTags.id, h.tagIds)))).map((t) => t.id) : []
   const files = h.attachmentIds.length ? (await db.select({ id: attachments.id }).from(attachments).where(and(inArray(attachments.id, h.attachmentIds), eq(attachments.heldId, h.id)))).map((a) => a.id) : []
-  await settle(fastify, h, { status: 'posted', handledById: byId })
   // Its @everyone, @here and roles as its author may mention them now (0.9.21: a mentions lock set while it waited
   // takes them, as from a message sent now)
-  const message = await deliverMessage(fastify, {
-    access, userId: h.authorId, nonce: h.nonce, channelId: h.channelId, parentId: h.parentId, content: await allowedMentions(db, h.content, access), title: h.title, postTags: tags,
+  const content = await allowedMentions(db, h.content, access)
+  const at = new Date()
+  const message: { id: string } = await deliverMessage(fastify, {
+    access, userId: h.authorId, nonce: h.nonce, channelId: h.channelId, parentId: h.parentId, content, title: h.title, postTags: tags,
     attachmentIds: h.attachmentIds.filter((id) => files.includes(id)), heldSentAt: h.createdAt, sensitive: h.sensitive,
+    // Only one answer counts (settle, above), here with the message: both are written, or neither. The server's row and
+    // the channel's first, as their deletion takes them before what waits in them: the other way round each would hold
+    // what the other needs
+    guard: async (tx) => {
+      await tx.select({ id: servers.id }).from(servers).where(eq(servers.id, serverId)).for('key share')
+      await tx.select({ id: channels.id }).from(channels).where(eq(channels.id, h.channelId)).for('key share')
+      await settle(tx, h, { status: 'posted', handledById: byId, handledAt: at })
+    },
+  }).catch(async (err: unknown) => {
+    if (err instanceof HeldRefused) throw err
+    const written = await postedAnyway(fastify, h, byId, at).catch(() => null)
+    if (!written) throw err
+    // Written, and something after it failed (telling a thread of it, or the commit's answer lost): it's posted
+    fastify.log.warn({ err }, 'a held message was posted, but a step after it failed')
+    return written
   })
-  await db.update(heldMessages).set({ messageId: message.id }).where(eq(heldMessages.id, h.id))
-  await auditServer(db, { actorId: byId, serverId, category: 'moderation', action: 'held.post', targetUserId: h.authorId, details: { name: who?.name, channel: access.channel.id, heldBy: h.filterName } })
   reportsChanged(fastify, 'server', serverId)
   tellSender(fastify, h)
+  await db.update(heldMessages).set({ messageId: message.id }).where(eq(heldMessages.id, h.id))
+  await auditServer(db, { actorId: byId, serverId, category: 'moderation', action: 'held.post', targetUserId: h.authorId, details: { name: who?.name, channel: access.channel.id, heldBy: h.filterName } })
   return message
 }
 
@@ -227,7 +261,7 @@ export async function refuseHeld(fastify: FastifyInstance, serverId: string, hel
       timedOut = true
     }
   }
-  await settle(fastify, h, { status: 'refused', handledById: by.id, note: p.note || null })
+  await settle(db, h, { status: 'refused', handledById: by.id, note: p.note || null })
   await freeFiles(fastify, h)
   if (timedOut) {
     await timeOut(fastify, serverId, h.authorId, p.timeoutMinutes!)
@@ -247,7 +281,7 @@ export async function deleteHeldMine(fastify: FastifyInstance, heldId: string, u
   const access = await getServerAccess(fastify.db, userId, h.serverId)
   if (access && !actsBy(access, Permissions.SEND_MESSAGES)) throw new HeldRefused(tk('Not found'), 404)
   if (h.status !== 'waiting') throw new HeldRefused(tk('It’s no longer waiting.'))
-  await settle(fastify, h, { status: 'deleted' })
+  await settle(fastify.db, h, { status: 'deleted' })
   await freeFiles(fastify, h)
   reportsChanged(fastify, 'server', h.serverId)
   tellSender(fastify, h)
@@ -259,7 +293,7 @@ export async function sweepHeld(fastify: FastifyInstance) {
     .where(and(eq(heldMessages.status, 'waiting'), lt(heldMessages.createdAt, new Date(Date.now() - HELD_DAYS * 24 * 60 * 60 * 1000)))).limit(200)
   for (const h of old) {
     try {
-      await settle(fastify, h, { status: 'dropped' })
+      await settle(fastify.db, h, { status: 'dropped' })
       await freeFiles(fastify, h)
       await tellNotPosted(fastify, h, { note: null, dropped: true })
       reportsChanged(fastify, 'server', h.serverId)

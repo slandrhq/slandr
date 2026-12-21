@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import type { ThemeFile } from '@slandr/shared'
 import { user } from './auth'
@@ -19,7 +20,7 @@ export const instanceThemes = pgTable('instance_themes', {
   position: integer('position').notNull().default(0),
   installedBy: text('installed_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('instance_themes_installed_by_idx').on(t.installedBy).where(sql`installed_by is not null`)]) // (0185)
 
 export type InstanceTheme = typeof instanceThemes.$inferSelect
 
@@ -37,7 +38,7 @@ export const serverThemes = pgTable('server_themes', {
   bytes: integer('bytes').notNull().default(0),
   uploadedBy: text('uploaded_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('server_themes_server_idx').on(t.serverId)])
+}, (t) => [index('server_themes_server_idx').on(t.serverId), index('server_themes_uploaded_by_idx').on(t.uploadedBy).where(sql`uploaded_by is not null`)]) // (0185)
 
 export type ServerThemeRow = typeof serverThemes.$inferSelect
 
@@ -48,4 +49,4 @@ export const serverThemeRemovals = pgTable('server_theme_removals', {
   reason: text('reason'),
   removedBy: text('removed_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('server_theme_removals_removed_by_idx').on(t.removedBy).where(sql`removed_by is not null`)]) // (0185)

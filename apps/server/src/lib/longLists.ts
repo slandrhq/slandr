@@ -44,6 +44,30 @@ export function listTooLong(value: unknown, most = { list: LIST_MOST, keys: KEYS
 }
 
 /**
+ * Whether any text in this has a NUL in it, a key's name too (1.0.1): Postgres can't keep one in text or in JSON, so what
+ * carries one can't be saved or looked up, and failed as a 500. Walked as above; asked after it, so what's walked is
+ * never wider than that.
+ */
+export function holdsNul(value: unknown): boolean {
+  const stack: unknown[] = [value]
+  while (stack.length) {
+    const v = stack.pop()
+    if (typeof v === 'string') {
+      if (v.includes('\0')) return true
+    } else if (Array.isArray(v)) {
+      for (const item of v) if (typeof item === 'string' || (item !== null && typeof item === 'object')) stack.push(item)
+    } else if (v !== null && typeof v === 'object') {
+      for (const key in v) {
+        if (key.includes('\0')) return true
+        const item = (v as Record<string, unknown>)[key]
+        if (typeof item === 'string' || (item !== null && typeof item === 'object')) stack.push(item)
+      }
+    }
+  }
+  return false
+}
+
+/**
  * The same, read from JSON's text before it's parsed (0.10.0, for live events: lib/socketParser.ts): each list's length
  * (its commas), each object's keys (its colons) and all of them together, outside strings, one pass with no allocation
  * but a stack of counts. Text that isn't JSON is left for JSON.parse to refuse.

@@ -2,6 +2,7 @@ import type yauzl from 'yauzl'
 import { recodeFonts } from './fontRecode.js'
 import { SERVER_THEME_FONTS, SERVER_THEME_MAX_BYTES, THEME_FILE_MAX_BYTES, THEME_FONT_MAX_BYTES, THEME_FORMAT, THEME_PACKAGE_MAX_BYTES, ThemeFileSchema, newerThemeFormat, themeContrast, type ThemeFile, type Translate, inEnglish, issueWords, tk } from '@slandr/shared'
 import { listFor } from './i18n.js'
+import { holdsNul } from './longLists.js'
 import { readEntry, zipDirectory } from './zipEntries.js'
 
 /**
@@ -103,6 +104,8 @@ async function readUpload(data: Buffer, { server, t = inEnglish, language }: Upl
   }
   let raw: unknown
   try { raw = JSON.parse(json) } catch { return { ...out, checks: [no(t('It isn’t a theme: the file isn’t JSON.'))] } }
+  // A NUL in its text, which the database can't keep
+  if (holdsNul(raw)) return { ...out, checks: [no(t('It isn’t a theme this version understands: {{why}}.', { why: t('wrong shape') }))] }
   if ((raw as { package?: unknown })?.package !== undefined) return { ...out, checks: [no(t('It names a package of its own, which only an instance sets.'))] }
   const newer = newerThemeFormat(raw)
   if (newer) {

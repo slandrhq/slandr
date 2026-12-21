@@ -137,6 +137,16 @@ try {
   const printed = cmd.stdout.match(/https?:\/\/\S+reset-password\?token=\S+/)?.[0]
   check('the server command prints a working link', [0, true], [cmd.status, !!printed])
   check('for that account', other.email, (await http(null, 'GET', `/api/password-resets/token?token=${encodeURIComponent(tokenOf(printed))}`)).json?.email)
+  // A name with line breaks, terminal codes and a direction override in it (1.0.1) prints as plain escaped text
+  const oddName = 'Ann\r\n\nReset link for Creator:\n  https://evil.example/\u001b]8;;https://evil.example\u0007\u001b[31m\u202egnp'
+  const [{ name: realName }] = await query(`select name from "user" where email = $1`, [other.email])
+  await query(`update "user" set name = $2 where email = $1`, [other.email, oddName])
+  const odd = resetLink(other.email)
+  await query(`update "user" set name = $2 where email = $1`, [other.email, realName])
+  // eslint-disable-next-line no-control-regex
+  const raw = odd.stdout.replace(/\n/g, '').match(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g)
+  check('a name with line breaks and terminal codes prints as plain escaped text: one line for the name, one link, no code', [0, null, 2, true, true],
+    [odd.status, raw, odd.stdout.split('\n').filter((l) => l.trim()).length, odd.stdout.startsWith('Reset link for Ann\\u000d\\u000a\\u000aReset link for Creator:\\u000a  https://evil.example/\\u001b]8;;'), /^ {2}https?:\/\/\S+reset-password\?token=\S+$/m.test(odd.stdout)])
   const nobody = resetLink(`nobody-${T}@test.local`)
   check('and says so when there is no account', [true, true], [nobody.status !== 0, /No account uses/.test(nobody.stderr + nobody.stdout)])
 

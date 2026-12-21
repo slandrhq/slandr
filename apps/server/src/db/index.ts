@@ -57,7 +57,7 @@ export const schema = {
 }
 
 let pool: pg.Pool
-let db: ReturnType<typeof drizzle>
+let db: ReturnType<typeof drizzle<typeof schema, pg.Pool>>
 /** A database a long job is given (withLongStatements) */
 export type Db = NodePgDatabase<typeof schema>
 
@@ -110,9 +110,56 @@ export function getDb({ timeouts = true }: { timeouts?: boolean } = {}) {
     // An idle connection Postgres ends (a restart, a container killed for memory) is an error on the pool; with no listener
     // Node throws it and the whole server exits (0.10.0's walk, W11-2). The pool drops that client and makes a new one.
     pool.on('error', (err) => console.error(`A database connection dropped: ${cleanLine(err.message)}`))
+    // The pool listens only while a client is idle: one taken out (a transaction, withLongStatements) that Postgres ends had
+    // no listener either, and the whole server exited (ended between two of its queries: by someone, by a failing Postgres,
+    // or after the 60 s above; 1.0.1). Each client's own listener says so; the query in flight fails and its request
+    // answers as any failed query's does, and the client is closed when it's given back with that error.
+    // (an idle one's drop is said by the pool's listener above: said here only while it's taken out)
+    const inUse = new WeakSet<object>()
+    pool.on('acquire', (client) => inUse.add(client))
+    pool.on('release', (_err, client) => inUse.delete(client))
+    pool.on('connect', (client) => client.on('error', (err) => {
+      if (inUse.has(client)) console.error(`A database connection in use dropped: ${cleanLine(err.message)}`)
+    }))
     db = drizzle(pool, { schema })
+    db.transaction = onItsOwn
   }
   return db
+}
+
+// Drizzle on one of the pool's connections, made once for each (it reads the whole schema: about 0.2 ms)
+const made = new WeakMap<pg.PoolClient, Db>()
+const on = (client: pg.PoolClient) => {
+  const its = made.get(client) ?? drizzle(client, { schema })
+  made.set(client, its)
+  return its
+}
+
+/**
+ * `db.transaction`, with its connection taken and given back here (1.0.1). Drizzle's own, on a pool, sends BEGIN before the
+ * `try` that gives the connection back, so one that ended just then (a Postgres restart, for one) was never given back: a
+ * place of the pool's ten was gone until the process restarted, and with all ten gone every request was answered 503 while
+ * /health, which has a connection of its own, went on answering.
+ *
+ * It's given back for another to use only where the transaction is known to have ended: its commit went through, or its
+ * rollback did, which is when Drizzle throws what `run` threw. Otherwise (BEGIN, COMMIT or ROLLBACK failed) it's closed.
+ */
+const onItsOwn: Db['transaction'] = async (run, config) => {
+  const client = await pool.connect()
+  let threw: { err: unknown } | undefined
+  try {
+    const result = await on(client).transaction(async (tx) => {
+      try { return await run(tx) } catch (err) {
+        threw = { err }
+        throw err
+      }
+    }, config)
+    client.release()
+    return result
+  } catch (err) {
+    client.release(threw && threw.err === err ? undefined : err instanceof Error ? err : new Error(String(err)))
+    throw err
+  }
 }
 
 /**

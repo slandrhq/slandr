@@ -35,5 +35,6 @@ river map" and "ranked", nothing more. Each event's description starts "A demo e
   `"channel": "office-hours"`, an absolute date such as `"2027-01-15T18:00:00-07:00"`).
 - **Events** are dated from the day the tool runs: run it again about once a week so the club's stay ahead.
 - **The poll** in #chat runs a week from when it's posted; `--rewrite chat` posts the channel again with it open.
+  One a real person has voted in or replied under stays as it is: delete it in the app first.
 - **The bot** (the seed's `bot`) is added by hand: the tool checks it's a member and says what's left (its answers in #say-hi,
   posting in #welcome, and its line there walking through the tour).

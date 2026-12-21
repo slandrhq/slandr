@@ -28,6 +28,8 @@ const LocalId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'An id is lowercas
 export const SHOWCASE_PICTURE_TYPES = ['svg', 'png', 'jpg', 'jpeg', 'webp'] as const
 const MediaFile = z.string().regex(/^media\/[a-z0-9][a-z0-9_-]{0,80}\.(svg|png|jpe?g|webp)$/, 'A picture is media/<name>.svg, .png, .jpg or .webp') // i18n-english: the showcase tool's (an operator's, in a terminal)
 const VideoFile = z.string().regex(/^media\/[a-z0-9][a-z0-9_-]{0,80}\.(mp4|webm)$/, 'A video is media/<name>.mp4 or .webm') // i18n-english: the showcase tool's (an operator's, in a terminal)
+/** Whether a file of a seed's is a video */
+export const isShowcaseVideo = (file: string) => /\.(mp4|webm)$/.test(file)
 const Clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time is HH:MM, 24-hour') // i18n-english: the showcase tool's (an operator's, in a terminal)
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'A colour is #rrggbb') // i18n-english: the showcase tool's (an operator's, in a terminal)
 

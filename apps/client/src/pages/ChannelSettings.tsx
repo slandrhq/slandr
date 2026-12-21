@@ -25,6 +25,7 @@ import { Textarea } from '../components/ui/Textarea'
 import { BookIcon } from '../components/layout/GettingStarted'
 import { InfoIcon, SpeakerIcon } from '../components/voice/icons'
 import { useInstanceStore } from '../stores/instanceStore'
+import { useVoiceStore } from '../stores/voiceStore'
 import { LimitStepper } from '../components/voice/MemberLimit'
 
 /** /channels/:serverId/:channelId/settings: a channel's name, topic, who can see it, moderators, deletion (4.1). */
@@ -164,16 +165,23 @@ export default function ChannelSettings() {
   const remove = async () => {
     setBusy(true)
     try {
-      await api.delete(`/api/servers/${serverId}/channels/${channelId}`)
+      const answer = await api.delete<{ deleting?: boolean } | undefined>(`/api/servers/${serverId}/channels/${channelId}`)
+      if (answer?.deleting) {
+        // There's a lot in it: it stays in the list until the server says it's gone
+        withoutAsking(() => navigate(`/channels/${serverId}`, { replace: true }))
+        useVoiceStore.getState().say(t('{{channel}} is being deleted. It disappears when everything in it is gone.', { channel: label }))
+        return
+      }
       // Leave first, straight to where we're going: dropping the channel
       // while this page is up sets off its own "channel gone" redirect, and
       // chained redirects could leave a blank page. (An unsaved name goes with the channel: no question.)
       withoutAsking(() => navigate(`/channels/${serverId}`, { replace: true }))
       removeChannel(serverId, channelId)
-    } catch {
+    } catch (err) {
       setConfirming(false)
       setBusy(false)
-      setStatus({ kind: 'error', text: t('Could not delete the channel.') })
+      // (one that stopped on the way says what's gone)
+      setStatus({ kind: 'error', text: err instanceof ApiError && err.body.code === 'DELETION_STOPPED' ? err.message : t('Could not delete the channel.') })
     }
   }
 
@@ -338,7 +346,7 @@ export default function ChannelSettings() {
           <section className="mt-12 rounded-14 border border-danger-line bg-danger-soft p-5">
             <h2 className="text-[15px] font-semibold text-danger-ink">{isCategory ? t('Delete category') : t('Delete channel')}</h2>
             <p className="mb-3.5 mt-1 text-[13px] leading-relaxed text-danger-muted">
-              {isCategory ? t('Deletes {{channel}}. Its channels stay, above every category, keeping the permissions they have.', { channel: label }) : isVoice ? t('Permanently deletes {{channel}}. Anyone in it is disconnected.', { channel: label }) : isPages ? t('Permanently deletes {{channel}}, its pages and their discussions.', { channel: label }) : t('Permanently deletes {{channel}} and everything posted in it.', { channel: label })} {t('This cannot be undone.')}
+              {isCategory ? t('Deletes {{channel}}. Its channels stay, above every category, keeping the permissions they have.', { channel: label }) : isVoice ? t('Permanently deletes {{channel}}. Anyone in it is disconnected.', { channel: label }) : isPages ? t('Permanently deletes {{channel}}, its pages and their discussions.', { channel: label }) : t('Permanently deletes {{channel}} and everything posted in it.', { channel: label })} {!isCategory && t('Its files go first, then its messages, then the channel itself.')} {t('This cannot be undone.')}
             </p>
             <button onClick={() => setConfirming(true)} className="h-11 rounded-pill bg-danger px-4 text-sm font-semibold text-on-danger hover:opacity-90 md:h-10">
               {t('Delete {{channel}}', { channel: label })}

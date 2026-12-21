@@ -174,7 +174,7 @@ export const user = pgTable('user', {
   sessionsRevokedAt: timestamp('sessions_revoked_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('user_bot_owner_idx').on(t.botOwnerId), index('user_demo_idx').on(t.demoAt).where(sql`demo_at is not null`), index('user_erasing_idx').on(t.erasingAt).where(sql`erasing_at is not null`)])
+}, (t) => [index('user_bot_owner_idx').on(t.botOwnerId), index('user_demo_idx').on(t.demoAt).where(sql`demo_at is not null`), index('user_erasing_idx').on(t.erasingAt).where(sql`erasing_at is not null`), index('user_instance_role_idx').on(t.instanceRoleId).where(sql`instance_role_id is not null`)]) // (0185)
 
 export const session = pgTable('session', {
   id: text('id').primaryKey(),
@@ -193,6 +193,8 @@ export const session = pgTable('session', {
 }, (t) => [
   // The daily retention sweep finds run-out ones by it (0.9.19, migration 0131)
   index('session_expires_at_idx').on(t.expiresAt),
+  // A banned person's sessions (the marks their ban keeps) and a deleted account's, by whose they are (migration 0179)
+  index('session_user_idx').on(t.userId),
 ])
 
 export const account = pgTable('account', {
@@ -271,7 +273,7 @@ export const passwordResetRequests = pgTable('password_reset_requests', {
   handledById: text('handled_by_id').references(() => user.id, { onDelete: 'set null' }),
   handledAt: timestamp('handled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [index('password_reset_requests_handled_by_idx').on(t.handledById).where(sql`handled_by_id is not null`), index('password_reset_requests_user_idx').on(t.userId)]) // (0185)
 
 // Push notifications (0.7.1): one row per device that turned them on, tied
 // to the session that did it, so signing that device out (here or from
@@ -285,4 +287,4 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   p256dh: text('p256dh').notNull(),
   auth: text('auth').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('push_subscriptions_user_idx').on(t.userId)])
+}, (t) => [index('push_subscriptions_user_idx').on(t.userId), index('push_subscriptions_session_idx').on(t.sessionId)]) // (0185)

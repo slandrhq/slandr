@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { link, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { SocketEvents, tourLength, TOUR_MAX_BYTES, TOUR_MAX_MS, type TourPending, type VideoFailReason, type VideoJobUpdate, type VideoQueuePlace, tk, FILLED_IN_LATER } from '@slandr/shared'
 import { attachments, channels, messages, serverTours, videoJobs, type ServerTourRow, type VideoJobRow, type getDb } from '../db/index.js'
 import { AUDIO_BRANDS, VIDEO_QUEUE_DIR, clearVideoWork, VIDEO_TYPES, VideoNotReady, VideoRefused, majorBrand, otherVideoType, playsInPage, prepareVideo, probeVideoBytes, stripVideo, type OtherVideoKind, type PreparedVideo, type StrippedVideo, type VideoKind } from './video.js'
@@ -16,6 +16,7 @@ import { Refusal } from './i18n.js'
 import { sayFailed, storeFailure } from './stores.js'
 
 type Db = ReturnType<typeof getDb>
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /*
  * Videos wait their turn (0.9.19, part twelve: sent now, filled in later). Getting a video ready (ffmpeg's
@@ -654,6 +655,16 @@ const live = inArray(videoJobs.state, ['waiting', 'preparing'])
 export async function dropAttachmentJobs(db: Db, attachmentIds: string[]) {
   if (!attachmentIds.length) return
   await drop(db, await db.select({ id: videoJobs.id, original: videoJobs.original }).from(videoJobs).where(and(inArray(videoJobs.attachmentId, attachmentIds), live)))
+}
+/** These attachments' videos on their way, held, in the transaction that deletes what they belong to (lib/attachments.ts filesGoing)… */
+export async function videosOf(tx: Tx, where: SQL) {
+  return tx.select({ id: videoJobs.id, original: videoJobs.original }).from(videoJobs)
+    .where(and(inArray(videoJobs.attachmentId, tx.select({ id: attachments.id }).from(attachments).where(where)), live)).for('update')
+}
+/** …and once it has committed: one being prepared in this process stopped, their originals deleted */
+export async function stopVideos(jobs: Pick<VideoJobRow, 'id' | 'original'>[]) {
+  for (const j of jobs) running.get(j.id)?.ctrl.abort()
+  for (const j of jobs) await rm(originalPath(j.original), { force: true })
 }
 /** A server's tour on its way: cancelled (Search and sharing), or the server deleted. `failed` too: dismissed. */
 export async function dropTourJobs(db: Db, serverId: string, { failed = false } = {}) {

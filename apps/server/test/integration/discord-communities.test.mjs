@@ -105,6 +105,10 @@ try {
     [selfJoin.status, (await query(`select count(*)::int as n from server_members where server_id = $1 and user_id = $2`, [garden, self.id]))[0].n,
       (await query(`select deactivated_at from "user" where id = $1`, [self.id]))[0].deactivated_at])
   check('…and reaches the rest of the API again', 200, (await http(self.cookie, 'GET', '/api/servers')).status)
+  // One person joining in 8 tabs at the same moment (1.0.1): one join, the others told they're in already
+  await query(`delete from server_members where server_id = $1 and user_id = $2`, [garden, active[0].id])
+  const tabs = await Promise.all(Array.from({ length: 8 }, () => http(active[0].cookie, 'POST', `/api/users/me/discord-communities/${garden}/join`)))
+  check('joining in 8 tabs at once: every tab lands, one of them joined', [8, 1], [tabs.filter((r) => r.status === 200).length, tabs.filter((r) => r.json?.alreadyMember === false).length])
 } finally {
   server.close()
   await query(`update instance_settings set public_servers = $1 where id = 1`, [before.public_servers])

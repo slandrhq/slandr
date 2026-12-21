@@ -203,7 +203,10 @@ export async function moveToCategory(db: Db | Tx, channelId: string, parentId: s
   const [c] = await db.select({ id: channels.id, parentId: channels.parentId, permissionsSynced: channels.permissionsSynced }).from(channels).where(eq(channels.id, channelId)).limit(1)
   if (!c) return
   if (c.permissionsSynced && c.parentId && (!synced || !parentId)) await unsync(db, c.id, c.parentId)
-  await db.update(channels).set({ parentId }).where(eq(channels.id, channelId))
+  // Keeping its own permissions: said so on its row, in the same write. A channel in no category says "follows its
+  // category" (the column's default), so in the new one its own would go unread, and a private channel open to whoever
+  // sees the category (1.0.1; since 0.7.5)
+  await db.update(channels).set({ parentId, ...(parentId && !synced && { permissionsSynced: false }) }).where(eq(channels.id, channelId))
   if (synced && parentId) await sync(db, channelId)
   else await refreshPrivacy(db, channelId)
 }

@@ -1,4 +1,4 @@
-import { date, integer, pgTable, primaryKey, text, timestamp, uuid, uniqueIndex } from 'drizzle-orm/pg-core'
+import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 
 /**
@@ -18,7 +18,7 @@ export const botTokens = pgTable('bot_tokens', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
-}, (t) => [uniqueIndex('bot_tokens_hash_idx').on(t.hash)])
+}, (t) => [uniqueIndex('bot_tokens_hash_idx').on(t.hash), index('bot_tokens_bot_idx').on(t.botId)]) // (0185)
 
 export type BotToken = typeof botTokens.$inferSelect
 

@@ -19,6 +19,10 @@ onlyBuiltDependencies:
 ignoredOptionalDependencies:
   - usocket
 
+# package.json's override `drizzle-kit>@esbuild-kit/esm-loader: "-"` leaves out a retired loader that pins esbuild 0.18.20
+# (GHSA-67mh-4wv8-2f99). drizzle-kit 0.31 names it and never loads it (it brings its own). It goes when a drizzle-kit
+# release the repository takes no longer names it.
+
 # pnpm audit --prod in CI (0.10.0 K6) fails on a moderate or worse advisory in a production dependency unless it is
 # named here. Each is also in osv-scanner.toml with its reason and the date it is read again, and
 # scripts/check-advisories.mjs fails when one here is missing there or past its date.
@@ -34,8 +38,6 @@ auditConfig:
     - GHSA-vcc3-ghjq-m6fr
     # Zod 3.25.76 (the server, shared and the client), which has no fix on its line: until 2027-02-05 (osv-scanner.toml)
     - GHSA-mrhx-c7xc-m3w5
-    # Development, build and test only: until 2026-12-31 (osv-scanner.toml)
-    - GHSA-67mh-4wv8-2f99
 
 # Better Auth declares every database adapter's driver as an optional peer; installing them put prisma, mysql2,
 # mongodb and their chains in the server image (0.10.0 K6 N1). Peers are named directly where Slandr needs them.

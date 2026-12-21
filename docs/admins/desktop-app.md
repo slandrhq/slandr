@@ -1,6 +1,6 @@
 # Handing out the desktop app
 
-An instance can offer [the desktop app](../using-slandr/desktop-app.md) to its members: **Settings → Install the app** gains a section with the downloads. It appears when the instance has the packages, and not otherwise.
+An instance can offer [the desktop app](../using-slandr/desktop-app.md) to its members: **Settings → Install the app** gains a section with the downloads. It appears when the instance has the packages. They're optional: without them, the page on a Windows or Linux computer has a line linking Slandr's own downloads at [slandr.dev/app](https://slandr.dev/app) instead (since 1.0.1), so you need them only for a network that can't reach slandr.dev, or for a build of your own.
 
 ## Where the packages go
 
@@ -11,7 +11,7 @@ The folder `deploy/desktop` on your machine is served at `/desktop/` on your add
 - `latest.yml` and `latest-linux.yml`, which the app's updater reads;
 - `source/` (since 1.0.0): the source of each version handed out, with no sign-in (below).
 
-An empty folder means no section on the page. `deploy/update.sh` makes the folder; nothing fills it by itself.
+An empty folder means no section on the page, only that line. `deploy/update.sh` makes the folder; nothing fills it by itself.
 
 ## Filling it
 

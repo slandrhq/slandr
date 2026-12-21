@@ -233,7 +233,21 @@ try {
   const stop = await http(C.cookie, 'POST', `/api/instance/jobs/${waiting.json.job.id}/stop`)
   check('stopping one still waiting: stopped at once', [200, 'stopped'], [stop.status, stop.json?.job?.status])
   check('…and its request taken back, so the helper never sees it', true, await until(() => !inboxNames().includes(`${waiting.json.job.id}.req`), 4000))
+  // One asked while the machine's clock was two days ahead, then put right (1.0.1): its age reads as negative, so no wait
+  // for an answer ended it, and it held the host lane until real time passed it
+  const ahead = (await http(C.cookie, 'POST', '/api/instance/host/ping')).json?.job?.id
+  jobs.push(ahead)
+  await query(`update instance_jobs set created_at = now() + interval '2 days', payload = jsonb_set(payload, '{expires}', to_jsonb(extract(epoch from now())::bigint + 2 * 86400 + 300)) where id = $1`, [ahead])
+  const since = Date.now()
+  const aheadJob = await ended(C, ahead, 40_000)
+  console.log(`  the ping dated two days ahead: ${aheadJob?.status === 'failed' ? `ended after ${Date.now() - since} ms` : 'still open after 40 s'}`)
+  check('a request asked while the clock was two days ahead, never taken: ended as not answered, and taken back', ['failed', NOT_ANSWERING, false],
+    [aheadJob?.status, aheadJob?.error, inboxNames().includes(`${ahead}.req`)])
   fake.mode = 'answer'
+  const nextOne = await http(C.cookie, 'POST', '/api/instance/host/ping')
+  jobs.push(nextOne.json?.job?.id)
+  check('…and the next request goes through', [202, 'done'], [nextOne.status, nextOne.json?.job?.id ? (await ended(C, nextOne.json.job.id))?.status : nextOne.json?.code])
+  if (aheadJob?.status !== 'failed') await query(`update instance_jobs set status = 'failed', finished_at = now() where id = $1`, [ahead])
 
   // ------------------------------------------------------------ restart: the password again, audited, emailed
   emailRow = await takeOverEmail()

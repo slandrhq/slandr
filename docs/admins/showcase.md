@@ -63,19 +63,27 @@ What a run does, through the API like anyone, so every rule and limit of the ins
 4. Gives the demo server the seed's help channel.
 5. Checks that the bot the seed names is a member, and lists what's left for you to do by hand.
 
-**A second run adds nothing twice.** It reconciles, never deletes: a post is matched by its author and its words, and
-only what's missing is posted, at the end of its channel. Events move to the dates the seed gives them from today
-(an ended one of the tour's too: it's moved on, not made again); an event at a fixed date that has passed is left
-out, and said. **What a rerun puts back as the seed has it:** the server's description, icon, banner (when there's
-none) and theme, the cast's About, the roles' colours, each channel's category, topic, slow mode and member limit,
-and the channels' order; in a channel where only the cast (or only you) post, the "can't post" for everyone and the
-cast's "can post", added to whatever else a moderator set there. A change made in the app to any of those lasts
-until the next run: make it in the seed instead. Real members' messages and the help channel are never touched, and
-nor is anything that isn't in the seed (only the starting channels of a server the tool has just made go, and an
-empty category the seed doesn't name).
+**A second run adds nothing twice,** and without `--rewrite` or `--reset` a run deletes no message: a post is matched by
+its author and its words (a forum's by its title), and only what's missing is posted, at the end of its channel. So a
+message, post or page whose words or title were changed in the app isn't the seed's any more, and the next run posts the
+seed's beside it. The same goes for a reply that's gone from a thread or a post: it's posted again, unless a moderator has
+locked that thread or post or turned its replies off, when the run leaves it out, says so and goes on. Events
+move to the dates the seed gives them from today (an ended one of the tour's too: it's moved on, not made again); an
+event at a fixed date that has passed is left out, and said. **What a rerun puts back as the seed has it:** the server's
+description, icon, banner (when there's none) and theme, the cast's About, the roles' colours, each channel's category,
+topic, slow mode and member limit, and the channels' order; in a channel where only the cast (or only you) post, the
+"can't post" for everyone and the cast's "can post", added to whatever else a moderator set there. A change made in the
+app to any of those lasts until the next run: make it in the seed instead. Nothing that isn't in the seed is changed
+(only the starting channels of a server the tool has just made go, and an empty category the seed doesn't name).
+
+**Real people's messages are never deleted** (except by `--reset`, which deletes the whole server), and the help channel
+isn't touched. Real people are everyone but the cast: members, bots, and you, for whatever you wrote that isn't one of
+the seed's lines. What `--rewrite` does where they've been is [below](#rewriting-a-channel).
 
 Stopped part way (Ctrl-C, or the container stopped), it still revokes the cast's tokens and turns the server's spam
-limits back on (they're off while it posts); a revoke that fails is said, with where to do it by hand.
+limits back on (they're off while it posts); a revoke that fails is said, with where to do it by hand. Killed outright,
+it can do neither: run it again, which adds what's missing, makes and revokes new tokens, and says that the spam limits
+are off, for you to turn back on (Server settings → Safety).
 
 The instance's rate limits apply to the tool too. Where they're on, it waits as long as the instance asks, then tries
 again, so a first run on a busy instance can take a few minutes.
@@ -85,15 +93,44 @@ again, so a first run on a busy instance can take a few minutes.
 | Option | What it does |
 |---|---|
 | `--check` | Checks the seed and lists what's in it and when its events fall; touches nothing |
-| `--backdate` | Spreads the seed's posts over past days in each channel (`spread_days`), in order, with what hangs off them; the cast joined before all of it. Straight to the database, so only on the machine itself; the server is looked up there by its id first |
-| `--rewrite <channel>` | Deletes the cast's own posts in that channel (and your seed lines there), then posts them again: after editing them in the seed. Not the help channel |
-| `--reset` | Deletes the demo server of that name and the cast's demo accounts that were in it: for trying a seed out. Their messages go with the server. A server that isn't marked Demo is never deleted, and with no demo server found nothing is; a demo account that's in another server too is kept, and said |
+| `--backdate` | Spreads the seed's posts over past days in each channel (`spread_days`), in order, with what hangs off them; the cast joined before all of it. Real people's messages keep their times, so a post made again lately can end up dated after a reply someone wrote under it days ago. Straight to the database, so only on the machine itself; the server is looked up there by its id first |
+| `--rewrite <channel>` | Deletes the seed's own posts in that channel (the cast's, and yours in the seed's words), then posts them again: after editing them in the seed. A post a real person replied under, reacted to or voted in stays ([below](#rewriting-a-channel)). Not the help channel |
+| `--reset` | Deletes the demo server of that name and the cast's demo accounts that were in it: for trying a seed out. Everyone's messages there go with the server, real people's too. A server that isn't marked Demo is never deleted, and with no demo server found nothing is; a demo account that's in another server too is kept, and said |
 | `--with <file>` | Adds an overlay's lines to the seed (below) |
 | `--keep-tokens` | Leaves the cast's tokens working at the end and prints them |
 | `--email`, `--cookie` | Who runs it (above) |
 
 A run from a checkout, while developing: `pnpm --filter @slandr/server showcase -- [folder] [options]` (with
 `--api` and `--origin` for an instance other than the local one).
+
+### Rewriting a channel
+
+`--rewrite <channel>` is for putting in what you changed in the seed: new words, a new picture under the same words, a
+poll open again. Where real people have been:
+
+- **A post or message one of them replied under stays as it is,** with everything under it, and the run names it and
+  who replied. The rest of the channel is posted again after it. To put the seed's in its place, delete it in the app
+  and run the tool again: their replies then hang off a deleted post, where someone looking for the post won't find
+  them. A reply of your own counts, unless it's one of the seed's lines, and so does one waiting for a moderator. While
+  200 messages or more wait for a moderator on the server, the tool can't see whether a reply is among them, so it leaves
+  every post where one might be, and says which.
+- **If the seed's words for that post have changed,** the newer post is added and the older one stays beside it, named
+  (in a forum, only a changed title counts: a post is known there by its title). If the words of the cast's replies under
+  it have changed, the newer replies aren't added, and the run says so.
+- **A line you posted for the seed, in words the seed no longer has, stays,** and the newer one is posted beside it, as
+  the tool can't tell it from something you wrote yourself. Delete the older one by hand. In the channel itself, the run
+  names every post of yours that isn't one of the seed's lines; a reply of yours is named with the post it keeps, and once
+  you've deleted it, the same command puts the whole post right.
+- **So does one they reacted to, or a poll they voted in,** as the tool can't react or vote for them. A reaction to one
+  of the cast's replies keeps the whole thread. Deleting the post in the app, for the seed's to go in its place, takes
+  their reactions and votes with it.
+- **A page is changed in place:** its comments and their reactions stay, and the text before is in its History.
+  Comments of the cast's that the seed no longer has are deleted, but for one a real person reacted to. A page that a
+  member saved last, or that someone is editing, stays as it is, and one with no room for more pictures (it holds 100,
+  its earlier versions' among them) keeps its text and its pictures; the run says so.
+
+The tool looks again just before it deletes a post. A reply sent in the moment between that look and the delete isn't
+seen: it stays, under a deleted post, and a reaction in that moment goes with the post.
 
 ### What's left by hand
 
@@ -198,4 +235,5 @@ before it makes anything.
   handle that must be the very file checked, and never past its size: one swapped or grown in the meantime is refused.
 
 The tool matches posts by their author and words, so the same person saying the same thing twice in one place is
-refused. After changing posts that are already up, `--rewrite` their channel.
+refused. After changing posts that are already up, `--rewrite` their channel: a run without it leaves a post whose words
+are the same as it is, so a new picture under the same words isn't put in.

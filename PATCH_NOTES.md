@@ -4,6 +4,53 @@ What's new in each version, in plain words. The full technical list is in [CHANG
 
 ---
 
+## Version 1.0.1: Steadier Servers + Kept Permissions
+
+*December 21, 2026*
+
+### 🔒 Private channels in a category
+- **A channel moved into a category with "Keep its own permissions" keeps them.** Since 0.7.5, one moved in from outside every category took the category's permissions instead, so a private channel could open to everyone who sees the category.
+- **The update doesn't close a channel that opened that way before it.** If you run an instance, check yours: the release notes say how to find them and lock them again.
+
+### 🏗️ The server stays up
+- **When Postgres ends a connection the server is using,** the requests on it fail and the server carries on. Before, the whole server stopped and started again, and everyone's live connection dropped. The backup service stays up the same way.
+- **A failed database query with a very long text in it** no longer holds up everyone else while its error is cleaned for the log.
+- **Requests with a character the database can't hold, or an id that isn't one,** are turned away rather than answered with a server error.
+
+### 🗑️ Deleting
+- **A channel with a lot in it can be deleted.** After 20 seconds the app says it's being deleted, and it disappears when everything in it is gone. Before, one with a few hundred thousand messages was refused, after its files were already gone.
+- **A channel or a server with more than 65,535 files can be deleted.**
+- **Deleting a channel no longer fails,** or makes deleting a role or reordering the channels fail, because they happen at the same moment.
+- **A server has at most 250 roles.** One that has more keeps them.
+
+### 🛡️ Joining and moderating
+- **Joining a server works while Redis is away.**
+- **An invite accepted in several tabs at once is used once,** and the join is announced once.
+- **A burst of joins raises one raid alert,** not one for each join.
+- **A held message stays in the list when posting it fails,** and a moderator of some channels sees every message held there.
+
+### 💬 In the app
+- **Messages in a stage's chat are sent** again.
+- **A picture marked Sensitive, on its own in a message, shows its cover,** and **Show** works.
+- **The sign-in page no longer says "Auth cancelled" by itself,** and signing in with a passkey says when it can't reach the server.
+- **A server you make shows in your other tabs and devices** at once.
+- **A search result opened right after typing** opens, a long word in a page's title wraps, a picture in a page no longer says "0 B", and a screen reader hears a gallery's video as a video.
+- **The Install page names slandr.dev/app** for the desktop app when your Slandr doesn't hand it out.
+
+### 🛠️ The Control panel and the command line
+- **Call limits can be saved while voice is off.**
+- **The host helper copes with a clock that ran ahead,** and the version check asks again within the hour when the helper was busy.
+- **`deploy/slandr showcase --rewrite` leaves what real people wrote, reacted to and voted in.**
+- **`deploy/slandr reset-link` prints a name's line breaks and terminal codes as plain text.**
+
+### ⬆️ Updating to 1.0.1
+*For the Admins who run the machine. Two migrations run by themselves; they add indexes and change no row.*
+- **A large instance takes a moment longer to update,** as the indexes are built before the new server starts: about a minute with 5,000,000 messages on a disk reading 100 MB/s.
+- **With well over 10,000,000 messages on a slow disk,** update from the command line with more time: `SLANDR_UP_TIMEOUT=3600 deploy/slandr update`. Past its time the update changes nothing and 1.0.0 starts again.
+- **Then check private channels moved into a category,** as the release notes say.
+
+---
+
 ## Version 1.0.0: Open Source + First Hour
 
 *December 18, 2026*

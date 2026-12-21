@@ -11,6 +11,7 @@ import { dropTourJobs } from './videoQueue.js'
 import { allowedToDelete, beforeDeleting } from './deletions.js'
 import { chunksOf } from './chunks.js'
 import { removeReportFiles } from './reports.js'
+import { heldUp, noEmptying, onlyDeletion, SERVER_GOING_MS } from './channelDeletion.js'
 import { forgetPublicServers } from './publicServers.js'
 import { removeServerThemeFiles } from './serverThemes.js'
 
@@ -20,6 +21,7 @@ import { removeServerThemeFiles } from './serverThemes.js'
  * so any limit would leave a big enough server one that can't be deleted.
  */
 export const SERVER_DELETE_SECONDS = 0
+const SERVER_DELETE_TRIES = 5
 
 /**
  * A deleted server's audit entries that stay, as the instance's (0.10.0, F7, W11-11): its deletion itself, and what an
@@ -47,9 +49,23 @@ async function auditEntriesGoing(fastify: FastifyInstance, serverId: string, act
 /**
  * Delete a server for good: its roles, members, channels and messages
  * cascade. Recorded first (the entry keeps its name), then everyone in it
- * hears it's gone, their sockets leave its rooms and its calls end.
+ * hears it's gone, their sockets leave its rooms and its calls end. False when there was no such server.
+ *
+ * Asked again while it's being deleted (1.0.1), it's one deletion: in the same process the second joins the first, and
+ * holds no connection of its own.
  */
-export async function deleteServer(fastify: FastifyInstance, serverId: string, actorId: string, { byAdmin = false } = {}) {
+export function deleteServer(fastify: FastifyInstance, serverId: string, actorId: string, { byAdmin = false } = {}): Promise<boolean> {
+  const key = serverId.toLowerCase()
+  const under = beingDeleted.get(key)
+  if (under) return under
+  const all = deleteIt(fastify, serverId, actorId, byAdmin).finally(() => beingDeleted.delete(key))
+  beingDeleted.set(key, all)
+  return all
+}
+// The servers being deleted in this process
+const beingDeleted = new Map<string, Promise<boolean>>()
+
+async function deleteIt(fastify: FastifyInstance, serverId: string, actorId: string, byAdmin: boolean) {
   const serverChannels = await fastify.db.select({ id: channels.id, type: channels.type }).from(channels).where(eq(channels.serverId, serverId))
   await beforeDeleting({ kind: 'server', ids: [serverId], serverId, actorId, reason: 'deleted' })
   await auditServer(fastify.db, { actorId, serverId, category: 'servers', action: 'server.delete', details: byAdmin ? { byAdmin: true } : {} })
@@ -72,8 +88,28 @@ export async function deleteServer(fastify: FastifyInstance, serverId: string, a
   const entriesGoing = await auditEntriesGoing(fastify, serverId, actorId)
   // One statement for everything in it (its channels' messages, reactions and the rest cascade): not held to a request's
   // 30 s (0.10.0, F7: db/index.ts)
-  const [gone] = await withLongStatements(SERVER_DELETE_SECONDS, (db) => db.delete(servers).where(eq(servers.id, serverId))
-    .returning({ iconUrl: servers.iconUrl, bannerUrl: servers.bannerUrl, searchImage: servers.searchImage, cardUrl: servers.cardUrl }))
+  // (1.0.1: after the batch under way of a channel of it that's being deleted, noEmptying; and again when Postgres ends it
+  // for a change of permissions, a role's or the order's that held what it wanted: its files are gone by now, so giving up
+  // would leave a server without them.
+  // While another process deletes it, the connection is given back and this asks again, which is no try: null)
+  const deleted = () => withLongStatements(SERVER_DELETE_SECONDS, async (db) => {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await db.transaction(async (tx) => {
+          if (!(await onlyDeletion(tx, serverId))) return null
+          await noEmptying(tx, serverId)
+          return tx.delete(servers).where(eq(servers.id, serverId))
+            .returning({ iconUrl: servers.iconUrl, bannerUrl: servers.bannerUrl, searchImage: servers.searchImage, cardUrl: servers.cardUrl })
+        })
+      } catch (err) { if (!heldUp(err) || tries >= SERVER_DELETE_TRIES) throw err }
+    }
+  })
+  let rows = await deleted()
+  while (!rows) {
+    await new Promise((go) => setTimeout(go, SERVER_GOING_MS))
+    rows = await deleted()
+  }
+  const [gone] = rows
   if (!gone) return false
   for (const some of chunksOf(entriesGoing)) await fastify.db.delete(auditLog).where(inArray(auditLog.id, some))
   // "This instance has a public server" is asked again: this may have been the last (Find a server, the landing page)

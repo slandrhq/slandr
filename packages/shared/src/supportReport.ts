@@ -169,7 +169,7 @@ export function installWords(kind: string | null | undefined) {
 
 /** One line of a report: no line breaks or control characters, trailing space trimmed, cleaned, cut. */
 function reportLine(line: string) {
-  return scrubLogLine(line, { addresses: false }).replace(/\s+$/, '').slice(0, REPORT_LINE_MAX)
+  return scrubLogLine(line, { addresses: false }).trimEnd().slice(0, REPORT_LINE_MAX)
 }
 
 /**

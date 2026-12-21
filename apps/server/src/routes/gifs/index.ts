@@ -10,6 +10,7 @@ import { ImageError, deleteImage, isMediaKey, processImage, storeImage } from '.
 import { gifStillShown } from '../../lib/storageRefs.js'
 import { readUpload } from '../media/index.js'
 import { rateLimit } from '../../lib/rateLimit.js'
+import { holdsNul } from '../../lib/longLists.js'
 import { requireRoom } from '../../lib/storage.js'
 import { auditServer, audit } from '../../lib/audit.js'
 import { encryptSecret } from '../../lib/secrets.js'
@@ -129,6 +130,8 @@ const gifRoutes: FastifyPluginAsync = async (fastify) => {
       if (n >= limit) return reply.status(409).send({ error: request.t('Full'), message: request.t('This server has {{count}} of {{count}} GIFs. Remove one to add another.', { count: limit, defaultValue_one: 'This server has {{count}} of {{count}} GIF. Remove it to add another.' }) })
       const image = await readUpload(request, reply, 'gif')
       if (!image) return reply
+      // A NUL in the form's name: refused as a body's is (app.ts, which sees no form)
+      if (holdsNul(image.name)) return reply.status(400).send({ error: request.t('Validation failed') })
       const alt = (image.name ?? '').trim().slice(0, 100)
       const refused = await nameRefusal(fastify, { serverId, userId: request.user!.id, texts: [alt], what: 'name', t: request.t })
       if (refused) return reply.status(403).send({ error: request.t('Forbidden'), message: refused, code: 'WORD_FILTER' })

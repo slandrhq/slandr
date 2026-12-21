@@ -40,7 +40,8 @@ export async function takeZip(request: FastifyRequest, reply: FastifyReply): Pro
     reply.status(413).send({ error: reply.request.t('Too large'), code: 'ZIP_TOO_LARGE', message: reply.request.t('That zip is over {{size}} MB. Split it into smaller ones.', { size: MEDIA_ZIP_MAX_BYTES / 1024 / 1024 }) })
     return null
   }
-  return { file, name: part.filename || 'the zip' }
+  // (without a NUL, which the audit log can't hold)
+  return { file, name: part.filename?.replaceAll('\0', '') || 'the zip' }
 }
 
 export class NotAZip extends Error {}
@@ -62,10 +63,10 @@ export async function otherArchive(file: string): Promise<string | null> {
   return null
 }
 
-/** A file's own name inside a zip: no folders, and nothing a computer put there for itself. */
+/** A file's own name inside a zip: no folders, no NUL (it goes in no database text), and nothing a computer put there for itself. */
 const fileOf = (entry: string) => {
   if (entry.endsWith('/') || /(^|\/)__MACOSX\//.test(entry)) return null
-  const name = entry.split('/').pop() ?? ''
+  const name = (entry.split('/').pop() ?? '').replaceAll('\0', '')
   return !name || name.startsWith('.') || /^(thumbs\.db|desktop\.ini)$/i.test(name) ? null : name
 }
 

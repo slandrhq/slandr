@@ -79,6 +79,7 @@ export const instanceBackups = pgTable('instance_backups', {
 }, (t) => [
   index('instance_backups_created_idx').on(t.createdAt),
   check('instance_backups_offsite_state', sql`${t.offsiteState} IS NULL OR ${t.offsiteState} IN ('copied', 'failed')`),
+  index('instance_backups_job_idx').on(t.jobId).where(sql`job_id is not null`), // (0185)
 ])
 
 export type InstanceBackup = typeof instanceBackups.$inferSelect

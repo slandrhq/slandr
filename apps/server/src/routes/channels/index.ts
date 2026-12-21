@@ -1,6 +1,6 @@
 import { dropPollsOf, withPolls } from '../../lib/polls.js'
 import { withReactions } from '../../lib/reactions.js'
-import { removeAttachmentsIn, removeAttachmentsOf, withAttachments } from '../../lib/attachments.js'
+import { removeAttachmentsOf, withAttachments } from '../../lib/attachments.js'
 import { withForwards } from '../../lib/forwards.js'
 import type { FastifyPluginAsync } from 'fastify'
 import { eq, and, asc, desc, isNull, max, or, sql } from 'drizzle-orm'
@@ -18,17 +18,19 @@ import { allowedMentions } from '../../lib/mentions.js'
 import { releaseChannelsOf } from '../../lib/categories.js'
 import { requireAuth } from '../../middleware/requireAuth.js'
 import { requireMember, requirePermission } from '../../middleware/serverAccess.js'
-import { LOOKING_ONLY, actsBy, can, channelPermissionsOf, getChannelAccess, visibleChannelsSql } from '../../lib/access.js'
+import { LOOKING_ONLY, actsBy, can, channelPermissionsOf, getChannelAccess } from '../../lib/access.js'
+import { channelListQuery } from '../../lib/channelList.js'
 import { postInfos, withPosts } from '../../lib/forums.js'
 import { serverRoom, userRoom } from '../../socket/handlers/presence.js'
 import { mentionsIn, resolveMentions } from '../../lib/notify.js'
 import { auditServer } from '../../lib/audit.js'
 import { channelAudience, channelVisibilityChanged } from '../../lib/channelEvents.js'
+import { deleteChannel } from '../../lib/channelDeletion.js'
 import { announceThread, followState, lastReplyAtSql, markThreadRead, replyCountSql, setFollowing, threadUnreadSql } from '../../lib/threads.js'
 import { authorIn } from '../../lib/profile.js'
 
 import { beforeDeleting } from '../../lib/deletions.js'
-import { endInvites, isCallChannel, voiceChannelDeleted } from '../../lib/voice.js'
+import { isCallChannel } from '../../lib/voice.js'
 import { lockValueOf, locksFor, refuseLocked, refuseVoiceLimit } from '../../lib/locks.js'
 import { SLOWED_TYPES, edited, limitMessage, postingLimit, secondsText } from '../../lib/safety.js'
 import { ACCEPT_TO_POST, mustAcceptAbout } from '../../lib/about.js'
@@ -72,103 +74,9 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
       // The channels you can see, each by its own permissions (visibleChannelsSql, below): 0.10.0 asks View channel
       // server-wide no longer first, so a member whose roles don't give it (a server whose @everyone isn't given View,
       // the "verified role" setup) sees what a channel's allow, moderating it or Manage channels opens, as
-      // getChannelAccess does.
-
-      // Unread: someone else posted since you last had the channel open, or
-      // since you joined if you never have. The outer columns are spelled
-      // out: drizzle writes a bare "id" in a one-table query, which inside
-      // the subquery would mean the message's id.
+      // getChannelAccess does. The read itself is lib/channelList.ts's.
       const me = request.user!.id
-      // Where you left off: the "New" divider goes before the first message
-      // after this.
-      const lastReadAt = sql<Date>`coalesce(
-        (select r.last_read_at from channel_reads r where r.user_id = ${me} and r.channel_id = "channels"."id"),
-        (select sm.joined_at from server_members sm where sm.user_id = ${me} and sm.server_id = "channels"."server_id")
-      )`.mapWith(messages.createdAt)
-      // A pages channel (0.7.4) is unread while a page has changed since you
-      // last read it (by someone else); its messages are only discussions.
-      const pagesUnread = sql`exists (
-        select 1 from pages p
-        where p.channel_id = "channels"."id"
-          and p.updated_by is distinct from ${me}
-          and p.updated_at > coalesce(
-            (select pr.read_at from page_reads pr where pr.user_id = ${me} and pr.page_id = p.id),
-            (select sm.joined_at from server_members sm where sm.user_id = ${me} and sm.server_id = "channels"."server_id"),
-            p.created_at
-          )
-      )`
-      const unread = sql<boolean>`case when "channels"."type" = 'pages' then ${pagesUnread} when "channels"."type" = 'stage' then false else exists (
-        select 1 from messages m
-        where m.channel_id = "channels"."id"
-          and m.parent_id is null
-          and m.deleted_at is null
-          and m.author_id is distinct from ${me}
-          and m.created_at > coalesce(
-            (select r.last_read_at from channel_reads r where r.user_id = ${me} and r.channel_id = "channels"."id"),
-            (select sm.joined_at from server_members sm where sm.user_id = ${me} and sm.server_id = "channels"."server_id")
-          )
-      ) end`
-
-      // Someone mentioned you there since then (the "@" in the channel list). Never someone you blocked (0.9.13),
-      // as the server list's count and Home's Mentions leave them out (lib/unreadMentions.ts): the three agree.
-      // Their message is still unread there: `unread` above asks nothing about blocks.
-      // i18n-english: SQL
-      const mentioned = sql<boolean>`"channels"."type" <> 'pages' and exists (
-        select 1 from messages m
-        where m.channel_id = "channels"."id"
-          and m.parent_id is null
-          and m.deleted_at is null
-          and m.author_id is distinct from ${me}
-          and m.created_at > ${lastReadAt}
-          and not exists (select 1 from blocks bl where bl.blocker_id = ${me} and bl.blocked_id = m.author_id)
-          and (position(${`<@${me}>`} in m.content) > 0
-            -- @everyone, @here and your roles (0.7.5), unless you ignore them here
-            or ((position('<!everyone>' in m.content) > 0 or position('<!here>' in m.content) > 0)
-              and not coalesce((select ns.ignore_everyone from notification_settings ns where ns.user_id = ${me} and ns.server_id = "channels"."server_id"), false))
-            or (position('<@&' in m.content) > 0
-              and not coalesce((select ns.ignore_roles from notification_settings ns where ns.user_id = ${me} and ns.server_id = "channels"."server_id"), false)
-              and exists (select 1 from member_roles mr where mr.user_id = ${me} and mr.server_id = "channels"."server_id"
-                and position('<@&' || mr.role_id::text || '>' in m.content) > 0)))
-      )`
-
-      const rows = await fastify.db
-        .select({
-          id: channels.id,
-          serverId: channels.serverId,
-          name: channels.name,
-          type: channels.type,
-          topic: channels.topic,
-          position: channels.position,
-          createdAt: channels.createdAt,
-          updatedAt: channels.updatedAt,
-          unread,
-          mentioned,
-          lastReadAt,
-          isPrivate: channels.isPrivate,
-          // Categories (0.7.5): the one it's in, whether it follows its
-          // permissions, and (for a category) whether you've folded it
-          parentId: channels.parentId,
-          permissionsSynced: channels.permissionsSynced,
-          folded: sql<boolean>`exists (select 1 from category_folds f where f.category_id = "channels"."id" and f.user_id = ${me})`,
-          // (a voice channel) whether you show its people as avatars only (0.7.7)
-          compact: sql<boolean>`exists (select 1 from voice_compact v where v.channel_id = "channels"."id" and v.user_id = ${me})`,
-          memberLimit: channels.memberLimit,
-          // People talking at once (0.9.18, part seven): its own number, or null
-          talkLimit: channels.talkLimit,
-          slowModeSeconds: channels.slowModeSeconds,
-          // A forum (0.9.11): what it asks of a post, and how its list starts out
-          forumRequireTag: channels.forumRequireTag,
-          forumSort: channels.forumSort,
-          // Its layout, and where a gallery's view starts (0.9.18)
-          forumLayout: channels.forumLayout,
-          forumGalleryView: channels.forumGalleryView,
-          // Age-restricted (0.9.12)
-          ageRestricted: channels.ageRestricted,
-          moderator: sql<boolean>`exists (select 1 from channel_moderators cm where cm.channel_id = "channels"."id" and cm.user_id = ${me})`,
-        })
-        .from(channels)
-        .where(visibleChannelsSql(request.serverAccess!, me, serverId))
-        .orderBy(asc(channels.position), asc(channels.createdAt))
+      const rows = await channelListQuery(fastify.db, request.serverAccess!, me, serverId)
 
       // What you may do in each (0.9.11): your roles' permissions with the channel's own on top
       const mine = await channelPermissionsOf(fastify.db, me, serverId, request.serverAccess!, rows)
@@ -792,6 +700,9 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
       await fastify.db.transaction(async (tx) => {
+        // The server's row first (1.0.1), lightly: the audit entry needs it at the end, and a role's deletion holds it and
+        // then writes the channels, so taken last each could hold what the other waits for
+        await tx.execute(sql`select 1 from servers where id = ${serverId}::uuid for key share`)
         for (const [position, id] of ids.entries()) {
           await tx.update(channels).set({ position, updatedAt: new Date() }).where(and(eq(channels.id, id), eq(channels.serverId, serverId)))
         }
@@ -850,21 +761,29 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
 
   // ----------------------------------------------------------------
   // DELETE /api/servers/:serverId/channels/:channelId
-  // Hard delete. Messages (and their attachments) cascade via the DB.
+  // Hard delete, with its messages, pages and files (lib/channelDeletion.ts). 202 when it's still under way after 20 s:
+  // it goes on, and channel:deleted says when it's gone.
   // ----------------------------------------------------------------
   fastify.delete('/:channelId', {
     preHandler: [requireAuth, requirePermission(Permissions.MANAGE_CHANNELS)],
     async handler(request, reply) {
       const { serverId, channelId } = request.params as { serverId: string; channelId: string }
 
-      // Its call's invitations end (the card says so) before it goes.
       const [inServer] = await fastify.db.select({ type: channels.type }).from(channels).where(and(eq(channels.id, channelId), eq(channels.serverId, serverId))).limit(1)
-      if (inServer) await beforeDeleting({ kind: 'channel', ids: [channelId], serverId, channelId, actorId: request.user!.id, reason: 'deleted' })
-      if (isCallChannel(inServer?.type)) await endInvites(fastify, channelId)
-      // Its files, from storage (the rows go with the channel).
-      if (inServer) await removeAttachmentsIn(fastify.db, [channelId], fastify.log)
+      if (!inServer) return reply.status(404).send({ error: request.t('Not found') })
+      await beforeDeleting({ kind: 'channel', ids: [channelId], serverId, channelId, actorId: request.user!.id, reason: 'deleted' })
+      if (inServer.type !== 'category') {
+        const deletion = await deleteChannel(fastify, serverId, channelId, request.user!.id)
+        if (deletion.state === 'missing') return reply.status(404).send({ error: request.t('Not found') })
+        if (deletion.state === 'deleting') return reply.status(202).send({ deleting: true })
+        if (deletion.state === 'stopped') {
+          return reply.status(503).send({ error: request.t('Service unavailable'), code: 'DELETION_STOPPED', message: request.t('Deleting the channel stopped: its files and {{count}} messages are gone. Delete it again to finish.',
+            { count: deletion.messages, defaultValue_one: 'Deleting the channel stopped: its files and {{count}} message are gone. Delete it again to finish.' }) })
+        }
+        return reply.status(204).send()
+      }
       // A category's channels stay, keeping its permissions as their own (0.7.5).
-      if (inServer?.type === 'category') await releaseChannelsOf(fastify.db, channelId)
+      await releaseChannelsOf(fastify.db, channelId)
       // Which webhooks may hear of its going: by its permissions and who answers for each, before they go with it (1.0.0)
       const going = await channelGoing(fastify.db, serverId, channelId)
       const [deleted] = await fastify.db
@@ -875,8 +794,6 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
       if (!deleted) {
         return reply.status(404).send({ error: request.t('Not found') })
       }
-      // Anyone in it is disconnected (4.6).
-      if (isCallChannel(deleted.type)) await voiceChannelDeleted(fastify, channelId, serverId)
       // No webhook ticks it any more (1.0.0 fix round 3, read 2 B1: a gone tick counted as one nobody could see)
       await fastify.db.execute(sql`update outgoing_webhooks set channel_ids = array_remove(channel_ids, ${channelId}::uuid), private_ids = array_remove(private_ids, ${channelId}::uuid)
         where server_id = ${serverId}::uuid and ${channelId}::uuid = any(channel_ids || private_ids)`)

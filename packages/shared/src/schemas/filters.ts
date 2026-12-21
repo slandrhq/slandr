@@ -435,6 +435,8 @@ export const linkRulesOf = (r: SafetyRules | null | undefined): LinkRules => ({ 
 // ------------------------------------------------------------------ held messages
 /** A held message nobody answers is dropped after this long, and its sender told. */
 export const HELD_DAYS = 3
+// How many waiting messages a moderator's list gives at once, the oldest first
+export const HELD_LISTED = 200
 
 /** A held message as its sender sees it, in place in the channel. */
 export interface HeldMine {

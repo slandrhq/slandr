@@ -555,6 +555,9 @@ within_limits() { # op
   touch "$file"
   while IFS= read -r at; do
     [[ $at =~ ^[0-9]+$ ]] || continue
+    # (one dated after now was counted while the clock ran ahead: it fills no hour, or the limit would hold until the
+    # clock passed it, a year for a clock a year ahead)
+    [ "$at" -le "$t" ] || continue
     [ "$at" -gt $((t - 86400)) ] && day=$((day + 1))
     [ "$at" -gt $((t - 3600)) ] && hour=$((hour + 1))
   done < "$file"
@@ -651,15 +654,17 @@ interrupted() {
 }
 
 # What's old goes: handled ids after a day (a request expires in five minutes, so it can't come back), answers after
-# a week, the limits' counts past a day, the log past 500 lines.
+# a week, the limits' counts past a day and any dated after now (counted while the clock ran ahead), the log past 500
+# lines.
 tidy() {
-  local f
+  local f t
+  t=$(now)
   find "$STATE/done" -type f -mmin +1440 -delete 2>/dev/null || true
   find "$STATE/work" -mindepth 1 -mmin +60 -exec rm -rf -- {} + 2>/dev/null || true
   find "$OUTBOX" -maxdepth 1 -type f -name '*-*' -mtime +7 -delete 2>/dev/null || true
   for f in "$STATE"/rate-*; do
     [ -f "$f" ] || continue
-    awk -v t=$(($(now) - 86400)) '$1 > t' "$f" > "$f.new" && mv -f -- "$f.new" "$f"
+    awk -v t="$t" '$1 > t - 86400 && $1 <= t' "$f" > "$f.new" && mv -f -- "$f.new" "$f"
   done
   if [ -f "$STATE/helper.log" ] && [ "$(wc -l < "$STATE/helper.log")" -gt 500 ]; then
     tail -n 500 "$STATE/helper.log" > "$STATE/helper.log.new" && mv -f -- "$STATE/helper.log.new" "$STATE/helper.log"

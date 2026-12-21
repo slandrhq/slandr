@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HostChainView, HostMadeView } from '@slandr/shared'
 import { api } from '../../lib/api'
@@ -48,6 +48,11 @@ function Chain({ account, onPick, onClose }: { account: Person; onPick: (name: s
   const [failed, setFailed] = useState(false)
   // Brought into view once it's drawn: under a row at the foot of the window it would open out of sight
   const box = useRef<HTMLDivElement>(null)
+  // On a phone the rank ends short of the screen's right edge, so opening from there it would run off the left one
+  useLayoutEffect(() => {
+    const over = 16 - (box.current?.getBoundingClientRect().left ?? 16)
+    if (over > 0) box.current!.style.marginRight = `${-over}px`
+  }, [])
   useEffect(() => { if (chain) box.current?.scrollIntoView({ block: 'nearest' }) }, [chain])
   useEffect(() => { api.get<HostChainView>(`/api/instance/users/${account.id}/hosting-chain`).then(setChain).catch(() => setFailed(true)) }, [account.id])
   useEffect(() => {

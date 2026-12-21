@@ -226,10 +226,14 @@ function SearchView({ scope }: { scope: Scope }) {
   }, { replace: true })
 
   // Typing searches as you go (after a pause).
+  // (called off by Enter, which searches now, and by opening a result: the address it sets late would bring the search back.
+  // Anything else that was opened meanwhile, a channel in the list, has moved the address already while this still shows)
+  const typing = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
     if (text === q) return
-    const wait = setTimeout(() => set('q', text), 300)
-    return () => clearTimeout(wait)
+    const here = window.location.pathname
+    typing.current = setTimeout(() => { if (window.location.pathname === here) set('q', text) }, 300)
+    return () => clearTimeout(typing.current)
   }, [text]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const query = (before?: string) => {
@@ -270,6 +274,7 @@ function SearchView({ scope }: { scope: Scope }) {
   }
 
   const open = (r: SearchResult) => {
+    clearTimeout(typing.current)
     if (q.trim()) remember(scopeId, q.trim())
     if (scope.kind === 'dm') return navigate(`/dms/${r.channelId}?message=${r.id}`)
     const thread = r.parentId ? `thread=${r.parentId}&` : ''
@@ -277,6 +282,7 @@ function SearchView({ scope }: { scope: Scope }) {
   }
 
   const openPage = (p: PageHit) => {
+    clearTimeout(typing.current)
     if (q.trim()) remember(scopeId, q.trim())
     if (scope.kind === 'server') navigate(`/channels/${scope.serverId}/${p.channelId}?page=${p.id}`)
   }
@@ -311,7 +317,7 @@ function SearchView({ scope }: { scope: Scope }) {
       <span className="sr-only">{label}</span>
       <input type="search" autoFocus value={text} placeholder={label}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { set('q', text); if (text.trim()) remember(scopeId, text.trim()) } }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { clearTimeout(typing.current); set('q', text); if (text.trim()) remember(scopeId, text.trim()) } }}
         className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted" />
     </label>
   )

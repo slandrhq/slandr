@@ -1,7 +1,7 @@
 {
   "id": "slandr",
   "name": "Slandr",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A community chat you run yourself: servers, channels, voice and video calls, direct messages, and data that stays on your machine.",
   "logo": "slandr.svg",
   "links": {

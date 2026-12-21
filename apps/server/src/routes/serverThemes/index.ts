@@ -117,7 +117,7 @@ export const serverThemeRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.status(400).send({ error: request.t('Bad request'), message: request.t('Send one theme package.') })
     }
     if (!file) return reply.status(400).send({ error: request.t('Bad request'), message: request.t('Send one theme package.') })
-    const fileName = (file.filename || 'theme').slice(0, 120)
+    const fileName = (file.filename?.replaceAll('\0', '') || 'theme').slice(0, 120)
     const data = await file.toBuffer().catch(() => null)
     // Cut off at the limit: refused in the checks' own sentence, as the Theme page shows any refusal
     if (!data || file.file.truncated) {

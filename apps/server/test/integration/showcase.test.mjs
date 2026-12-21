@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync, readFileSy
 import os from 'node:os'
 import path from 'node:path'
 import { check, finish, cleanupLeftovers, signUp, deleteAccount, http, query, notConfirmed, setRank, BASE, ORIGIN, PASSWORD, REPO } from './helpers.mjs'
+import { Permissions } from '@slandr/shared'
 
 const P = 'it-showcase'
 const SERVER = 'Showcase Fixture'
@@ -16,18 +17,18 @@ await cleanupLeftovers(P)
 
 /**
  * Runs the tool from the checkout as the given admin; resolves with its exit code and what it printed. With `stopAt`,
- * it's sent SIGINT once its output says that.
+ * it's sent SIGINT (or `signal`) once its output says that; `env` is added to its settings.
  */
 function tool(admin, ...args) {
-  const stopAt = typeof args[0] === 'object' && args[0] ? args.shift().stopAt : null
+  const { stopAt = null, signal = 'SIGINT', env = {} } = typeof args[0] === 'object' && args[0] ? args.shift() : {}
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['--import', 'tsx', 'src/scripts/showcase.ts', ...args, ...(admin ? ['--email', admin.email] : [])], {
       cwd: path.join(REPO, 'apps/server'),
-      env: { ...process.env, SHOWCASE_PASSWORD: PASSWORD, SHOWCASE_API: BASE, SHOWCASE_ORIGIN: ORIGIN },
+      env: { ...process.env, SHOWCASE_PASSWORD: PASSWORD, SHOWCASE_API: BASE, SHOWCASE_ORIGIN: ORIGIN, ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let out = ''
-    child.stdout.on('data', (d) => { out += d; if (stopAt && out.includes(stopAt) && !child.stopped) { child.stopped = true; child.kill('SIGINT') } })
+    child.stdout.on('data', (d) => { out += d; if (stopAt && out.includes(stopAt) && !child.stopped) { child.stopped = true; child.kill(signal) } })
     child.stderr.on('data', (d) => { out += d })
     child.on('close', (code) => resolve({ code, out }))
   })
@@ -215,6 +216,222 @@ try {
   check('--backdate spreads the seed’s posts over past days, in order', [0, true, true], [backdated.code, seedOnes.every((m) => m.created_at < new Date(Date.now() - 15 * 60_000)), seedOnes.map((m) => m.content).join('|') === after.filter((m) => m.author !== 'Una User').map((m) => m.content).join('|')])
   check('…the reply still after its message', true, seedOnes.find((m) => m.parent_id).created_at > seedOnes[0].created_at)
   check('…and a real member’s messages keep their times', true, old.filter((m) => m.author === 'Una User').every((m) => m.created_at > new Date(Date.now() - 15 * 60_000)))
+
+  // A seed of the fixture's with these channels after its own, its media's files as given (name -> from)
+  const seedWith = (name, channels, media) => {
+    const dir = path.join(scratch, name)
+    mkdirSync(path.join(dir, 'media'), { recursive: true })
+    const made = JSON.parse(readFileSync(path.join(FIXTURE, 'seed.json'), 'utf8'))
+    made.categories[0].channels.push(...channels)
+    writeFileSync(path.join(dir, 'seed.json'), JSON.stringify(made))
+    for (const [as, from] of Object.entries({ 'dot.svg': path.join(FIXTURE, 'media/dot.svg'), ...media })) copyFileSync(from, path.join(dir, 'media', as))
+    return dir
+  }
+  const channelId = async (name) => (await query(`select id from channels where server_id = $1 and name = $2`, [server.id, name]))[0]?.id
+  const live = async (channel) => (await messagesOf(server.id)).filter((m) => m.channel === channel)
+
+  // ------------------------------------------------------------ --rewrite where real people have been
+  const places = (v) => [
+    { name: 'lounge', posting: 'cast', messages: [
+      { id: 'l1', by: 'ada', text: 'The first line.' },
+      { id: 'l2', by: 'bo', text: 'A drawing of a dot.', files: [{ file: `media/${v}.svg`, alt: 'A dot' }] },
+      { id: 'l3', by: 'ada', thread: 'l2', text: 'Nice dot.' },
+      { id: 'l4', by: 'host', thread: 'l2', text: 'The host’s seeded reply.' },
+      { id: 'l5', by: 'bo', text: 'A second drawing.', files: [{ file: `media/${v}.svg`, alt: 'A dot' }] },
+      { id: 'l6', by: 'host', thread: 'l5', text: 'The host’s other seeded reply.' },
+      { id: 'l7', by: 'ada', text: 'The last line.' },
+    ] },
+    { name: 'shots', type: 'gallery', posting: 'cast', posts: ['One', 'Two', 'Three', 'Four'].map((t, i) => ({ id: `s${i + 1}`, by: i % 2 ? 'bo' : 'ada', title: `Shot ${t}`, text: `Words ${v}.`, files: [{ file: `media/${v}.svg`, alt: `A dot, ${v}` }], replies: [{ id: `s${i + 1}r`, by: 'bo', text: i === 3 ? `A reply, ${v}.` : 'A reply.' }] })) },
+    { name: 'book', type: 'pages', posting: 'cast', pages: [
+      { id: 'p1', by: 'ada', title: 'How it works', text: `Page ${v}.\n\n![A dot](media/${v}.svg)`, replies: [{ id: 'p1r', by: 'bo', text: 'Good page.' }, { id: 'p1s', by: 'ada', text: `Comment ${v}.` }] },
+      { id: 'p2', by: 'ada', title: 'Plain words', text: 'No picture here.' },
+    ] },
+  ]
+  const dot = path.join(FIXTURE, 'media/dot.svg')
+  const before = seedWith('people-old', places('old'), { 'old.svg': dot })
+  const newer = seedWith('people-new', places('new'), { 'new.svg': dot })
+  const built = await tool(A, before)
+  if (built.code) console.log(built.out)
+  check('(a seed with a channel, a gallery and pages, built)', 0, built.code)
+  const at = { lounge: await channelId('lounge'), shots: await channelId('shots'), book: await channelId('book') }
+  const titles = async () => Object.fromEntries((await query(`select f.title, f.message_id from forum_posts f join messages m on m.id = f.message_id where m.channel_id = $1 and m.deleted_at is null`, [at.shots])).map((r) => [r.title, r.message_id]))
+  const oldPosts = await titles()
+  const lineId = async (text) => (await live('lounge')).find((m) => m.content === text)?.id
+  const drawing = await lineId('A drawing of a dot.')
+  const pageOf = async (title) => (await query(`select id, version, content, thread_root_id from pages where channel_id = $1 and title = $2`, [at.book, title]))[0]
+  const page1 = await pageOf('How it works'), page2 = await pageOf('Plain words')
+  const persons = [
+    [at.lounge, U.id, 'Una under the drawing', drawing], [at.lounge, U.id, 'Una in the channel', null],
+    [at.shots, U.id, 'Una under shot one', oldPosts['Shot One']], [at.shots, A.id, 'The host’s own words', oldPosts['Shot Three']],
+    [at.shots, U.id, 'Una under shot four', oldPosts['Shot Four']], [at.book, U.id, 'Una’s comment', page1.thread_root_id],
+  ]
+  for (const p of persons) await query(`insert into messages (channel_id, author_id, content, parent_id) values ($1, $2, $3, $4)`, p)
+  await query(`insert into held_messages (server_id, channel_id, author_id, parent_id, nonce, content, held_by, filter_name) values ($1, $2, $3, $4, 'held-1', 'Una, waiting', 'filter', 'x')`, [server.id, at.lounge, U.id, await lineId('The last line.')])
+  // Whether each is still there, under what it was said under, that still there too
+  const reachable = async () => (await query(`select m.content from messages m left join messages p on p.id = m.parent_id where m.content = any($1) and m.deleted_at is null and (m.parent_id is null or (p.id = any($2::uuid[]) and p.deleted_at is null)) order by m.content`, [persons.map((p) => p[2]), persons.map((p) => p[3]).filter(Boolean)])).map((r) => r.content)
+  const everyone6 = persons.map((p) => p[2]).sort()
+  const doubled = async () => (await query(`select coalesce(f.title, m.content) words, count(*)::int n from messages m left join forum_posts f on f.message_id = m.id where m.channel_id = any($1) and m.deleted_at is null group by m.channel_id, m.parent_id, m.author_id, 1 having count(*) > 1`, [Object.values(at)])).map((r) => r.words)
+  const REWRITE = ['--rewrite', 'lounge', '--rewrite', 'shots', '--rewrite', 'book']
+  const over = await tool(A, newer, ...REWRITE)
+  if (over.code) console.log(over.out)
+  check('--rewrite where a member and the host have replied: it works, and their messages are all there, under what they were said under', [0, everyone6], [over.code, await reachable()])
+  check('…nothing is there twice', [], await doubled())
+  const newPosts = await titles()
+  check('…the posts they replied under are the same ones, and the other is a new one', [true, false, true, true], ['One', 'Two', 'Three', 'Four'].map((t) => newPosts[`Shot ${t}`] === oldPosts[`Shot ${t}`]))
+  check('…in the channel too (the host’s own seeded reply keeps nothing; a reply held for a moderator does)', [drawing, true, true], [await lineId('A drawing of a dot.'), !!(await lineId('A second drawing.')), /“The last line\.” by Fixture Ada stays as it is, with what’s under it: Una User \(a reply waiting for a moderator\)/.test(over.out)])
+  const pictures = (id) => query(`select a.filename from attachments a where a.message_id = $1`, [id]).then((r) => r.map((x) => x.filename.replace(/\..*/, '')).join())
+  check('…pictures: the old one where they replied, the new one where nobody had', ['old', 'new', 'old', 'new'], await Promise.all([drawing, await lineId('A second drawing.'), newPosts['Shot One'], newPosts['Shot Two']].map(pictures)))
+  check('…each of them named, with who replied', [true, true, true, true], [/“A drawing of a dot\.” by Fixture Bo stays as it is, with what’s under it: Una User/, /“Shot One” by Fixture Ada stays as it is, with what’s under it: Una User/, /“Shot Three” by Fixture Ada stays as it is, with what’s under it: you/, /“Shot Four” has a real person’s replies or reactions and older lines of the seed’s under it/].map((re) => re.test(over.out)))
+  const page1b = await pageOf('How it works')
+  check('…a page is changed in place: the same one, a version on, its text the seed’s; one that’s as the seed has it isn’t saved again', [page1.id, page1.thread_root_id, page1.version + 1, true, page2.version], [page1b.id, page1b.thread_root_id, page1b.version, page1b.content.startsWith('Page new.'), (await pageOf('Plain words')).version])
+  check('…its comments: the member’s, the cast’s as the seed has them', ['Comment new.', 'Good page.', 'Una’s comment'], (await query(`select content from messages where parent_id = $1 and deleted_at is null order by content`, [page1.thread_root_id])).map((r) => r.content))
+  const ids6 = async () => (await messagesOf(server.id)).map((m) => m.id).sort().join()
+  const settledAt = await ids6()
+  const plain6 = await tool(A, newer)
+  check('a plain run after it changes nothing', [0, true, true], [plain6.code, /nothing, it was all there/.test(plain6.out), settledAt === await ids6()])
+  const twice = await tool(A, newer, ...REWRITE)
+  check('a second --rewrite: the same, nothing doubled', [0, everyone6, []], [twice.code, await reachable(), await doubled()])
+
+  // Killed outright in the middle, then run again
+  const counts = async () => [(await live('lounge')).length, (await live('shots')).length, (await live('book')).length]
+  const whole = await counts()
+  for (const stopAt of ['#lounge: deleted', '· #shots', '#shots: deleted', '· #book']) {
+    const killed = await tool(A, { stopAt, signal: 'SIGKILL' }, newer, ...REWRITE)
+    const next = await tool(A, newer)
+    check(`killed at “${stopAt}”: the next run ends with every post once, and the members’ as they were`, [null, 0, whole, [], everyone6, true], [killed.code, next.code, await counts(), await doubled(), await reachable(), /spam limits are off/.test(next.out)])
+  }
+  await http(A.cookie, 'PATCH', `/api/servers/${server.id}/safety`, { spamLimits: true })
+  await query(`update pages set content = '…' where id = $1`, [page1.id])
+  check('a page left unfinished by a run that was killed is finished by the next, with its comments', [0, true, page1.id, everyone6], [(await tool(A, newer)).code, (await pageOf('How it works')).content.startsWith('Page new.'), (await pageOf('How it works')).id, await reachable()])
+  const byUna = await pageOf('Plain words')
+  await query(`update pages set updated_by = $2, content = 'Una’s text' where id = $1`, [byUna.id, U.id])
+  const theirs = await tool(A, newer, '--rewrite', 'book')
+  check('a page a member saved last stays, and is named', [0, 'Una’s text', true], [theirs.code, (await pageOf('Plain words')).content, /the page “Plain words” stays as it is, as Una User saved it last/.test(theirs.out)])
+  // A member's name with terminal codes and a line break in it, as the app lets anyone choose: printed escaped, on its own line
+  const renamed = await http(U.cookie, 'POST', '/api/auth/update-user', { name: 'Una\u001b]0;owned\u0007\u001b[2K\n  + an extra line' })
+  const named = await tool(A, newer, '--rewrite', 'book')
+  // eslint-disable-next-line no-control-regex
+  check('…by a name with terminal codes and a line break: printed as plain escaped text', [200, 0, null, true, false], [renamed.status, named.code, named.out.match(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g),
+    named.out.includes('stays as it is, as Una\\u001b]0;owned\\u0007\\u001b[2K\\u000a  + an extra line saved it last'), named.out.split('\n').some((l) => l.startsWith('  + an extra line'))])
+  await http(U.cookie, 'POST', '/api/auth/update-user', { name: 'Una User' })
+
+  // ------------------------------------------------------------ --rewrite where real people have reacted and voted, and nothing else
+  const PEOPLE = { question: 'Which one?', answers: [{ text: 'This', votes: ['ada'] }, { text: 'That', votes: ['bo'] }] }
+  const touched = (v) => [
+    { name: 'touched', posting: 'cast', messages: [
+      { id: 't1', by: 'ada', text: 'Reacted to.', reactions: { '🎉': ['bo'] } },
+      { id: 't2', by: 'bo', poll: PEOPLE },
+      { id: 't3', by: 'ada', text: 'With a reply.' }, { id: 't4', by: 'bo', thread: 't3', text: 'The cast’s reply.' },
+      { id: 't5', by: 'ada', text: 'Only the cast reacted.', reactions: { '🎉': ['bo'] } },
+      { id: 't6', by: 'bo', poll: { ...PEOPLE, question: 'Only the cast voted?' } },
+      { id: 't7', by: 'ada', text: 'Same words.' }, { id: 't8', by: 'bo', thread: 't7', text: `Reply ${v}.` },
+      { id: 't9', by: 'ada', text: `Changed, ${v}.` },
+    ] },
+    { name: 'notes', type: 'pages', posting: 'cast', pages: [{ id: 'n1', by: 'ada', title: 'Notes', text: `Notes ${v}.`, replies: [{ id: 'n1a', by: 'bo', text: `Note ${v}.` }] }] },
+  ]
+  const touchedOld = seedWith('touched-old', touched('old'), {}), touchedNew = seedWith('touched-new', touched('new'), {})
+  const builtT = await tool(A, touchedOld)
+  if (builtT.code) console.log(builtT.out)
+  const inT = async () => (await query(`select m.id, coalesce(p.question, m.content) words, m.parent_id from messages m left join polls p on p.message_id = m.id join channels c on c.id = m.channel_id where c.server_id = $1 and c.name in ('touched', 'notes') and m.deleted_at is null`, [server.id]))
+  const idT = async (words) => (await inT()).filter((m) => m.words === words).map((m) => m.id)
+  const wereT = Object.fromEntries((await inT()).map((m) => [m.words, m.id]))
+  const unas = ['Reacted to.', 'The cast’s reply.', 'Same words.', 'Changed, old.', 'Note old.']
+  for (const w of unas) await query(`insert into message_reactions (message_id, user_id, emoji) values ($1, $2, '👍')`, [wereT[w], U.id])
+  await query(`insert into poll_votes (poll_id, answer_id, user_id) select a.poll_id, a.id, $2 from poll_answers a join polls p on p.id = a.poll_id where p.message_id = $1 and a.text = 'This'`, [wereT['Which one?'], U.id])
+  const hers = async () => [
+    (await query(`select count(*)::int n from message_reactions r join messages m on m.id = r.message_id and m.deleted_at is null where r.user_id = $1 and r.message_id = any($2)`, [U.id, unas.map((w) => wereT[w])]))[0].n,
+    (await query(`select count(*)::int n from poll_votes v join polls p on p.id = v.poll_id join messages m on m.id = p.message_id and m.deleted_at is null where v.user_id = $1 and m.id = $2`, [U.id, wereT['Which one?']]))[0].n]
+  check('(a seed built, with five of a member’s reactions and a vote of hers in it)', [0, [5, 1]], [builtT.code, await hers()])
+  const T = ['--rewrite', 'touched', '--rewrite', 'notes']
+  const overT = await tool(A, touchedNew, ...T)
+  if (overT.code) console.log(overT.out)
+  check('--rewrite where a member has only reacted and voted: her reactions and her vote are all there', [0, [5, 1]], [overT.code, await hers()])
+  check('…what only the cast reacted to or voted in is posted again, once', [[true, 1], [true, 1]], await Promise.all(['Only the cast reacted.', 'Only the cast voted?'].map(async (w) => { const now = await idT(w); return [now[0] !== wereT[w], now.length] })))
+  check('…a line whose words changed is posted beside the one she reacted to, and a page is changed in place', [1, 1, true], [(await idT('Changed, new.')).length, (await idT('Changed, old.')).length, (await query(`select p.content from pages p join channels c on c.id = p.channel_id where c.server_id = $1 and c.name = 'notes'`, [server.id]))[0].content === 'Notes new.'])
+  check('…each is named, with what she did', [true, true, true, true, true], [/“Reacted to\.” by Fixture Ada stays as it is, with what’s under it: Una User reacted there\./, /“Which one\?” by Fixture Bo stays as it is, with what’s under it: one real person voted in it\./, /“With a reply\.” by Fixture Ada stays as it is, with what’s under it: Una User reacted there\./,
+    /t7 has a real person’s replies or reactions and older lines of the seed’s under it/, /the page “Notes” has a real person’s replies or reactions and older lines/].map((re) => re.test(overT.out)))
+  const idsT = async () => (await inT()).map((m) => m.id).sort().join()
+  const settledT = await idsT()
+  const plainT = await tool(A, touchedNew)
+  check('…a plain run after it changes nothing', [0, true], [plainT.code, settledT === await idsT()])
+  const twiceT = await tool(A, touchedNew, ...T)
+  check('…and a second --rewrite leaves hers again, and doubles nothing', [0, [5, 1], (await inT()).length, 1], [twiceT.code, await hers(), settledT.split(',').length, (await idT('Changed, new.')).length])
+
+  // ------------------------------------------------------------ --rewrite: a full page, the host's older lines, what waits, what's locked
+  const picturesOf40 = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`a${i}.svg`, dot]))
+  const corners = (v) => [
+    { name: 'front', posting: 'host', messages: [{ id: 'f1', by: 'host', pin: true, text: 'Welcome to the corners.' }, { id: 'f2', by: 'host', pin: true, text: `The look is ${v}.` }] },
+    { name: 'room', posting: 'cast', messages: [
+      { id: 'r1', by: 'ada', text: 'Quick one, @bo: is it on?' }, { id: 'r2', by: 'host', thread: 'r1', text: `The host says ${v}.` },
+      { id: 'r3', by: 'bo', text: 'A thing.' }, { id: 'r4', by: 'ada', thread: 'r3', text: 'Nice thing.' }, { id: 'r5', by: 'bo', thread: 'r3', text: 'Very.' },
+      { id: 'r6', by: 'ada', text: 'A quiet thing.', pin: true }, { id: 'r7', by: 'bo', thread: 'r6', text: 'Shh.' },
+      { id: 'r8', by: 'bo', text: 'The end of the room.' },
+    ] },
+    { name: 'board', type: 'forum', posting: 'cast', posts: [{ id: 'b1', by: 'ada', title: 'Locked up', text: 'A post.', replies: [{ id: 'b1a', by: 'bo', text: 'First reply.' }, { id: 'b1b', by: 'bo', text: 'Second reply.' }] }] },
+    { name: 'album', type: 'pages', posting: 'cast', pages: [{ id: 'al', by: 'ada', title: 'Album', text: `Album ${v}.\n\n${Object.keys(picturesOf40).map((f) => `![A dot](media/${f})`).join('\n')}`, replies: [{ id: 'al1', by: 'bo', text: `Good album, ${v}.` }] }] },
+    { name: 'beyond', posting: 'cast', messages: [{ id: 'y1', by: 'ada', text: `Beyond, ${v}.` }] },
+  ]
+  const cornersBlue = seedWith('corners-blue', corners('blue'), picturesOf40), cornersRed = seedWith('corners-red', corners('red'), picturesOf40)
+  const cornered = await tool(A, cornersBlue)
+  if (cornered.code) console.log(cornered.out)
+  check('(a seed with those, built)', 0, cornered.code)
+  // (a reorder takes at most five moves between categories, and this server has more channels than that)
+  const order = async () => (await http(A.cookie, 'GET', `/api/servers/${server.id}/channels`)).json.channels
+  const inOrder = (await order()).map((c) => c.id), ofSeed = corners('blue').map((c) => c.name)
+  await http(A.cookie, 'PUT', `/api/servers/${server.id}/channels/order`, { channelIds: [...inOrder].reverse() })
+  const tidied = await tool(A, cornersBlue)
+  check('channels put in another order by hand are in the seed’s again after a run', [true, 0, ofSeed], [inOrder.length > 6, tidied.code, (await order()).map((c) => c.name).filter((n) => ofSeed.includes(n))])
+  const held = (text, channel, parent, ago = 0) => query(`insert into held_messages (server_id, channel_id, author_id, parent_id, nonce, content, held_by, filter_name, created_at) values ($1, $2, $3, $4, gen_random_uuid()::text, $5, 'filter', 'x', now() - make_interval(hours => $6)) returning id`, [server.id, channel, U.id, parent, text, ago]).then(([r]) => r.id)
+  const idOf = async (channel, text) => (await live(channel)).find((m) => m.content === text)?.id
+
+  // A page out of room for pictures: a member's words in its History, and a comment that waits for a moderator
+  const albumAt = await channelId('album')
+  const album = async () => (await query(`select id, thread_root_id, content, version from pages where channel_id = $1`, [albumAt]))[0]
+  const firstAlbum = await album()
+  const saved = await http(A.cookie, 'PUT', `/api/channels/${albumAt}/pages/${firstAlbum.id}`, { title: 'Album', content: `Una’s long account.\n\n${firstAlbum.content}`, baseVersion: firstAlbum.version })
+  check('(a page with a member’s words in its History)', 200, saved.status)
+  const waits = await held('Una, on the album', albumAt, firstAlbum.thread_root_id)
+  const roomy = await tool(A, cornersBlue, '--rewrite', 'album')
+  const fullPage = await tool(A, cornersRed, '--rewrite', 'album')
+  if (fullPage.code) console.log(fullPage.out)
+  const history = () => query(`select count(*)::int n from page_versions where page_id = $1 and content like 'Una’s long account%'`, [firstAlbum.id]).then(([r]) => r.n)
+  check('--rewrite of a page with no room for more pictures: the same page stays, with its History, and is named', [0, 0, firstAlbum.id, true, 1, true], [roomy.code, fullPage.code, (await album())?.id, (await album())?.content.startsWith('Album blue.'), await history(), /the page “Album” keeps its text and its pictures: it holds as many pictures as a page may/.test(fullPage.out)])
+  check('…the cast’s comments there are the seed’s', ['Good album, red.'], (await query(`select content from messages where parent_id = $1 and deleted_at is null`, [firstAlbum.thread_root_id])).map((r) => r.content))
+  // (a member by an invite, who may post there, as whoever's comment waits could)
+  await query(`delete from server_members where server_id = $1 and user_id = $2`, [server.id, U.id])
+  const { invite } = (await http(A.cookie, 'POST', `/api/servers/${server.id}/invites`, {})).json
+  await http(U.cookie, 'POST', `/api/invites/${invite.code}/accept`)
+  await http(A.cookie, 'PUT', `/api/servers/${server.id}/channels/${albumAt}/permissions/user/${U.id}`, { allow: String(Permissions.SEND_MESSAGES), deny: '0' })
+  const postedLate = await http(A.cookie, 'POST', `/api/servers/${server.id}/held/${waits}/post`, {})
+  check('…and the comment that waited can still be posted', [true, 1], [postedLate.status < 300, (await query(`select count(*)::int n from messages where parent_id = $1 and content = 'Una, on the album' and deleted_at is null`, [firstAlbum.thread_root_id]))[0].n])
+
+  // The host's own lines in the seed's older words
+  const reworded = await tool(A, cornersRed, '--rewrite', 'front')
+  check('--rewrite after a line of the host’s was changed: the older one stays, and is named', [0, ['The look is blue.', 'The look is red.', 'Welcome to the corners.'], true], [reworded.code, (await live('front')).map((m) => m.content).sort(), /#front: a post of yours there isn’t one of the seed’s lines, so it stays: “The look is blue\.”\. If the seed had it before you changed its words, delete it in the app/.test(reworded.out)])
+  const quick = (await live('room')).find((m) => m.content.startsWith('Quick one')).id
+  const answered = await tool(A, cornersRed, '--rewrite', 'room')
+  check('…a reply of the host’s: its message stays, named with the cast’s names, the older reply named too', [0, true, true], [answered.code, (await live('room')).some((m) => m.id === quick), /“Quick one, @Fixture Bo: is it on\?” by Fixture Ada stays as it is, with what’s under it: you replied there.+If your “The host says blue\.” there is an older line of the seed’s, delete that one first/.test(answered.out)])
+  await query(`update messages set deleted_at = now() where content = 'The host says blue.'`)
+
+  // A reply that waits behind 200 older ones, which is all the server lists
+  const roomAt = await channelId('room'), thing = await idOf('room', 'A thing.')
+  await held('Una, behind them', roomAt, thing)
+  await query(`insert into held_messages (server_id, channel_id, author_id, nonce, content, held_by, filter_name, created_at) select $1, $2, $3, 'many-' || n, 'An older one', 'filter', 'x', now() - interval '1 day' from generate_series(1, 200) n`, [server.id, roomAt, U.id])
+  const behind = await tool(A, cornersRed, '--rewrite', 'room')
+  check('--rewrite while 200 messages wait for a moderator: the post with a reply behind them stays, and the run says so', [0, thing, true], [behind.code, await idOf('room', 'A thing.'), /#room: .*“A thing\.” by Fixture Bo.* stay as they are: 200 messages or more wait for a moderator on this server/.test(behind.out)])
+  await query(`delete from held_messages where server_id = $1 and channel_id = $2`, [server.id, roomAt])
+
+  // Locked by a moderator, with one of the cast's replies gone
+  const goes = async (channel, text) => query(`update messages set deleted_at = now() where id = $1`, [await idOf(channel, text)])
+  await goes('room', 'Nice thing.'); await goes('room', 'Very.'); await goes('room', 'Shh.'); await goes('board', 'Second reply.'); await goes('beyond', 'Beyond, red.')
+  await query(`update messages set thread_locked_at = now() where id = any($1)`, [[await idOf('room', 'A thing.'), await idOf('board', 'A post.')]])
+  await query(`update messages set replies_locked = true where id = $1`, [await idOf('room', 'A quiet thing.')])
+  const shut = await tool(A, cornersRed)
+  if (shut.code) console.log(shut.out)
+  check('a locked thread or post that lacks the cast’s replies: they’re left out and said, and the run goes on to the end', [0, true, true, true, true], [shut.code, /#room: “A thing\.” is locked, or its replies are turned off, so 2 of the seed’s replies there weren’t added/.test(shut.out), /#room: “A quiet thing\.” is locked.+one of the seed’s replies there wasn’t added/.test(shut.out), /#board: “Locked up” is locked.+one of the seed’s replies there wasn’t added/.test(shut.out), !!await idOf('beyond', 'Beyond, red.')])
+  await query(`update messages set thread_locked_at = null, replies_locked = false where channel_id in (select id from channels where server_id = $1)`, [server.id])
+  const opened = await tool(A, cornersRed)
+  check('…and once unlocked, a run adds them, once', [0, [1, 1, 1, 1]], [opened.code, await Promise.all([['room', 'Nice thing.'], ['room', 'Very.'], ['room', 'Shh.'], ['board', 'Second reply.']].map(async ([c, text]) => (await live(c)).filter((m) => m.content === text).length))])
 
   // ------------------------------------------------------------ the revoke route
   const ada2 = people[0].id

@@ -90,6 +90,8 @@ try {
   check('ids only', 400, (await http(O.cookie, 'PUT', '/api/users/me/servers/order', { serverIds: ['nope'] })).status)
   const later = (await http(O.cookie, 'POST', '/api/servers', { name: 'Climbing' })).json.server.id
   check('a server joined later goes at the end', [...want, later], await order(O))
+  await sleep(200)
+  check('…and your other tabs and devices hear of one you make (1.0.1)', [...want, later], orders.at(-1))
   check('leaving some out keeps them after, as they were', [more[0], more[1], serverId, later], (await http(O.cookie, 'PUT', '/api/users/me/servers/order', { serverIds: [more[0]] })).json.serverIds)
   for (const id of [...more, later]) await http(O.cookie, 'DELETE', `/api/servers/${id}`)
 

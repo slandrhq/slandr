@@ -1,7 +1,7 @@
 {
   "name": "@slandr/desktop",
   "productName": "Slandr",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Slandr on Windows and Linux: the web client in its own window, with what a browser tab can't do",
   "license": "AGPL-3.0-only",
   "private": true,

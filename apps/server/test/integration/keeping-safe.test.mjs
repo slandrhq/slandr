@@ -132,6 +132,18 @@ try {
   check('the queue is empty again, and so is the sender’s', [0, 0], [(await http(Mo.cookie, 'GET', `${base}/held`)).json.held.length, (await http(A.cookie, 'GET', `/api/channels/${general}/held`)).json.held.length])
   check('answering twice is refused', 409, (await http(Mo.cookie, 'POST', `${base}/held/${r.held.id}/post`)).status)
 
+  // A moderator of one channel sees what waits there, however many older ones wait elsewhere (the list gives 200 at most)
+  const wait = (channelId, n, ago) => query(`insert into held_messages (server_id, channel_id, author_id, nonce, content, held_by, filter_name, created_at)
+    select $1, $2, $3, gen_random_uuid()::text, 'waiting ' || g, 'filter', 'Selling', now() - $5::interval from generate_series(1, $4::int) g`, [serverId, channelId, A.id, n, ago])
+  await http(O.cookie, 'PUT', `${base}/channels/${swap.id}/moderators/${B.id}`)
+  await wait(general, 200, '2 hours')
+  await wait(swap.id, 1, '1 hour')
+  check('a channel’s own moderator sees what waits there behind 200 older ones elsewhere', [swap.id], (await http(B.cookie, 'GET', `${base}/held`)).json.held.map((h) => h.channelId))
+  const firstOnes = (await http(O.cookie, 'GET', `${base}/held`)).json.held
+  check('…and who answers everywhere sees the oldest 200', [200, 0], [firstOnes.length, firstOnes.filter((h) => h.channelId !== general).length])
+  await query(`delete from held_messages where server_id = $1 and content like 'waiting %'`, [serverId])
+  await http(O.cookie, 'DELETE', `${base}/channels/${swap.id}/moderators/${B.id}`)
+
   r = await post(A, 'claim your fr33 n1tro here')
   check('a dressed-up spelling is held too', true, !!r.held)
   waiting = (await http(Mo.cookie, 'GET', `${base}/held`)).json.held

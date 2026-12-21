@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { KEYS_MOST, LIST_MOST, SOCKET_MOST, VALUES_MOST, jsonTooLong, listTooLong } from '../../src/lib/longLists.ts'
+import { KEYS_MOST, LIST_MOST, SOCKET_MOST, VALUES_MOST, holdsNul, jsonTooLong, listTooLong } from '../../src/lib/longLists.ts'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 function* sources(dir) {
@@ -99,4 +99,22 @@ test('a live event’s own ceilings: the largest real message passes, objects sp
     assert.equal(listTooLong(value, SOCKET_MOST), too)
     assert.equal(jsonTooLong(JSON.stringify(value), SOCKET_MOST), too)
   }
+})
+
+test('a NUL is found in any text or key’s name, however deep, and nothing else counts as one (1.0.1)', () => {
+  const nul = 'a\u0000b'
+  for (const v of [nul, [nul], { a: nul }, { [nul]: 1 }, { [nul]: undefined }, { a: [1, { b: [null, { c: nul }] }] }, [[[[nul]]]]]) assert.equal(holdsNul(v), true, JSON.stringify(v))
+  for (const v of [undefined, null, 0, true, '', 'a\\u0000b', '%00', '\u0001\u200b\ud83d', { a: ['日本語', { b: null }] }, [], {}, Buffer.from([0, 0])]) assert.equal(holdsNul(v), false, String(v))
+  // 200,000 deep: no recursion to run out of
+  let deep = nul
+  for (let i = 0; i < 200_000; i++) deep = [deep]
+  assert.equal(holdsNul(deep), true)
+})
+
+test('looking for one costs an honest body next to nothing (1.0.1)', () => {
+  const page = { title: 'T', content: 'words and words '.repeat(6_250) }, wide = { list: Array.from({ length: 1_000 }, (_, i) => ({ id: `${i}`, name: `name ${i}`, on: true })) }
+  const t = performance.now()
+  for (let i = 0; i < 100; i++) { holdsNul(page); holdsNul(wide) }
+  const each = (performance.now() - t) / 200
+  assert.ok(each < 5, `${each.toFixed(2)} ms each`)
 })

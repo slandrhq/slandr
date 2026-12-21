@@ -9,6 +9,7 @@
 import { eq } from 'drizzle-orm'
 import { getDb, user } from '../db/index.js'
 import { createResetLink } from '../lib/resetLinks.js'
+import { shown } from '../lib/terminalText.js'
 
 const email = process.argv[2]?.trim().toLowerCase()
 if (!email) {
@@ -23,5 +24,6 @@ if (!account) {
 }
 
 const url = await createResetLink(account.id)
-console.log(`Reset link for ${account.name} (${account.role}), valid for one hour, works once:\n\n  ${url}\n`)
+// The name as the person chose it, but escaped (1.0.1)
+console.log(`Reset link for ${shown(account.name)} (${account.role}), valid for one hour, works once:\n\n  ${url}\n`)
 process.exit(0)

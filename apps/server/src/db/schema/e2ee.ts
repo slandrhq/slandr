@@ -127,7 +127,7 @@ export const e2eeWelcomes = pgTable('e2ee_welcomes', {
   keyPackageId: uuid('key_package_id').notNull(),
   data: text('data').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex('e2ee_welcomes_idx').on(t.channelId, t.deviceId, t.epoch)])
+}, (t) => [uniqueIndex('e2ee_welcomes_idx').on(t.channelId, t.deviceId, t.epoch), index('e2ee_welcomes_device_idx').on(t.deviceId)]) // (0185)
 
 /** A conversation's key for one epoch, wrapped with an account's backup key: that account's way back to what was said then, from any of its devices. */
 export const e2eeEpochKeys = pgTable('e2ee_epoch_keys', {
@@ -135,7 +135,7 @@ export const e2eeEpochKeys = pgTable('e2ee_epoch_keys', {
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   epoch: integer('epoch').notNull(),
   wrapped: text('wrapped').notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.channelId, t.epoch] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.channelId, t.epoch] }), index('e2ee_epoch_keys_channel_idx').on(t.channelId)]) // (0179)
 
 /**
  * A device's record of who could sign format 3 in a conversation (0.10.0 E3-5, migration 0164, decision E35-D1 (b)):
@@ -150,7 +150,7 @@ export const e2eeSignerBooks = pgTable('e2ee_signer_books', {
   version: integer('version').notNull(),
   wrapped: text('wrapped').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.userId, t.channelId, t.deviceId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.channelId, t.deviceId] }), index('e2ee_signer_books_channel_idx').on(t.channelId)]) // (0179)
 
 /**
  * A sealed event in an encrypted conversation (0.9.18): a reaction, a vote or a poll's result, sealed on a device like
@@ -164,4 +164,4 @@ export const e2eeSealed = pgTable('e2ee_sealed', {
   epoch: integer('epoch').notNull(),
   content: text('content').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('e2ee_sealed_channel_idx').on(t.channelId, t.createdAt, t.id)])
+}, (t) => [index('e2ee_sealed_channel_idx').on(t.channelId, t.createdAt, t.id), index('e2ee_sealed_author_idx').on(t.authorId).where(sql`author_id is not null`)]) // (0185)

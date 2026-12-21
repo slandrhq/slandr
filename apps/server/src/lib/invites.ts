@@ -197,8 +197,11 @@ export async function heldJoinFor(db: Db | Tx, userId: string, inviteId: string)
   return false
 }
 
-/** Add a member with @everyone. Safe to repeat. */
-export async function addMember(db: Db | Tx, userId: string, serverId: string, via: string | null = null) {
+/**
+ * Add a member with @everyone. Safe to repeat: whether this made them one (1.0.1), false when they were already. While
+ * another tab's join of theirs is being written, it waits for that and is then told false.
+ */
+export async function addMember(db: Db | Tx, userId: string, serverId: string, via: string | null = null): Promise<boolean> {
   const joined = await db.insert(serverMembers).values({ userId, serverId, joinedVia: via }).onConflictDoNothing().returning({ userId: serverMembers.userId })
   // A join held for this account there (fix round 5) is done now, by whatever way in
   await db.delete(heldJoins).where(and(eq(heldJoins.userId, userId), eq(heldJoins.serverId, serverId)))
@@ -214,6 +217,7 @@ export async function addMember(db: Db | Tx, userId: string, serverId: string, v
   if (everyone) {
     await db.insert(memberRoles).values({ userId, serverId, roleId: everyone.id }).onConflictDoNothing()
   }
+  return joined.length > 0
 }
 
 /**

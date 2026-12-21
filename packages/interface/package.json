@@ -1,6 +1,6 @@
 {
   "name": "@slandr/interface",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Slandr's Interface Definitions: the types and schemas of its Public Interface (the API, webhooks, themes), for programs that extend Slandr.",
   "license": "MIT",
   "type": "module",

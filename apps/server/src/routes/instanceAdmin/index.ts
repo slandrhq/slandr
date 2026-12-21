@@ -567,7 +567,9 @@ const instanceAdminRoutes: FastifyPluginAsync = async (fastify) => {
     async handler(request, reply) {
       const key = request.params.key as LockKey
       if (!LOCK_KEYS.includes(key)) return reply.status(404).send({ error: request.t('Not found') })
-      const serverId = request.query.serverId && UUID_RE.test(request.query.serverId) ? request.query.serverId : null
+      // A server's id that can't be one is no server, never every server's lock (1.0.1)
+      if (request.query.serverId !== undefined && !UUID_RE.test(request.query.serverId)) return reply.status(404).send({ error: request.t('Not found') })
+      const serverId = request.query.serverId || null
       if (!(await clearLock(fastify, { id: request.user!.id, name: request.user!.name }, serverId, key))) return reply.status(404).send({ error: request.t('Not found') })
       return reply.send({ instance: await instanceLocks(fastify.db), server: serverId ? await ownLocks(fastify.db, serverId) : null, context: serverId ? await lockContext(fastify.db, serverId) : null })
     },

@@ -179,15 +179,18 @@ export function newerRelease(s: Kept, url: string | null) {
 export async function checkForNewerVersion(fastify: FastifyInstance, requestedBy: string | null = null): Promise<string | null> {
   const source = await releaseSource(fastify)
   if (!source) return null
-  lastAsked = Date.now()
   if (source.kind === 'git') {
     try {
       await askHelper(fastify, 'check-release', {}, requestedBy)
+      // Only once the helper has the question: one that met another host job (LaneBusy) is asked again at the next hourly
+      // sweep, not a day later
+      lastAsked = Date.now()
     } catch (err) {
       fastify.log.info({ err: (err as Error).message }, 'The helper couldn’t be asked for the newest release now; the next sweep asks again.')
     }
     return null
   }
+  lastAsked = Date.now()
   const url = source.url
   let latest: string | null = null
   let invite: string | 'none' | null = null

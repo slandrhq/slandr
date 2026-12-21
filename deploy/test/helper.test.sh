@@ -374,6 +374,15 @@ ids=(); for _ in 1 2 3 4 5 6; do id=$(uuid); ids+=("$id"); req "$id" v=1 "id=$id
 code=$(run_helper); n_done=0 n_limit=0
 for id in "${ids[@]}"; do case "$(st "$id" state):$(st "$id" reason)" in done:) n_done=$((n_done + 1)) ;; refused:limit) n_limit=$((n_limit + 1)) ;; esac; done
 check 'reports past six in an hour: refused (limit), and answered' "0 5 1 empty" "$code $n_done $n_limit $(empty_inbox)"
+# …and the limit isn't held by requests dated ahead of now: six taken while the clock was a year ahead fill no hour, the
+# helper's tidying drops them, and six asked now count as ever
+ahead=$(( $(date +%s) + 31536000 ))
+for _ in 1 2 3 4 5 6; do printf '%s\n' "$ahead"; done > "$state/rate-report"
+ids=(); for _ in 1 2 3 4 5 6 7; do id=$(uuid); ids+=("$id"); req "$id" v=1 "id=$id" op=report by=u1 "expires=$(soon)"; done
+code=$(run_helper); n_done=0 n_limit=0
+for id in "${ids[@]}"; do case "$(st "$id" state):$(st "$id" reason)" in done:) n_done=$((n_done + 1)) ;; refused:limit) n_limit=$((n_limit + 1)) ;; esac; done
+check 'six reports counted a year ahead, then seven asked now: six taken, the seventh refused, none dated ahead left in the count' "0 6 1 6 0" \
+  "$code $n_done $n_limit $(awk -v t="$(date +%s)" '$1 <= t' "$state/rate-report" | wc -l) $(awk -v t="$(date +%s)" '$1 > t' "$state/rate-report" | wc -l)"
 
 id=$(uuid); req "$id" v=1 "id=$id" op=logs service=web lines=12 by=u1 "expires=$(soon)"; code=$(run_helper)
 check 'logs web, 12 lines: done, Compose asked for web'"'"'s log' "0 done web 12 logs web;" "$code $(st "$id" state) $(st "$id" service) $(st "$id" lines) $(calls | grep -o 'logs web;')"

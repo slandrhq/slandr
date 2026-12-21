@@ -46,11 +46,11 @@ Closed reports are under **Closed**.
 
 ## Held messages
 
-A [filter](safety.md#filters) or a [link rule](safety.md#links) can hold a message for a moderator instead of refusing it. The **Held** tab lists what is waiting, with how many beside it.
+A [filter](safety.md#filters) or a [link rule](safety.md#links) can hold a message for a moderator instead of refusing it. The **Held** tab lists what is waiting in the channels you answer for, the oldest 200 at once, with how many beside it.
 
 Each one shows who sent it, where and when, what held it, and the text with what was caught marked. When a dressed-up spelling gave it away, the filter's word is named under the text.
 
-- **Post it:** it arrives in the channel as a new message from its sender, marked with when it was really sent.
+- **Post it:** it arrives in the channel as a new message from its sender, marked with when it was really sent. If it can't be posted just then (the server is in trouble, say), it stays in the list: try again.
 - **Don't post it…:** it's removed. The sender is told it wasn't posted and gets the text back, with a note if you write one. They aren't told who decided. If you hold **Time out members**, you can time them out too.
 
 **Who answers:** anyone with **Manage messages** in the channel the message was sent in. Whoever answers first settles it.

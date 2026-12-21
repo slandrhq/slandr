@@ -194,6 +194,24 @@ try {
   check('viewer can rejoin once restored', true, (await emit(vs, 'channel:join', { channelId: general })).success)
   vs.disconnect(); os.disconnect()
 
+  // ------------------------------------------------------------ at most 250 (1.0.1)
+  const full = (await http(O.cookie, 'POST', '/api/servers', { name: 'Roles Full' })).json.server.id
+  const rolesIn = async () => Number((await query('select count(*) as n from roles where server_id = $1', [full]))[0].n)
+  const make = (name) => http(O.cookie, 'POST', `/api/servers/${full}/roles`, { name })
+  // (its own above the seeded two: places stay one apart, as the app writes them)
+  const fillTo = async (n) => query(`insert into roles (server_id, name, position, permissions) select $1, 'r' || g, g, 0 from generate_series((select max(position) + 1 from roles where server_id = $1), $2::int - 1) g`, [full, n])
+  await fillTo(249)
+  const two = await Promise.all([make('one'), make('two')])
+  check('two roles made at once in a server of 249: one is made, the other refused', [[201, 409], 'TOO_MANY_ROLES', 250], [two.map((r) => r.status).sort(), two.find((r) => r.status === 409)?.json.code, await rolesIn()])
+  check('… and said why', 'A server has at most 250 roles. Delete one first.', (await make('three')).json.message)
+  await fillTo(300)
+  check('a server that has 300 already keeps them', [409, 300], [(await make('more')).status, await rolesIn()])
+  const [any] = await query(`select id from roles where server_id = $1 and name = 'r260'`, [full])
+  check('… can change one and delete one', [200, 204, 299], [(await http(O.cookie, 'PATCH', `/api/servers/${full}/roles/${any.id}`, { name: 'renamed' })).status, (await http(O.cookie, 'DELETE', `/api/servers/${full}/roles/${any.id}`)).status, await rolesIn()])
+  await query(`delete from roles where server_id = $1 and position >= 249`, [full])
+  check('… and makes one again below 250', [249, 201], [await rolesIn(), (await make('again')).status])
+  await http(O.cookie, 'DELETE', `/api/servers/${full}`)
+
   await http(O.cookie, 'DELETE', `/api/servers/${serverId}`)
 } catch (err) {
   check('suite completed', true, String(err))

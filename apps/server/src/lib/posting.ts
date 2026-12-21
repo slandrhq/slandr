@@ -42,10 +42,10 @@ export async function deliverMessage(fastify: FastifyInstance, p: {
   sensitive?: boolean
   alts?: Record<string, string>
   /**
-   * Run first in the message's transaction (0.10.0 E3-4): a direct conversation's send guard (lib/e2eeSend.ts), which
-   * throws to refuse it, nothing stored
+   * Run first in the message's transaction (0.10.0 E3-4): a direct conversation's send guard (lib/e2eeSend.ts), or a
+   * held message marked posted (1.0.1, lib/held.ts). It throws to refuse the message, nothing stored
    */
-  guard?: (tx: Pick<FastifyInstance['db'], 'select'>) => Promise<void>
+  guard?: (tx: Pick<FastifyInstance['db'], 'select' | 'update'>) => Promise<void>
 }) {
   const { access, userId, channelId, parentId, attachmentIds, poll } = p
   const forum = access.channel.type === 'forum'

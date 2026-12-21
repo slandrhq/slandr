@@ -12,7 +12,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function load(
   const found = await next(url, context)
   if (!url.includes('/apps/client/src/') || found.source == null) return found
   const text = typeof found.source === 'string' ? found.source : new TextDecoder().decode(found.source)
-  return { ...found, source: text.replaceAll('import.meta.env', '({ MODE: "test", DEV: false, PROD: false, BASE_URL: "/" })').replace(/import\\.meta\\.glob\\(/g, '((..._) => ({}))(') }
+  return { ...found, source: text.replaceAll('import.meta.env', '({ MODE: "test", DEV: false, PROD: false, BASE_URL: "/" })').replace(/import\\.meta\\.glob(<\\w+>)?\\(/g, '((..._) => ({}))(') }
 }`)}`)
 
 // A browser's storage, with an earlier version's lock for the account listing the conversation as encrypted

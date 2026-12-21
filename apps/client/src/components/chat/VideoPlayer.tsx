@@ -166,14 +166,14 @@ export function VideoPlayer({ video, label, fit, style, className = '', controlR
   const player = (
     <div className={`group relative overflow-hidden bg-black ${fit ? 'rounded-md shadow-[0_20px_60px_rgba(0,0,0,.5)]' : 'rounded-xl'} ${className}`} style={frame} data-video={video.id}>
       {!started ? (
-        <button type="button" onClick={(e) => { e.stopPropagation(); start() }} aria-label={t('Play {{name}}, {{length}}', { name: label, length: clock(duration) })} className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+        <button type="button" onClick={(e) => { e.stopPropagation(); start() }} aria-label={label ? t('Play {{name}}, {{length}}', { name: label, length: clock(duration) }) : t('Play video, {{length}}', { length: clock(duration) })} className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
           {video.previewUrl && <img src={video.previewUrl} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
           <span className="relative"><PlayMark size={fit ? 72 : 56} /></span>
           <LengthMark seconds={duration} />
         </button>
       ) : (
         <>
-          <video ref={el} src={video.url} poster={video.previewUrl ?? undefined} playsInline preload="metadata" aria-label={label}
+          <video ref={el} src={video.url} poster={video.previewUrl ?? undefined} playsInline preload="metadata" aria-label={label || t('Video')}
             onClick={(e) => { e.stopPropagation(); toggle() }}
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
             onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}

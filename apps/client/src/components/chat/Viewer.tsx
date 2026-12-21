@@ -67,16 +67,21 @@ export function BlurredPicture({ image, className = 'h-full w-full' }: { image: 
     : <span aria-hidden="true" className={`block bg-[linear-gradient(140deg,#9a9086,#5f5750)] ${className}`} />
 }
 
-/** A Sensitive picture's cover: the blur's words and Show. */
+/**
+ * A Sensitive picture's cover: the blur's words and Show. On a picture too short for that (a banner, a strip), its words
+ * and Show are in one row and a press anywhere on it shows the picture; on one too narrow as well, Show alone.
+ */
 export function SensitiveCover({ by, onShow, size = 'card' }: { by?: string; onShow: () => void; size?: 'card' | 'big' | 'small' }) {
   const { t } = useTranslation()
   return (
-    <span className="absolute inset-0 z-[1] flex flex-col items-center justify-center gap-1.5 bg-[rgba(18,16,14,.30)] text-center text-[13px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">
-      <EyeOffIcon size={size === 'big' ? 30 : size === 'small' ? 20 : 24} />
-      <b className={size === 'big' ? 'text-[20px]' : 'text-[15px]'}>{t('Sensitive')}</b>
-      {by && size === 'big' && <span className="text-sm">{t('{{name}} marked this post sensitive.', { name: by })}</span>}
-      <button type="button" aria-label={t('Show sensitive picture')} onClick={(e) => { e.stopPropagation(); onShow() }}
-        className={`mt-1 rounded-pill border border-white/55 bg-[rgba(18,16,14,.35)] font-semibold text-white [text-shadow:none] hover:bg-[rgba(18,16,14,.55)] ${size === 'big' ? 'h-10 px-5 text-[15px]' : 'h-8 px-4 text-[13px]'}`}>{t('Show', { context: 'picture' })}</button>
+    <span className="sensitive-cover absolute inset-0 z-[1] bg-[rgba(18,16,14,.30)] text-center text-[13px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">
+      <span className="flex h-full w-full flex-col items-center justify-center gap-1.5">
+        <EyeOffIcon size={size === 'big' ? 30 : size === 'small' ? 20 : 24} />
+        <b className={size === 'big' ? 'text-[20px]' : 'text-[15px]'}>{t('Sensitive')}</b>
+        {by && size === 'big' && <span className="text-sm">{t('{{name}} marked this post sensitive.', { name: by })}</span>}
+        <button type="button" aria-label={t('Show sensitive picture')} onClick={(e) => { e.stopPropagation(); onShow() }}
+          className={`mt-1 rounded-pill border border-white/55 bg-[rgba(18,16,14,.35)] font-semibold text-white [text-shadow:none] hover:bg-[rgba(18,16,14,.55)] ${size === 'big' ? 'h-10 px-5 text-[15px]' : 'h-8 px-4 text-[13px]'}`}>{t('Show', { context: 'picture' })}</button>
+      </span>
     </span>
   )
 }
@@ -394,7 +399,8 @@ export function ImageViewer({ images, start, caption, onClose, sensitive, messag
       hasPrev={at > 0} hasNext={at < images.length - 1} onStep={step} onClose={onClose} menu={menu} pager={images.length > 1 ? t('{{number}} of {{total}}', { number: at + 1, total: images.length }) : undefined}
       footer={<>
         <Dots n={images.length} at={at} />
-        <span>{images.length > 1 && `${t('{{number}} of {{total}}', { number: at + 1, total: images.length })} · `}{fileSize(image.bytes)}</span>
+        {/* (a page's picture carries no size: components/ui/Document.tsx) */}
+        <span>{[images.length > 1 && t('{{number}} of {{total}}', { number: at + 1, total: images.length }), image.bytes > 0 && fileSize(image.bytes)].filter(Boolean).join(' · ')}</span>
         {images.length > 1 && <span className="hidden items-center gap-1.5 md:inline-flex"><Trans t={t}>· <Key>←</Key><Key>→</Key> the others</Trans></span>}
         <span className="hidden items-center gap-1.5 md:inline-flex"><Trans t={t}><Key>Esc</Key> closes</Trans></span>
       </>} />

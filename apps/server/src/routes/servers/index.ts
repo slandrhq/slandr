@@ -11,7 +11,7 @@ import { adminViewStands, effectivePermissions } from '../../lib/access.js'
 import { noSlotMessage, serverAllowance } from '../../lib/ownership.js'
 import { checkEarnedFor } from '../../lib/hosting.js'
 
-import { serverRoom, syncServerRoom } from '../../socket/handlers/presence.js'
+import { serverRoom, syncServerRoom, userRoom } from '../../socket/handlers/presence.js'
 import { VERIFY_TO_CREATE, mustVerifyToCreate, verificationMode } from '../../lib/verification.js'
 import { getInstanceSettings } from '../../lib/instance.js'
 import { announceLeft, deleteMembership } from '../../lib/membership.js'
@@ -115,6 +115,11 @@ const serverRoutes: FastifyPluginAsync = async (fastify) => {
       await auditServer(fastify.db, { actorId: userId, serverId: server.id, category: 'servers', action: 'server.create' })
 
       syncServerRoom(fastify.io, userId, server.id, true)
+      // Your other tabs and devices hear of it (1.0.1): your servers in your order, as a saved order tells them, which
+      // loads the list
+      const order = await fastify.db.select({ serverId: serverMembers.serverId }).from(serverMembers).where(eq(serverMembers.userId, userId))
+        .orderBy(sql`${serverMembers.position} asc nulls last`, serverMembers.joinedAt)
+      fastify.io.to(userRoom(userId)).emit(SocketEvents.SERVERS_ORDER, { serverIds: order.map((m) => m.serverId) })
       return reply.status(201).send({ server, defaultChannelId })
     },
   })

@@ -32,6 +32,10 @@ export const pages = pgTable('pages', {
 }, (t) => [
   index('pages_channel_idx').on(t.channelId, t.position),
   index('pages_search_idx').using('gin', t.search),
+  index('pages_created_by_idx').on(t.createdBy).where(sql`created_by is not null`), // (0185)
+  index('pages_locked_by_idx').on(t.lockedBy).where(sql`locked_by is not null`), // (0185)
+  index('pages_updated_by_idx').on(t.updatedBy).where(sql`updated_by is not null`), // (0185)
+  index('pages_thread_root_idx').on(t.threadRootId), // (0185)
 ])
 
 // Every saved version of a page (3.59): restoring one saves it again as a
@@ -59,6 +63,6 @@ export const pageReads = pgTable('page_reads', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   pageId: uuid('page_id').notNull().references(() => pages.id, { onDelete: 'cascade' }),
   readAt: timestamp('read_at', { withTimezone: true }).notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.pageId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.pageId] }), index('page_reads_page_idx').on(t.pageId)]) // (0185)
 
 export type PageRow = typeof pages.$inferSelect

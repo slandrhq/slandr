@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { PRODUCT_SITE } from './brand'
 
 /**
  * The desktop app's packages, when this instance hands them out (0.9.7):
  * /desktop/desktop.json, written beside the packages by the app's
  * scripts/upload.mjs. An instance without the folder answers 404 (or the
- * app's page), and the Install page shows nothing about a desktop app.
+ * app's page), and the Install page names Slandr's own downloads instead (1.0.1).
  */
 export type DesktopKind = 'windows' | 'appimage' | 'deb'
 export interface DesktopFile { kind: DesktopKind; name: string; size: number; version: string }
@@ -47,9 +48,9 @@ const load = () => asked ??= fetch('/desktop/desktop.json', { cache: 'no-cache' 
   .then(read)
   .catch(() => null)
 
-/** The packages this instance offers; null while asking and when it has none. */
-export function useDesktopDownloads(): DesktopDownloads | null {
-  const [downloads, setDownloads] = useState<DesktopDownloads | null>(null)
+/** The packages this instance offers: null when it has none (or didn't say), undefined while asking. */
+export function useDesktopDownloads(): DesktopDownloads | null | undefined {
+  const [downloads, setDownloads] = useState<DesktopDownloads | null>()
   useEffect(() => {
     let on = true
     void load().then((d) => { if (on) setDownloads(d) })
@@ -60,6 +61,8 @@ export function useDesktopDownloads(): DesktopDownloads | null {
 
 export const desktopHref = (file: DesktopFile) => `/desktop/${file.name}`
 export const desktopSourceHref = (source: DesktopSource) => `/desktop/source/${source.name}`
+/** Slandr's own downloads, for an instance that hands out none (1.0.1). */
+export const DESKTOP_SITE = `${PRODUCT_SITE}/app`
 /** Every version's source, the folder's own page (open to anyone). */
 export const DESKTOP_SOURCE_INDEX = '/desktop/source/'
 

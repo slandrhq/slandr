@@ -88,3 +88,26 @@ test('ordinary lines with those words or prefixes are left as they are', () => {
     '{"level":50,"msg":"upstream timed out","service":"livekit"}',
   ]) assert.equal(scrubLogLine(line, { addresses: false }), line)
 })
+
+test('a value given back with no closing quote (a message cut short) is hidden to the end (1.0.1)', () => {
+  assert.equal(scrubLogLine('invalid input syntax for type uuid: "their words, cut sho'), 'invalid input syntax for type uuid: ‹value›')
+  assert.equal(scrubLogLine('invalid input syntax for type uuid: "their words" at once'), 'invalid input syntax for type uuid: ‹value› at once')
+})
+
+test('a long line is cleaned in a time that grows with its length, not its square, whatever it’s made of (1.0.1)', () => {
+  const N = 200_000
+  const of = (piece, head = '', tail = '') => head + piece.repeat(Math.ceil(N / piece.length)) + tail
+  const lines = {
+    letters: of('a'), digits: of('1'), spaces: of(' ', 'x', 'x'), 'blank lines': of('\n', 'x', 'x'), slashes: of('/'), quotes: of('"'), 'a JWT’s start': of('eyJ'), 'a JWT’s start and a dot': of('eyJa.'),
+    'almost emails': of('a.'), 'at signs': of('a@'), 'an address’ start': of('redis://'), 'addresses with a colon': of('x://a:'), 'a query string’s marks': of('?a='), 'Key (': of('Key ('), 'Key (a)=(': of('Key (a)=('),
+    'a frame’s start': of('\n    at '), 'invalid input syntax': of('invalid input syntax for type uuid: "'), 'a quote before JSON’s words': of('"a ', '', '" is not valid JSON'),
+  }
+  const slow = []
+  for (const [name, line] of Object.entries(lines)) {
+    const t = performance.now()
+    scrubLogLine(line)
+    const ms = performance.now() - t
+    if (ms > 1_000) slow.push(`${name}: ${Math.round(ms)} ms`)
+  }
+  assert.deepEqual(slow, [])
+})

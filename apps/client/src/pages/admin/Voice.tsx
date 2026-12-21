@@ -112,9 +112,10 @@ export default function AdminVoice() {
   // What's in use, while the page is open
   const [usage, setUsage] = useState<Usage | null>(null)
   const loadUsage = useCallback(() => { api.get<Usage>('/api/instance/voice').then((u) => { setUsage(u); if (u.callTalking) setStoredTalking(u.callTalking); if (u.callChannelPeople) setStoredPeople(u.callChannelPeople) }).catch(() => {}) }, [])
+  // (asked once with voice off too: the two ceilings' numbers come with it, and the limits save only with both there)
   useEffect(() => {
-    if (!voiceOn) return
     loadUsage()
+    if (!voiceOn) return
     const timer = setInterval(loadUsage, 10_000)
     return () => clearInterval(timer)
   }, [voiceOn, loadUsage])

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, integer, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, integer, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { servers } from './servers'
 
@@ -67,7 +67,14 @@ export const channels = pgTable('channels', {
   ownerId: text('owner_id').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [
+  // A server's channels, and a category's (1.0.x, migration 0184): before them every read or write that named a server's
+  // or a category's channels read every channel on the instance, DMs included. Neither holds `position`, so a reorder Postgres
+  // writes in place (a HOT update) adds no index entry; one it can't, and a move between categories, do.
+  index('channels_server_idx').on(t.serverId),
+  index('channels_parent_idx').on(t.parentId).where(sql`parent_id is not null`),
+  index('channels_owner_idx').on(t.ownerId).where(sql`owner_id is not null`), // (0185)
+])
 
 // The people in a direct message (2.3): two, or up to 10 in a group (2.8).
 export const dmParticipants = pgTable('dm_participants', {
@@ -80,7 +87,7 @@ export const dmParticipants = pgTable('dm_participants', {
   mutedUntil: timestamp('muted_until', { withTimezone: true }),
   // Closed by this person (0.9.18): off their list until someone writes in it after this, or they open it again.
   closedAt: timestamp('closed_at', { withTimezone: true }),
-}, (t) => [primaryKey({ columns: [t.channelId, t.userId] })])
+}, (t) => [primaryKey({ columns: [t.channelId, t.userId] }), index('dm_participants_user_idx').on(t.userId)]) // (0185)
 
 // Per-channel permissions (0.7.5): for a role (subject_id is its id) or a
 // person (their user id), the permissions allowed and denied in this channel
@@ -99,13 +106,13 @@ export const channelOverrides = pgTable('channel_overrides', {
 export const categoryFolds = pgTable('category_folds', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   categoryId: uuid('category_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
-}, (t) => [primaryKey({ columns: [t.userId, t.categoryId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.categoryId] }), index('category_folds_category_idx').on(t.categoryId)]) // (0179)
 
 // Voice channels each person shows as avatars only (0.7.7), on every device.
 export const voiceCompact = pgTable('voice_compact', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
-}, (t) => [primaryKey({ columns: [t.userId, t.channelId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.channelId] }), index('voice_compact_channel_idx').on(t.channelId)]) // (0179)
 
 // The view each person keeps in a gallery (0.9.18): 'masonry', 'grid', 'large' or 'list', on every device. None: the
 // forum's own (channels.forum_gallery_view).
@@ -114,7 +121,7 @@ export const galleryViews = pgTable('gallery_views', {
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   view: text('view').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.userId, t.channelId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.channelId] }), index('gallery_views_channel_idx').on(t.channelId)]) // (0179)
 
 // Channel moderators (4.1): they delete anyone's messages in this channel
 // only, and always see it.
@@ -122,7 +129,7 @@ export const channelModerators = pgTable('channel_moderators', {
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.channelId, t.userId] })])
+}, (t) => [primaryKey({ columns: [t.channelId, t.userId] }), index('channel_moderators_user_idx').on(t.userId)]) // (0185)
 
 // How far each person has read in each channel: the created_at of the
 // newest message when they last had it open. No row means nothing read since
@@ -131,7 +138,7 @@ export const channelReads = pgTable('channel_reads', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.channelId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.channelId] }), index('channel_reads_channel_idx').on(t.channelId)]) // (0179)
 
 export type Channel = typeof channels.$inferSelect
 export type NewChannel = typeof channels.$inferInsert

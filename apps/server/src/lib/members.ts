@@ -7,6 +7,7 @@ import { customStatusOf } from './profile.js'
 import { avatarOf } from './avatar.js'
 import { getChannelAccess, seesChannelSql } from './access.js'
 import { seenByWholeServer } from './overrides.js'
+import { holdsNul } from './longLists.js'
 
 /**
  * A server's members (0.9.0: in pages, filtered, or by id), for the members
@@ -76,6 +77,8 @@ function decodeCursor(s: string): Cursor | null {
   try {
     const c = JSON.parse(Buffer.from(s, 'base64url').toString())
     if (!Array.isArray(c) || c.length !== 4 || typeof c[0] !== 'number' || typeof c[1] !== 'number' || typeof c[2] !== 'string' || typeof c[3] !== 'string') return null
+    // (nor one the database couldn't compare with, made by hand: 1.0.1)
+    if (!Number.isInteger(c[0]) || !Number.isInteger(c[1]) || Math.max(Math.abs(c[0]), Math.abs(c[1])) > 2 ** 31 - 1 || holdsNul(c)) return null
     return c as Cursor
   } catch {
     return null

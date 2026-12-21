@@ -91,12 +91,16 @@ export function Attachments({ files, caption, messageId, sensitive, by, menu, mi
   const more = images.length - shown.length
   const open = (i: number) => (e: React.MouseEvent) => { e.stopPropagation(); if (!blurred) setViewing(i) }
   const name = (img: AttachmentInfo) => img.altText || img.filename
+  // One picture's width, by its shape so it's no taller than 340 (said on the box around it too: a covered one with no
+  // small copy has no width of its own to lend it)
+  const width = images[0]?.width ?? 440, shape = images[0]?.height ? width / images[0].height : Infinity
+  const alone = `min(${Math.min(440, width, 340 * shape)}px, 100%)`
   return (
     <div className="mt-1.5 flex min-w-0 max-w-full flex-col items-start gap-1.5">
       {images.length > 0 && (
-        <div className="relative max-w-full">
+        <div className="relative max-w-full" style={images.length === 1 ? { width: alone } : undefined}>
           {images.length === 1 && (
-            <span className="relative block max-w-full overflow-hidden rounded-xl bg-hover" style={{ aspectRatio: images[0].width && images[0].height ? `${images[0].width} / ${images[0].height}` : undefined, width: `min(${Math.min(440, images[0].width ?? 440)}px, 100%)`, maxHeight: 340 }}>
+            <span className="relative block max-w-full overflow-hidden rounded-xl bg-hover" style={{ aspectRatio: images[0].width && images[0].height ? `${images[0].width} / ${images[0].height}` : undefined, width: alone, maxHeight: 340 }}>
               <button type="button" onClick={open(0)} aria-label={blurred ? t('A sensitive picture') : t('Open {{file}}', { file: name(images[0]) })} tabIndex={blurred ? -1 : undefined} className="block h-full w-full">
                 {blurred ? <BlurredPicture image={images[0]} /> : <img src={images[0].previewUrl ?? images[0].url} alt={name(images[0])} loading="lazy" className="h-full w-full cursor-zoom-in object-cover" />}
               </button>

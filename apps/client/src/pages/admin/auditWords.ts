@@ -97,6 +97,8 @@ function settingWords(key: string, v: unknown) {
     case 'botsPerAccount': return t('set bots per account to {{value}}', { value: v })
     case 'linkPreviews': return v ? t('turned link previews on') : t('turned link previews off')
     case 'loosePreviews': return v ? t('turned on previews for more sites, pictures held back') : t('turned off previews for more sites')
+    // Messages → Largest file people can attach
+    case 'attachmentLimitMb': return t('set the largest file people can attach to {{size}}', { size: storageSize(Number(v) * 1024 ** 2) })
     default: return t('changed {{setting}}', { setting: key })
   }
 }
@@ -735,6 +737,9 @@ export function describe(e: AuditEntry, { start = false, emailEnabled = true }: 
     case 'channel.create': return t('created {{channel}}', { channel: ch(d.channel) })
     case 'channel.rename': return t('renamed {{from}} to {{to}}', { from: ch(d.from), to: ch(d.to) })
     case 'channel.delete': return t('deleted {{channel}}', { channel: ch(d.channel) })
+    // One with a lot in it takes a while: the first entry when it was decided, then "deleted", or this when it stopped
+    case 'channel.deleting': return t('started deleting {{channel}}', { channel: ch(d.channel) })
+    case 'channel.delete-stopped': return t('deleting {{channel}} stopped: its files and {{count}} messages are gone', { channel: ch(d.channel), count: Number(d.count ?? 0), defaultValue_one: 'deleting {{channel}} stopped: its files and {{count}} message are gone' })
     // Forums, threads, stages, events and the soundboard (0.9.11)
     case 'post.lock': return t('locked {{name}}’s post “{{post}}”', { name: who, post: d.post })
     case 'post.unlock': return t('unlocked {{name}}’s post “{{post}}”', { name: who, post: d.post })

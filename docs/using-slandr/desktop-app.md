@@ -12,7 +12,7 @@ Download it from [slandr.dev](https://slandr.dev), or from your instance: go to 
 - **Linux, the AppImage:** runs on any distribution and updates itself. Make it executable first (in its Properties, or with `chmod +x`). Newer Ubuntu releases need a package for AppImages: `libfuse2`, or `libfuse2t64` from 24.04 on.
 - **Linux, the .deb:** for Ubuntu and Debian. It tells you when there's a new one to download.
 
-If the page has no such section, your instance doesn't hand the app out: download it from [slandr.dev](https://slandr.dev).
+If the page has no such section, your instance doesn't hand the app out: download it from [slandr.dev/app](https://slandr.dev/app), which the page links to (since 1.0.1).
 
 **The source code** of the version offered is beside the downloads (since 1.0.0): **Source code** downloads it, with its size, and **Every version’s source** opens the instance's `/desktop/source/` page, which lists every version handed out there. Anyone can open that page and download from it, with no account. Each archive has a `SOURCE-INFO.txt` that says how to build it. Slandr builds 0.9.1 to 0.10.2 link a GitHub address as their source code that isn't public (0.8.0 and 0.9.0 link a page there, and earlier versions name no address); on an instance that handed them out and keeps their archives, as slandr.app does, their source is on that page instead.
 

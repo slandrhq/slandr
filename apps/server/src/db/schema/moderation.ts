@@ -27,7 +27,7 @@ export const serverBans = pgTable('server_bans', {
   // changes or lifts it (routes/moderation's mayChangeBan); its maker isn't a member, so their rank says nothing
   byAdmin: boolean('by_admin').notNull().default(false),
   // By the person banned (0137): Earned's and Ask's conditions look for a recent ban for each User
-}, (t) => [primaryKey({ columns: [t.serverId, t.userId] }), index('server_bans_user_idx').on(t.userId), index('server_bans_review_idx').on(t.reviewDueAt).where(sql`${t.reviewDueAt} is not null`)])
+}, (t) => [primaryKey({ columns: [t.serverId, t.userId] }), index('server_bans_user_idx').on(t.userId), index('server_bans_review_idx').on(t.reviewDueAt).where(sql`${t.reviewDueAt} is not null`), index('server_bans_banned_by_idx').on(t.bannedById).where(sql`banned_by_id is not null`), index('server_bans_kept_by_idx').on(t.keptById).where(sql`kept_by_id is not null`)]) // (0185)
 
 // An account an Admin deactivated for abuse (0.9.18, part four): the instance's ban. Its email and sign-in accounts
 // can't sign up again, and a device of its flags a new account to the Admins. Restoring the account lifts it.
@@ -43,7 +43,7 @@ export const instanceBans = pgTable('instance_bans', {
   keptReason: text('kept_reason'),
   keptById: text('kept_by_id').references(() => user.id, { onDelete: 'set null' }),
   signalsDroppedAt: timestamp('signals_dropped_at', { withTimezone: true }),
-})
+}, (t) => [index('instance_bans_banned_by_idx').on(t.bannedById).where(sql`banned_by_id is not null`), index('instance_bans_kept_by_idx').on(t.keptById).where(sql`kept_by_id is not null`)]) // (0185)
 
 /** What a ban keeps (0.9.18, part four). */
 export type BanSignalKind = 'email' | 'provider' | 'device' | 'address'
@@ -71,7 +71,7 @@ export const keptBans = pgTable('kept_bans', {
   signalsDroppedAt: timestamp('signals_dropped_at', { withTimezone: true }),
   // A server's ban made from an Admin's look (0.10.0 F9), as server_bans.by_admin, carried over when the account went
   byAdmin: boolean('by_admin').notNull().default(false),
-}, (t) => [index('kept_bans_server_idx').on(t.serverId, t.bannedAt), index('kept_bans_review_idx').on(t.reviewDueAt).where(sql`${t.reviewDueAt} is not null`)])
+}, (t) => [index('kept_bans_server_idx').on(t.serverId, t.bannedAt), index('kept_bans_review_idx').on(t.reviewDueAt).where(sql`${t.reviewDueAt} is not null`), index('kept_bans_banned_by_idx').on(t.bannedById).where(sql`banned_by_id is not null`), index('kept_bans_kept_by_idx').on(t.keptById).where(sql`kept_by_id is not null`)]) // (0185)
 
 // What a ban keeps about the banned account (0.9.18, part four), never shown to anyone: HMACs (lib/evasion.ts) of its
 // email in a normalized form (a confirmed one only), its sign-in accounts, its devices' marks and (a server's ban only)
@@ -93,6 +93,7 @@ export const banSignals = pgTable('ban_signals', {
   index('ban_signals_value_idx').on(t.kind, t.value),
   index('ban_signals_ban_idx').on(t.serverId, t.userId),
   index('ban_signals_kept_idx').on(t.keptBanId),
+  index('ban_signals_user_idx').on(t.userId).where(sql`user_id is not null`), // (0185)
 ])
 
 // An account that may belong to someone banned (0.9.18, part four): joining the server that banned them, or (serverId
@@ -119,6 +120,9 @@ export const banMatches = pgTable('ban_matches', {
   uniqueIndex('ban_matches_kept_one').on(t.userId, t.keptBanId).where(sql`${t.keptBanId} is not null`),
   index('ban_matches_server_idx').on(t.serverId, t.status, t.createdAt),
   index('ban_matches_user_idx').on(t.userId, t.serverId),
+  index('ban_matches_banned_user_idx').on(t.bannedUserId).where(sql`banned_user_id is not null`), // (0185)
+  index('ban_matches_handled_by_idx').on(t.handledById).where(sql`handled_by_id is not null`), // (0185)
+  index('ban_matches_kept_ban_idx').on(t.keptBanId).where(sql`kept_ban_id is not null`), // (0185)
 ])
 
 // What was done, by whom, to what (6.6). Entries outlive the people and
@@ -137,7 +141,7 @@ export const auditLog = pgTable('audit_log', {
   targetUserId: text('target_user_id').references(() => user.id, { onDelete: 'set null' }),
   details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
   // By the person it names (0137): Earned's and Ask's conditions look for trouble there for each User
-}, (t) => [index('audit_log_created_at_idx').on(t.createdAt), index('audit_log_server_idx').on(t.serverId, t.createdAt), index('audit_log_target_idx').on(t.targetUserId, t.createdAt)])
+}, (t) => [index('audit_log_created_at_idx').on(t.createdAt), index('audit_log_server_idx').on(t.serverId, t.createdAt), index('audit_log_target_idx').on(t.targetUserId, t.createdAt), index('audit_log_actor_idx').on(t.actorId).where(sql`actor_id is not null`)]) // (0185)
 
 // An instance Admin looking into a server they aren't a member of (6.3):
 // 'view' (read-only) or 'moderate' (post, delete, remove and ban; what they
@@ -149,7 +153,7 @@ export const adminViews = pgTable('admin_views', {
   mode: text('mode').notNull(),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.serverId] })])
+}, (t) => [primaryKey({ columns: [t.userId, t.serverId] }), index('admin_views_server_idx').on(t.serverId)]) // (0179)
 
 // Filters (0.9.12; a server's word filters, 4.8, before that): a named set of
 // words with one answer ('refuse', 'timeout', 'hold' for a moderator, or
@@ -176,7 +180,7 @@ export const filters = pgTable('filters', {
   createdById: text('created_by_id').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('filters_server_idx').on(t.serverId, t.createdAt)])
+}, (t) => [index('filters_server_idx').on(t.serverId, t.createdAt), index('filters_created_by_idx').on(t.createdById).where(sql`created_by_id is not null`)]) // (0185)
 
 // A message held for a moderator (0.9.12) by a filter or a link rule. It
 // is no message yet, so nothing that reads messages finds it: only its
@@ -209,7 +213,7 @@ export const heldMessages = pgTable('held_messages', {
   handledById: text('handled_by_id').references(() => user.id, { onDelete: 'set null' }),
   handledAt: timestamp('handled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('held_messages_server_idx').on(t.serverId, t.status, t.createdAt), index('held_messages_author_idx').on(t.authorId, t.channelId, t.status)])
+}, (t) => [index('held_messages_server_idx').on(t.serverId, t.status, t.createdAt), index('held_messages_author_idx').on(t.authorId, t.channelId, t.status), index('held_messages_channel_idx').on(t.channelId), index('held_messages_handled_by_idx').on(t.handledById).where(sql`handled_by_id is not null`)]) // (0179, 0185)
 
 // The instance's list of known scam sites (0.9.12), as fetched: one host a row.
 export const scamSites = pgTable('scam_sites', { host: text('host').primaryKey() })
@@ -238,7 +242,7 @@ export const reports = pgTable('reports', {
   handledById: text('handled_by_id').references(() => user.id, { onDelete: 'set null' }),
   handledAt: timestamp('handled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('reports_server_idx').on(t.serverId, t.status, t.createdAt), index('reports_scope_idx').on(t.scope, t.status, t.createdAt)])
+}, (t) => [index('reports_server_idx').on(t.serverId, t.status, t.createdAt), index('reports_scope_idx').on(t.scope, t.status, t.createdAt), index('reports_handled_by_idx').on(t.handledById).where(sql`handled_by_id is not null`), index('reports_passed_up_by_idx').on(t.passedUpById).where(sql`passed_up_by_id is not null`), index('reports_target_user_idx').on(t.targetUserId).where(sql`target_user_id is not null`), index('reports_message_idx').on(t.messageId).where(sql`message_id is not null`)]) // (0185)
 
 export const reportReporters = pgTable('report_reporters', {
   reportId: uuid('report_id').notNull().references(() => reports.id, { onDelete: 'cascade' }),
@@ -251,7 +255,7 @@ export const reportReporters = pgTable('report_reporters', {
   profile: jsonb('profile').$type<ReporterProfile | null>(),
   notes: jsonb('notes').$type<{ text: string; at: string }[]>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }),
-}, (t) => [primaryKey({ columns: [t.reportId, t.reporterId] })])
+}, (t) => [primaryKey({ columns: [t.reportId, t.reporterId] }), index('report_reporters_reporter_idx').on(t.reporterId)]) // (0185)
 
 /** A person's profile as a reporter saw it (0.9.18). `image` is what their avatar was (a URL, a letter, or null);
  * `picture` the copy the report keeps of an uploaded one (a storage key under reports/), served to those handling it. */
@@ -308,7 +312,7 @@ export const callReports = pgTable('call_reports', {
   words: text('words'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   readAt: timestamp('read_at', { withTimezone: true }),
-}, (t) => [index('call_reports_created_idx').on(t.createdAt), index('call_reports_user_idx').on(t.userId)])
+}, (t) => [index('call_reports_created_idx').on(t.createdAt), index('call_reports_user_idx').on(t.userId), index('call_reports_channel_idx').on(t.channelId).where(sql`channel_id is not null`)]) // (0179)
 
 // Report a problem (0.9.19, part eleven): a sibling of the call report, for
 // anything in the app. The person's words; the technical details their device

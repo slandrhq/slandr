@@ -1280,3 +1280,23 @@ html[data-display] .font-display {
   font-family: var(--font-display); font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden;
   font-size: min(calc(84cqw / (var(--banner-chars, 12) * 0.52)), 24cqh, 28px);
 }
+
+/* A Sensitive picture's cover (components/chat/Viewer.tsx) on a picture too short for its three lines: the words and Show
+   in one row, where a press anywhere shows the picture; too narrow for the row as well, Show alone. */
+.sensitive-cover { container-type: size; }
+/* (too short for all four lines of the large viewer's: who marked it goes first, so Show is always whole: demo F2) */
+@container (max-height: 160px) {
+  .sensitive-cover > span > span { display: none; }
+}
+@container (max-height: 104px) {
+  .sensitive-cover > span { flex-direction: row; gap: 8px; overflow: hidden; white-space: nowrap; }
+  .sensitive-cover svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sensitive-cover :is(b, button) { font-size: 12px; line-height: 1; }
+  .sensitive-cover button { height: auto; margin: 0; padding: 0; border: 0; background: none; text-decoration: underline; }
+  .sensitive-cover button::after { content: ''; position: absolute; inset: 0; }
+  .sensitive-cover button:focus-visible { outline: none; }
+  .sensitive-cover button:focus-visible::after { outline: 2px solid #fff; outline-offset: -2px; }
+}
+@container (max-height: 104px) and (max-width: 150px) {
+  .sensitive-cover :is(svg, b) { display: none; }
+}

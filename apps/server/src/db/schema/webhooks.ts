@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { pgTable, text, timestamp, uuid, integer, boolean, uniqueIndex, index } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { channels } from './channels'
@@ -22,7 +23,7 @@ export const webhooks = pgTable('webhooks', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   messageCount: integer('message_count').notNull().default(0),
-}, (t) => [uniqueIndex('webhooks_hash_idx').on(t.hash), index('webhooks_channel_idx').on(t.channelId)])
+}, (t) => [uniqueIndex('webhooks_hash_idx').on(t.hash), index('webhooks_channel_idx').on(t.channelId), index('webhooks_server_idx').on(t.serverId), index('webhooks_created_by_idx').on(t.createdBy).where(sql`created_by is not null`), index('webhooks_user_idx').on(t.userId)]) // (0179, 0185, 0185)
 
 export type Webhook = typeof webhooks.$inferSelect
 
@@ -52,7 +53,7 @@ export const outgoingWebhooks = pgTable('outgoing_webhooks', {
   lastDeliveryAt: timestamp('last_delivery_at', { withTimezone: true }),
   createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('outgoing_webhooks_server_idx').on(t.serverId)])
+}, (t) => [index('outgoing_webhooks_server_idx').on(t.serverId), index('outgoing_webhooks_created_by_idx').on(t.createdBy).where(sql`created_by is not null`)]) // (0185)
 
 /** What happened to each call: the last WEBHOOK_DELIVERIES_KEPT per webhook, never the body. */
 export const webhookDeliveries = pgTable('webhook_deliveries', {

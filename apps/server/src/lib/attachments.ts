@@ -6,9 +6,10 @@ import { attachments, messages, type getDb } from '../db/index.js'
 import { getStorage } from './storage.js'
 import { allowedToDelete } from './deletions.js'
 import { textArray } from './storageRefs.js'
-import { dropAttachmentJobs } from './videoQueue.js'
+import { dropAttachmentJobs, stopVideos, videosOf } from './videoQueue.js'
 
 type Db = ReturnType<typeof getDb>
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /*
  * Files in messages (3.18, 3.19).
@@ -159,10 +160,37 @@ export async function removeUnsent(db: Db, id: string, log?: FastifyBaseLogger) 
   await removeRows(db, await db.select(keys).from(attachments).where(and(eq(attachments.id, id), unsent)), log)
 }
 
-/** Every file in these channels (before the channels, or their server, are deleted). */
+/** Every file in these channels (before the channels, or their server, are deleted), some at a time: a statement takes 65,535 values at most */
 export async function removeAttachmentsIn(db: Db, channelIds: string[], log?: FastifyBaseLogger) {
   if (channelIds.length === 0) return
-  await removeRows(db, await db.select(keys).from(attachments).where(inArray(attachments.channelId, channelIds)), log)
+  for (;;) {
+    const found = await db.select(keys).from(attachments).where(inArray(attachments.channelId, channelIds)).limit(FILES_AT_ONCE)
+    await removeRows(db, found, log)
+    if (found.length < FILES_AT_ONCE) return
+  }
+}
+const FILES_AT_ONCE = 1_000
+
+/**
+ * What these files keep outside the database, read in the transaction that deletes what they belong to (a channel, some
+ * of its messages or pages: their rows go with it): their keys in storage, and the originals of videos still being
+ * prepared. Their rows are held, so a video that's ready this moment either has its keys here or finds its row gone and
+ * removes them itself. For `removeFilesGone`, once that transaction has committed.
+ */
+export type FilesGoing = { keys: string[]; videos: Awaited<ReturnType<typeof videosOf>> }
+export async function filesGoing(tx: Tx, of: { channelId: string } | { messageIds: string[] } | { pageIds: string[] }): Promise<FilesGoing> {
+  const where = 'channelId' in of ? eq(attachments.channelId, of.channelId)
+    : 'messageIds' in of ? sql`${attachments.messageId} = any(${textArray(of.messageIds)}::uuid[])` : sql`${attachments.pageId} = any(${textArray(of.pageIds)}::uuid[])`
+  // (a video's place in the queue first, then its file: the order in which a video that's ready takes them)
+  const videos = await videosOf(tx, where)
+  const rows = await tx.select(keys).from(attachments).where(where).for('update')
+  return { keys: rows.flatMap((r) => [r.storageKey, r.previewKey]).filter((key): key is string => !!key), videos }
+}
+/** Never throws: the rows are gone, so a file that can't be deleted is said in the log */
+export async function removeFilesGone(files: FilesGoing, log?: FastifyBaseLogger) {
+  await stopVideos(files.videos).catch((err) => log?.warn({ err }, 'could not delete the original of a video whose channel is gone'))
+  const storage = getStorage()
+  for (const key of files.keys) await storage.remove(key).catch((err) => log?.warn({ err, key }, 'could not delete an attachment file'))
 }
 
 /** Uploads never sent within a day. */

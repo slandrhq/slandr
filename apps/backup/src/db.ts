@@ -16,6 +16,16 @@ export function db() {
     pool = new pg.Pool({ connectionString: config.databaseUrl, max: 3 })
     // A connection dropped while idle (Postgres restarted) is replaced on the next query; said here, not thrown
     pool.on('error', (err) => console.error(`The database connection dropped: ${err.message}`))
+    // The pool listens only while a connection is idle: one taken out (queueScheduled's transaction) that Postgres ended
+    // between two of its queries had no listener, and the whole service exited (1.0.1). Each has its own now, which says
+    // so; the next query on it fails and is dealt with as any failed query is.
+    // (an idle one's drop is said by the pool's listener above: said here only while it's taken out)
+    const inUse = new WeakSet<object>()
+    pool.on('acquire', (client) => inUse.add(client))
+    pool.on('release', (_err, client) => inUse.delete(client))
+    pool.on('connect', (client) => client.on('error', (err) => {
+      if (inUse.has(client)) console.error(`A database connection in use dropped: ${err.message}`)
+    }))
   }
   return pool
 }

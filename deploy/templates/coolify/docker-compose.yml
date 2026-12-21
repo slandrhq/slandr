@@ -79,7 +79,7 @@ services:
     mem_limit: 256m
 
   server:
-    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-server:1.0.0
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-server:1.0.1
     restart: unless-stopped
     logging: *logging
     environment:
@@ -158,7 +158,7 @@ services:
   # The video service (0.10.0): ffmpeg and ffprobe for the server's videos, as a user of their own, with no network, no
   # secrets and only the work volume it shares with the server (deploy/compose.yml says more)
   video:
-    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-video:1.0.0
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-video:1.0.1
     restart: unless-stopped
     logging: *logging
     network_mode: none
@@ -173,13 +173,13 @@ services:
     mem_limit: 768m
 
   backup:
-    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-backup:1.0.0
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-backup:1.0.1
     restart: unless-stopped
     logging: *logging
     environment:
       DATABASE_URL: postgresql://slandr:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/slandr
       STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
-      SLANDR_TAG: 1.0.0
+      SLANDR_TAG: 1.0.1
       TZ: UTC
       # No deploy/.env on Coolify: the server's secret, which it checks the server's jobs with
       BETTER_AUTH_SECRET: ${SERVICE_PASSWORD_64_AUTH}
@@ -203,7 +203,7 @@ services:
     mem_limit: 256m
 
   web:
-    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-web:1.0.0
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-web:1.0.1
     restart: unless-stopped
     logging: *logging
     environment:
@@ -296,7 +296,7 @@ services:
   meter:
     restart: unless-stopped
     logging: *logging
-    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-meter:1.0.0
+    image: ${SLANDR_REGISTRY:-ghcr.io/slandrhq}/slandr-meter:1.0.1
     user: '65534:65534'
     environment:
       METER_API: http://server:3000

@@ -7,6 +7,7 @@ import { nameRefusal } from '../../lib/safety.js'
 import { requireMember, requirePermission } from '../../middleware/serverAccess.js'
 import { auditServer } from '../../lib/audit.js'
 import { limits } from '../../lib/entitlements.js'
+import { holdsNul } from '../../lib/longLists.js'
 import { rateLimit } from '../../lib/rateLimit.js'
 import { requireRoom } from '../../lib/storage.js'
 import { SoundError, deleteSound, soundInfo, storeSound } from '../../lib/sounds.js'
@@ -49,6 +50,8 @@ const soundRoutes: FastifyPluginAsync = async (fastify) => {
     const data = await file.toBuffer().catch(() => null)
     if (!data || file.file.truncated) return reply.status(413).send({ error: request.t('Too large'), message: request.t('That file is over 1 MB. A sound is 1 MB at most.') })
     const given = (file.fields.name as { value?: unknown } | undefined)?.value
+    // A NUL in the form's name or the file's: refused as a body's is (app.ts, which sees no form)
+    if (holdsNul([given, file.filename])) return reply.status(400).send({ error: request.t('Validation failed') })
     const name = SoundNameSchema.safeParse(typeof given === 'string' && given.trim() ? given : file.filename.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 24))
     if (!name.success) return reply.status(400).send({ error: request.t('Validation failed'), message: issueWords(name.error.issues[0], request.t) })
     const refused = await nameRefusal(fastify, { serverId, userId: request.user!.id, texts: [name.data], what: 'name', t: request.t })

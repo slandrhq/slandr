@@ -71,8 +71,9 @@ export const discordRoleRoutes: FastifyPluginAsync = async (fastify) => {
       const refusal = await joinRefusal(tx, serverId, userId)
       if (refusal?.kind === 'banned') return { banned: { reason: refusal.reason, expiresAt: refusal.expiresAt } }
       if (refusal) return { refused: refusalMessage(refusal, request.t) }
-      await addMember(tx, userId, serverId)
-      return { channelId: await landingChannel(tx, { serverId, channelId: null }), alreadyMember: false }
+      // (false when another tab of theirs joined at the same moment, 1.0.1: announced once, by that one)
+      const joined = await addMember(tx, userId, serverId)
+      return { channelId: await landingChannel(tx, { serverId, channelId: null }), alreadyMember: !joined }
     })
     if ('wait' in outcome && outcome.wait) return waitAnswer(reply, outcome.wait)
     if ('banned' in outcome) return reply.status(403).send({ error: request.t("You're banned from this server."), banned: outcome.banned })

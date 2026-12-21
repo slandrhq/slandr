@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: social
 name: Slandr
-version: "1.0.0"
+version: "1.0.1"
 tagline: A community chat you run yourself
 description: >-
   Servers, channels, direct messages, files, roles and moderation for your community, on your own Umbrel, with

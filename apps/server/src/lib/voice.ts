@@ -1083,13 +1083,20 @@ export async function roomClosed(fastify: FastifyInstance, channelId: string) {
  * deleted), for good: the card says so, even if people come back later.
  */
 export async function endInvites(fastify: FastifyInstance, channelId: string) {
+  tellInvitesEnded(fastify, channelId, await endInvitesIn(fastify.db, channelId))
+}
+/** The same in a transaction (a channel's deletion, which ends them with the row), to be told once it has committed */
+export type InvitesEnded = { endedAt: Date; people: Set<string> }
+export async function endInvitesIn(db: Pick<FastifyInstance['db'], 'update'>, channelId: string): Promise<InvitesEnded> {
   const endedAt = new Date()
-  const ended = await fastify.db
+  const ended = await db
     .update(voiceInvites)
     .set({ endedAt })
     .where(and(eq(voiceInvites.channelId, channelId), isNull(voiceInvites.endedAt)))
     .returning({ inviterId: voiceInvites.inviterId, inviteeId: voiceInvites.inviteeId })
-  const people = new Set(ended.flatMap((i) => [i.inviterId, i.inviteeId]).filter((id): id is string => !!id))
+  return { endedAt, people: new Set(ended.flatMap((i) => [i.inviterId, i.inviteeId]).filter((id): id is string => !!id)) }
+}
+export function tellInvitesEnded(fastify: FastifyInstance, channelId: string, { endedAt, people }: InvitesEnded) {
   for (const userId of people) fastify.io.to(userRoom(userId)).emit(SocketEvents.VOICE_INVITES_ENDED, { channelId, endedAt: endedAt.toISOString() })
 }
 

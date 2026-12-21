@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { FILLED_IN_LATER, Permissions, RAID_GATE_MINUTES, SocketEvents, inEnglish, raidRulesOf, tk, type RaidAlert, type RaidJoiner, type Translate } from '@slandr/shared'
 import { adminViews, invites, memberRoles, roles, serverBans, serverMembers, servers, user, type getDb } from '../db/index.js'
 import { audit, auditServer } from './audit.js'
@@ -10,6 +10,7 @@ import { SAFETY_ROOM, serverRoom, userRoom } from '../socket/handlers/presence.j
 import { clearRaidMute, raidAlertFor } from './raidVoice.js'
 import { endKeptBan, endedKeptBans, holdChanged, matchedBy } from './evasion.js'
 import { namedLimitsOn } from './rateLimit.js'
+import { unlessRedisFails } from './stores.js'
 
 // Raids (0.9.12): a burst of joins is spotted, the moderators are told, and
 // the server can lock itself down for a while. What turns a newcomer away
@@ -172,7 +173,7 @@ async function moderatorsOf(db: Db, serverId: string, ownerId: string) {
  * reached within its window, that is a raid. The moderators are told (a
  * banner, and a notice for those away), and the server locks down by
  * itself when it asks for that. One alert a burst: while it's up, further
- * joins only raise its count.
+ * joins only raise its count, those counted at the same moment too (1.0.1).
  */
 export async function noteJoin(fastify: FastifyInstance, serverId: string, userId: string) {
   const db = fastify.db
@@ -190,20 +191,29 @@ export async function noteJoin(fastify: FastifyInstance, serverId: string, userI
   if (joined < rules.joins) return
   const now = new Date()
   // An alert already up for this burst: the count grows, nothing is announced twice.
-  const fresh = !s.raidAt || now.getTime() - s.raidAt.getTime() > Math.max(rules.seconds, 600) * 1000
-  if (!fresh) {
-    if (joined > s.raidCount) {
-      await db.update(servers).set({ raidCount: joined }).where(eq(servers.id, serverId))
-      await announceSafety(fastify, serverId)
-    }
-    return
+  const before = new Date(now.getTime() - Math.max(rules.seconds, 600) * 1000)
+  // (only ever up: joins counted at once write theirs in any order)
+  const growCount = async () => {
+    const [grew] = await db.update(servers).set({ raidCount: joined }).where(and(eq(servers.id, serverId), lt(servers.raidCount, joined))).returning({ id: servers.id })
+    if (grew) await announceSafety(fastify, serverId)
   }
+  if (s.raidAt && s.raidAt >= before) return growCount()
   // (on by itself where Safety settings kept on asks for raid protection too, 0.9.21)
-  const lock = (rules.autoLockdown || (await keptMinimums(db, serverId)).raid) && !s.lockedDownAt
-  await db.update(servers).set({
-    raidAt: now, raidCount: joined,
-    ...(lock && { lockedDownAt: now, lockedDownBy: null, lockedDownUntil: rules.liftMinutes ? new Date(now.getTime() + rules.liftMinutes * 60_000) : null }),
-  }).where(eq(servers.id, serverId))
+  const locks = rules.autoLockdown || (await keptMinimums(db, serverId)).raid
+  // The joins of one burst all come here at once, from every process (1.0.1): the first raises the alert, and the
+  // others, which wait for its row, find it up. A lockdown that's on already stays as it is
+  const raised = await db.transaction(async (tx) => {
+    const [up] = await tx.update(servers).set({ raidAt: now, raidCount: joined })
+      .where(and(eq(servers.id, serverId), or(isNull(servers.raidAt), lt(servers.raidAt, before)))).returning({ id: servers.id })
+    if (!up) return null
+    if (!locks) return { lock: false }
+    const [locked] = await tx.update(servers)
+      .set({ lockedDownAt: now, lockedDownBy: null, lockedDownUntil: rules.liftMinutes ? new Date(now.getTime() + rules.liftMinutes * 60_000) : null })
+      .where(and(eq(servers.id, serverId), isNull(servers.lockedDownAt))).returning({ id: servers.id })
+    return { lock: !!locked }
+  })
+  if (!raised) return growCount()
+  const { lock } = raised
   await auditServer(db, { actorId: null, serverId, category: 'moderation', action: 'server.raid', details: { joins: joined, seconds: rules.seconds, lockedDown: lock } })
   if (lock) await auditServer(db, { actorId: null, serverId, category: 'moderation', action: 'server.lockdown', details: { auto: true, minutes: rules.liftMinutes || null } })
   await announceSafety(fastify, serverId)
@@ -237,11 +247,16 @@ async function noteRejoin(fastify: FastifyInstance, serverId: string, userId: st
   const key = rejoinKey(serverId, userId)
   await fastify.redis.multi().incr(key).expire(key, 3600, 'NX').exec()
 }
-/** Seconds until this person may join this server again, or 0 (with limits on, as every named limit): rounded up from the key's milliseconds, never under them (0.10.0 F9a). */
+/**
+ * Seconds until this person may join this server again, or 0 (with limits on, as every named limit): rounded up from the
+ * key's milliseconds, never under them (0.10.0 F9a). With Redis away, 0 (1.0.1): the join goes on, as every limit lets
+ * one through then, rather than every join answering 503.
+ */
 export async function rejoinRefused(fastify: FastifyInstance, serverId: string, userId: string): Promise<number> {
   if (!namedLimitsOn) return 0
   const key = rejoinKey(serverId, userId)
-  const [[, n], [, ms]] = (await fastify.redis.multi().get(key).pttl(key).exec()) as [[null, string | null], [null, number]]
+  const [[, n], [, ms]] = await unlessRedisFails(fastify.log, 'reading how often someone joined',
+    async () => (await fastify.redis.multi().get(key).pttl(key).exec()) as [[null, string | null], [null, number]], [[null, null], [null, 0]])
   return Number(n ?? 0) >= REJOINS_PER_HOUR ? Math.max(1, Math.ceil(ms / 1000)) : 0
 }
 

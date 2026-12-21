@@ -15,7 +15,7 @@ import { auditServer } from '../../lib/audit.js'
 import { avatarOf } from '../../lib/avatar.js'
 import { reviewVoiceAccess } from '../../lib/voice.js'
 import { locksFor, refuseLockedBits } from '../../lib/locks.js'
-import { lockedBits, tk } from '@slandr/shared'
+import { lockedBits, MAX_ROLES_PER_SERVER, tk } from '@slandr/shared'
 import { notify, noticeSubject, rehomeSoon } from '../../lib/reports.js'
 import { nameRefusal } from '../../lib/safety.js'
 import { instanceName } from '../../lib/instance.js'
@@ -302,6 +302,11 @@ const roleRoutes: FastifyPluginAsync = async (fastify) => {
 
       const role = await fastify.db.transaction(async (tx) => {
         await lockServer(tx, serverId)
+        // Making or deleting a role writes every role's place again, and a channel or category may name each (1.0.1):
+        // counted under the lock, so two at once can't pass it. A server that has more already keeps them
+        // (@everyone counts, as it does in an import)
+        const [{ n }] = await tx.select({ n: count() }).from(roles).where(eq(roles.serverId, serverId))
+        if (n >= MAX_ROLES_PER_SERVER) return null
         await tx
           .update(roles)
           .set({ position: sql`${roles.position} + 1` })
@@ -312,6 +317,7 @@ const roleRoutes: FastifyPluginAsync = async (fastify) => {
           .returning()
         return created
       })
+      if (!role) return reply.status(409).send({ error: request.t('Conflict'), code: 'TOO_MANY_ROLES', message: request.t('A server has at most {{max}} roles. Delete one first.', { max: MAX_ROLES_PER_SERVER }) })
 
       await rolesChanged(fastify, serverId, false)
       await auditServer(fastify.db, { actorId: request.user!.id, serverId, category: 'roles', action: 'role.create', details: { role: role.name } })

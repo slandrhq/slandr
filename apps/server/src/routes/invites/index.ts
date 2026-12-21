@@ -23,9 +23,17 @@ import { joinRefusal, noteJoin, refusalMessage, rejoinRefused, signUpRefusal } f
 import { outgoing } from '../../lib/outgoing.js'
 import { deviceFromJoin, matchWaits } from '../../lib/evasion.js'
 import { reportsChanged } from '../../lib/reports.js'
+import { unlessRedisFails } from '../../lib/stores.js'
 import { listening, tellMemberJoined } from '../../lib/tell.js'
 import type { JoinVia } from '../../lib/events.js'
 import { hostInviteAllowance, hostInvitesUsed, hostingChanged, hostingOf, inviteMakesHost, isPlainUser, makeHost, tellMine } from '../../lib/hosting.js'
+
+/**
+ * An invite that turns out used up once its accept has written something (1.0.1), with the words for that: thrown, so
+ * the transaction takes all of it back. A refusal that's returned from the transaction is committed with what came
+ * before it.
+ */
+class UsedUp extends Error {}
 
 /**
  * Tell a server's members someone joined, and subscribe the newcomer's open sockets. Called once the membership is
@@ -45,7 +53,8 @@ export async function announceJoin(fastify: FastifyInstance, userId: string, ser
     .from(user)
     .where(eq(user.id, userId))
     .limit(1)
-  const presence = presenceFields(await presenceOf(fastify, [userId]), userId)
+  // (with Redis away, 1.0.1: shown offline until they're next heard of, rather than the join answering 503)
+  const presence = presenceFields(await unlessRedisFails(fastify.log, "reading a new member's presence", () => presenceOf(fastify, [userId]), new Map()), userId)
   // A demo account (0.9.19) joins the members list's own group
   const { demoAt, ...shown } = profile ?? { demoAt: null }
   fastify.io.to(serverRoom(serverId)).emit(SocketEvents.MEMBER_JOINED, {
@@ -479,7 +488,10 @@ export const inviteRoutes: FastifyPluginAsync = async (fastify) => {
   // uses is a single conditional UPDATE, so concurrent accepts can't go past
   // maxUses or sneak in after expiry. Accepting a server you're already in
   // doesn't use anything up, which is also how someone who just signed up
-  // with this invite (and so already joined) finds their landing channel.
+  // with this invite (and so already joined) finds their landing channel;
+  // nor do the other tabs of someone accepting in several at once (1.0.1):
+  // the membership is written first, and only the tab that wrote it takes
+  // a use.
   // Instance invites are for signing up only: 409.
   // ----------------------------------------------------------------
   fastify.post('/:code/accept', {
@@ -519,28 +531,32 @@ export const inviteRoutes: FastifyPluginAsync = async (fastify) => {
           userId, how: 'invite', byId: invite.createdById, byHostInvite: hostBy!.byHostInvite, inviteCode: invite.code, actorId: userId,
           ...(serverId && { details: { server: (await tx.select({ name: servers.name }).from(servers).where(eq(servers.id, serverId)).limit(1))[0]?.name ?? null } }),
         }))
+        const usedUp = { status: 410 as const, error: deadInviteMessage(invite, request.t) }
+        const claim = async () => { if (!(await claimInvite(tx, invite.id))) throw new UsedUp(deadInviteMessage(invite, request.t)) }
+        // (a use only for the tab that made them a Host, 1.0.1; their others, waiting for it, find they are one)
+        const hostWithUse = async () => { if (await becomeHost()) await claim() }
         if (!serverId) {
           if (hostBy) {
-            if (!(await claimInvite(tx, invite.id))) return { status: 410 as const, error: deadInviteMessage(invite, request.t) }
-            await becomeHost()
+            if (!inviteState(invite).usable) return usedUp
+            await hostWithUse()
             return { status: 200 as const, serverId: null, channelId: null, alreadyMember: false, host: true }
           }
           return { status: 409 as const, error: request.t('This invite is for creating an account, and you already have one.') }
         }
 
-        const [existing] = await tx
+        const isMember = async () => (await tx
           .select({ userId: serverMembers.userId })
           .from(serverMembers)
           .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)))
-          .limit(1)
-        if (existing) {
+          .limit(1)).length > 0
+        const asMember = async () => {
           if (hostBy) {
-            if (!(await claimInvite(tx, invite.id))) return { status: 410 as const, error: deadInviteMessage(invite, request.t) }
-            await becomeHost()
-            return { status: 200 as const, serverId, channelId: await landingChannel(tx, invite), alreadyMember: true, host: true }
+            if (!inviteState(invite).usable) return usedUp
+            await hostWithUse()
           }
-          return { status: 200 as const, serverId, channelId: await landingChannel(tx, invite), alreadyMember: true }
+          return { status: 200 as const, serverId, channelId: await landingChannel(tx, invite), alreadyMember: true, ...(hostBy && { host: true }) }
         }
+        if (await isMember()) return asMember()
         // Joining this server again and again (0.10.0): each join is told to everyone in it
         const wait = await rejoinRefused(fastify, serverId, userId)
         if (wait) return { status: 429 as const, error: '', wait }
@@ -555,18 +571,22 @@ export const inviteRoutes: FastifyPluginAsync = async (fastify) => {
         // since; no second use is taken, and joining clears it
         if (await heldJoinFor(tx, userId, invite.id)) {
           if (notAdult) return { status: 403 as const, error: request.t(SAY_ADULT), code: 'SAY_ADULT', until: null }
-          await addMember(tx, userId, serverId, invite.code)
-          return { status: 200 as const, serverId, channelId: await landingChannel(tx, invite), alreadyMember: false }
+          const joined = await addMember(tx, userId, serverId, invite.code)
+          return { status: 200 as const, serverId, channelId: await landingChannel(tx, invite), alreadyMember: !joined }
         }
         // An 18+ server (fix rounds 3 and 4): not before the account has said it's 18 or older; asked of a live invite
         // only, so a dead one answers 410 whatever server it's for (a member already landed above)
-        if (inviteState(invite).usable && notAdult) return { status: 403 as const, error: request.t(SAY_ADULT), code: 'SAY_ADULT', until: null }
-        if (!(await claimInvite(tx, invite.id))) {
-          return { status: 410 as const, error: deadInviteMessage(invite, request.t) }
-        }
-        await addMember(tx, userId, serverId, invite.code)
+        // (one used up that another tab of theirs has just joined with, by the place held for them: they're in)
+        if (!inviteState(invite).usable) return (await isMember()) ? asMember() : usedUp
+        if (notAdult) return { status: 403 as const, error: request.t(SAY_ADULT), code: 'SAY_ADULT', until: null }
+        // The membership first, then the use (1.0.1): another tab's accept waits here, and then finds them a member
+        if (!(await addMember(tx, userId, serverId, invite.code))) return asMember()
+        await claim()
         const host = hostBy ? await becomeHost() : false
         return { status: 200 as const, serverId, channelId: await landingChannel(tx, invite), alreadyMember: false, ...(host && { host: true }) }
+      }).catch((err: unknown) => {
+        if (err instanceof UsedUp) return { status: 410 as const, error: err.message }
+        throw err
       })
 
       if (outcome.status === 429) return waitAnswer(reply, outcome.wait)
